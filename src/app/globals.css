@@ -20,7 +20,7 @@
   --type-body: 16px;
   --type-small: 13px;
   --measure: 52ch;
-  --gutter: clamp(20px, 4vw, 40px);
+  --gutter: clamp(18px, 2.5vw, 36px);
   --radius: 20px;
   --radius-sm: 12px;
   --ease: cubic-bezier(0.25, 1, 0.5, 1);
@@ -225,13 +225,13 @@ main {
 }
 
 .header-inner {
-  max-width: 1280px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 16px 40px;
-  min-height: 91px;
+  padding: 10px var(--gutter);
+  min-height: 70px;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 24px;
 }
 
 .brand {
@@ -242,12 +242,12 @@ main {
 }
 
 .brand-mark {
-  width: 58px;
-  height: 58px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: 12px;
   transition: transform 0.2s var(--ease);
 }
 
@@ -1026,7 +1026,7 @@ main {
    ========================================================= */
 .home-hero {
   position: relative;
-  height: clamp(560px, 88svh, 900px);
+  height: clamp(460px, 70svh, 660px);
   width: 100%;
   overflow: hidden;
   background: var(--ground);
@@ -1036,7 +1036,7 @@ main {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: clamp(220px, 30vh, 320px);
+  height: clamp(160px, 22vh, 240px);
   background: linear-gradient(
     to top,
     var(--ground) 0%,
@@ -1070,7 +1070,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 116px var(--gutter) 160px;
+  padding: 86px var(--gutter) 112px;
   overflow: hidden;
 }
 
@@ -1105,10 +1105,10 @@ main {
   position: relative;
   z-index: 4;
   width: 100%;
-  max-width: 1200px;
+  max-width: 1680px;
   display: flex;
   align-items: center;
-  gap: clamp(28px, 4.5vw, 56px);
+  gap: clamp(24px, 3.8vw, 48px);
 }
 
 .home-hero-poster {
@@ -1338,18 +1338,23 @@ main {
 .watch-shelf {
   position: relative;
   z-index: 4;
-  max-width: 1560px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: clamp(46px, 5.4vw, 72px) var(--gutter);
+  padding: clamp(20px, 2.6vw, 32px) var(--gutter);
 }
 
 .watch-shelf-first {
-  margin-top: -144px;
+  padding-top: 96px;
+}
+
+.home-hero + .watch-shelf-first {
+  margin-top: -120px;
+  padding-top: 24px;
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(6, 7, 12, 0.85) 110px,
-    var(--ground) 200px
+    rgba(6, 7, 12, 0.85) 90px,
+    var(--ground) 160px
   );
 }
 
@@ -1358,7 +1363,7 @@ main {
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .watch-shelf-head h2 {
@@ -1392,11 +1397,11 @@ main {
 
 .watch-rail {
   display: flex;
-  gap: clamp(24px, 2.8vw, 40px);
+  gap: clamp(16px, 2vw, 28px);
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scroll-behavior: smooth;
-  padding: 12px 4px 16px;
+  padding: 8px 4px 12px;
 }
 
 .rail-arrow {
@@ -1545,11 +1550,11 @@ main {
 .watch-close {
   max-width: 760px;
   margin: 0 auto;
-  padding: clamp(32px, 5vw, 64px) var(--gutter) clamp(64px, 8vw, 96px);
+  padding: 24px var(--gutter) 44px;
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: 20px;
+  gap: 16px;
 }
 
 .watch-close p {
@@ -1599,12 +1604,12 @@ main {
 }
 
 .footer-inner {
-  max-width: 1280px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: clamp(44px, 6vw, 68px) var(--gutter) clamp(28px, 4vw, 40px);
+  padding: 36px var(--gutter) 24px;
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: 28px;
 }
 
 .footer-top {
@@ -2149,14 +2154,14 @@ main {
    ========================================================= */
 .page {
   width: 100%;
-  max-width: 1500px;
+  max-width: 1680px;
   margin: 0 auto;
   padding-inline: var(--gutter);
 }
 
 .page-body {
-  padding-top: 170px;
-  padding-bottom: 88px;
+  padding-top: 96px;
+  padding-bottom: 56px;
 }
 
 .page-head {
@@ -2246,8 +2251,8 @@ main {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 16px;
 }
 
 .poster {
@@ -2366,10 +2371,10 @@ main {
 /* Title Detail Page */
 .title-detail-hero {
   position: relative;
-  min-height: min(76svh, 760px);
+  min-height: min(64svh, 620px);
   display: flex;
   align-items: flex-end;
-  padding: 132px var(--gutter) 52px;
+  padding: 96px var(--gutter) 40px;
   overflow: hidden;
 }
 
@@ -2388,7 +2393,7 @@ main {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1680px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -2409,7 +2414,7 @@ main {
 }
 
 .title-detail-tabs {
-  max-width: 1280px;
+  max-width: 1680px;
   margin: 0 auto;
   padding: 0 var(--gutter);
   display: flex;
@@ -2429,9 +2434,9 @@ main {
 }
 
 .title-detail-section {
-  max-width: 1280px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 36px var(--gutter);
+  padding: 28px var(--gutter);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -2451,9 +2456,9 @@ main {
 }
 
 .watch-layout {
-  max-width: 1440px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: clamp(16px, 3vh, 32px) var(--gutter) 64px;
+  padding: clamp(14px, 2.5vh, 26px) var(--gutter) 48px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2646,10 +2651,10 @@ main {
 .legal-layout {
   max-width: 820px;
   margin: 0 auto;
-  padding: 165px var(--gutter) 96px;
+  padding: 96px var(--gutter) 56px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
 }
 
 .legal-layout h1 {
@@ -2765,12 +2770,19 @@ main {
     margin-left: 0;
     justify-content: space-between;
     gap: 2px;
+    overflow-x: auto;
   }
 
   .nav-links a {
-    font-size: clamp(8px, 2.25vw, 10px);
-    padding: 8px 4px;
-    letter-spacing: 0.08em;
+    font-size: clamp(10px, 2.7vw, 11px);
+    padding: 7px 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .profile-menu-panel {
+    max-height: calc(100svh - 90px);
+    overflow-y: auto;
+    padding: 16px;
   }
 
   #profile-entry-title {
@@ -2787,15 +2799,19 @@ main {
   }
 
   .hero-slide {
-    padding: 108px var(--gutter) 92px;
+    padding: 108px var(--gutter) 76px;
   }
 
   .home-hero-poster {
-    width: min(190px, 52vw);
+    width: min(176px, 48vw);
+  }
+
+  .home-hero-title {
+    font-size: clamp(28px, 8vw, 42px);
   }
 
   .home-hero-lead {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .hero-controls {
@@ -2803,7 +2819,12 @@ main {
   }
 
   .watch-shelf-first {
-    margin-top: -72px;
+    padding-top: 112px;
+  }
+
+  .home-hero + .watch-shelf-first {
+    margin-top: -56px;
+    padding-top: 18px;
   }
 
   .watch-rail {
@@ -2831,12 +2852,60 @@ main {
   }
 
   .page-body {
-    padding-top: 132px;
+    padding-top: 116px;
+    padding-bottom: 44px;
+  }
+
+  .page-head h1 {
+    font-size: clamp(30px, 8.5vw, 42px);
+  }
+
+  .sort-pill {
+    padding: 8px 14px;
   }
 
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 12px;
+  }
+
+  .poster {
+    padding: 8px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .title-detail-hero {
+    min-height: auto;
+    padding: 116px var(--gutter) 32px;
+  }
+
+  .title-detail-hero-inner h1 {
+    font-size: clamp(28px, 8vw, 44px);
+  }
+
+  .title-detail-tabs {
+    overflow-x: auto;
+    gap: 18px;
+    white-space: nowrap;
+  }
+
+  .provider-grid {
+    grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  }
+
+  .provider-option {
+    min-height: 34px;
+  }
+
+  .episode-row {
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 4px;
+  }
+
+  .legal-layout {
+    padding: 116px var(--gutter) 48px;
   }
 }
 

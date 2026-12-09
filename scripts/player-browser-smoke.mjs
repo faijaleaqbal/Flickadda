@@ -46,8 +46,7 @@ try {
       const externalAtStart = external.length;
       const buttons = group.getByRole('button');
       assert.equal(await buttons.count(), 11);
-      assert.equal(await buttons.nth(0).isDisabled(), true);
-      for (let index = 1; index < STREAM_PROVIDERS.length; index++) {
+      for (let index = 0; index < STREAM_PROVIDERS.length; index++) {
         const provider = STREAM_PROVIDERS[index];
         const button = buttons.nth(index);
         await button.click();
@@ -55,9 +54,8 @@ try {
         assert.equal(await frame.count(), 1);
         assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, type, id, season, episode));
         await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
-        assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation');
       }
-      assert.equal(external.length - externalAtStart, 10);
+      assert.equal(external.length - externalAtStart, 11);
     }
     async function checkFit() {
       const box = await frame.boundingBox();

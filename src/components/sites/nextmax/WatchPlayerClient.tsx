@@ -16,7 +16,6 @@ interface WatchPlayerClientProps {
 }
 
 // Vidy rejected the site's restricted iframe in the deployed watch page.
-const BLOCKED_PROVIDER_ID = 'stream-01';
 const DEFAULT_PROVIDER_INDEX = STREAM_PROVIDERS.findIndex(({ id }) => id === 'stream-04');
 
 type PlayerStatus = 'loading' | 'opened' | 'slow' | 'error';
@@ -40,7 +39,6 @@ function EmbedPlayer({ url, title }: { url: string; title: string }) {
           title={title}
           allow="encrypted-media; fullscreen"
           allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation"
           referrerPolicy="no-referrer"
           onLoad={() => {
             loaded.current = true;
@@ -145,9 +143,8 @@ function WatchSession({
                     key={provider.id}
                     type="button"
                     className="provider-option"
-                    aria-label={`${provider.label}: ${provider.host}${provider.id === BLOCKED_PROVIDER_ID ? ' (unavailable)' : ''}`}
+                    aria-label={`${provider.label}: ${provider.host}`}
                     aria-pressed={providerIndex === index}
-                    disabled={provider.id === BLOCKED_PROVIDER_ID}
                     onClick={() => setProviderIndex(index)}
                   >
                     {provider.label}
@@ -174,8 +171,7 @@ function WatchSession({
                 </button>
               </div>
               <p className="watch-disclosure">
-                Stream 01 does not currently work with FlickAdda’s player protection.
-                Other players load when you select them. Availability varies, and watch position is not synced.
+                Players load directly from third-party embed providers. Availability varies, and watch position is not synced.
               </p>
             </>
           )}
