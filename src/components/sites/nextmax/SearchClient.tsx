@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { searchCatalog } from '@/data/catalog';
 import type { MediaType } from '@/types/nextmax';
-import { PosterGridCard } from './CatalogueGridClient';
+import { PosterGridCard, useLatestMovies } from './CatalogueGridClient';
 import { useProfile } from './ProfileProvider';
 
 type SearchTab = 'all' | MediaType;
@@ -27,19 +27,30 @@ function buildSearchHref(query: string, tab: SearchTab): string {
 export function SearchClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { activeProfile, hydrated } = useProfile();
+  const { activeProfile, hydrated, sessionActive } = useProfile();
 
-  const urlQuery = searchParams.get('q') ?? '';
+  const urlQuery = (searchParams.get('q') ?? '').slice(0, 100);
+  const trimmedQuery = urlQuery.trim();
   const rawType = searchParams.get('type');
   const activeType: SearchTab =
     rawType === 'movie' || rawType === 'tv' ? rawType : 'all';
 
   const kidsOnly = hydrated && Boolean(activeProfile.isKids);
+  const profileReady = hydrated && sessionActive;
+  const shouldSearchLatest = profileReady && !kidsOnly && activeType !== 'tv' && Boolean(trimmedQuery);
+  const { result: latest, failed } = useLatestMovies(shouldSearchLatest, 1);
 
   const results = useMemo(() => {
-    if (!urlQuery.trim()) return [];
-    return searchCatalog(urlQuery, activeType, kidsOnly);
-  }, [urlQuery, activeType, kidsOnly]);
+    if (!trimmedQuery || !profileReady) return [];
+    const local = searchCatalog(trimmedQuery, activeType, kidsOnly);
+    const saved = new Set(local.map(({ type, id }) => `${type}:${id}`));
+    const normalized = trimmedQuery.normalize('NFKC').toLocaleLowerCase();
+    const recent = (latest?.items ?? []).filter(({ title, id }) =>
+      !saved.has(`movie:${id}`) &&
+      title.normalize('NFKC').toLocaleLowerCase().includes(normalized)
+    );
+    return [...local, ...recent];
+  }, [trimmedQuery, profileReady, activeType, kidsOnly, latest]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -48,7 +59,7 @@ export function SearchClient() {
     router.push(buildSearchHref(nextQuery, activeType));
   };
 
-  const trimmedQuery = urlQuery.trim();
+  const waitingForResults = !profileReady || (shouldSearchLatest && !latest && !failed);
 
   return (
     <>
@@ -57,16 +68,18 @@ export function SearchClient() {
       </div>
 
       <form className="search-page-form" action="/search" onSubmit={handleSubmit}>
+        <label htmlFor="catalogue-search">Movie or series title</label>
         <input
+          id="catalogue-search"
           key={urlQuery}
           type="search"
           name="q"
           defaultValue={urlQuery}
           placeholder="Search movies and series"
-          aria-label="Search movies and series"
+          maxLength={100}
         />
         <button type="submit" className="btn btn-primary">
-          SEARCH
+          Search
         </button>
       </form>
 
@@ -105,14 +118,24 @@ export function SearchClient() {
         })}
       </div>
 
+      {trimmedQuery && profileReady && (
+        <p className="page-intro">
+          {latest ? 'Searching saved titles and the newest catalogue page.'
+            : waitingForResults ? 'Checking the newest catalogue page…'
+              : 'Searching saved titles.'}
+        </p>
+      )}
+
       {!trimmedQuery ? (
         <div className="state-note">
           Enter a movie or a series title to look through the catalog.
         </div>
+      ) : !results.length && waitingForResults ? (
+        <div className="state-note" role="status">Finding titles…</div>
       ) : results.length === 0 ? (
         <div className="state-note">
-          No titles matched &ldquo;{trimmedQuery}&rdquo;. Try another movie or
-          series title.
+          No titles matched &ldquo;{trimmedQuery}&rdquo;. Try a shorter title or{' '}
+          <Link href={kidsOnly ? '/kids' : '/movies'}>{kidsOnly ? 'browse Kids titles' : 'browse latest movies'}</Link>.
         </div>
       ) : (
         <>

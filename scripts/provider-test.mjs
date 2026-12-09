@@ -1,26 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildProviderEmbedUrl, STREAM_PROVIDERS } from '../src/data/providers.ts';
+import { buildProviderEmbedUrl, DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS } from '../src/data/providers.ts';
 
 const paths = [
-  ['vidy.st', '/movie/969681', '/tv/2734/2/3'],
-  ['bingeapi.st', '/embed/movie/969681', '/embed/tv/2734/2/3'],
-  ['cinesrc.st', '/embed/movie/969681', '/embed/tv/2734', { s: '2', e: '3' }],
-  ['vidlink.pro', '/movie/969681', '/tv/2734/2/3'],
-  ['vidsrc.sh', '/embed/movie/969681', '/embed/tv/2734/2/3'],
-  ['2embed.cc', '/embed/movie/969681', '/embed/tv/2734/2/3'],
+  ['nxsha.space', '/embed/movie/969681', '/embed/tv/2734/2/3', { autoplay: 'false' }, { autoplay: 'false' }],
+  ['nhdapi.com', '/movie/969681', '/tv/2734/2/3', { autoPlay: 'false' }, { autoPlay: 'false' }],
+  ['vidsrc.sh', '/embed/movie/969681', '/embed/tv/2734/2/3', { autoplay: '0' }, { autoplay: '0' }],
   ['videasy.xyz', '/embed/movie/969681', '/embed/tv/2734/2/3'],
-  ['multiembed.mov', '/', '/', { video_id: '2734', tmdb: '1', s: '2', e: '3' },
-    { video_id: '969681', tmdb: '1' }],
-  ['www.rivestream.app', '/embed', '/embed',
-    { type: 'tv', id: '2734', season: '2', episode: '3' }, { type: 'movie', id: '969681' }],
-  ['vaplayer.ru', '/embed/movie/969681', '/embed/tv/2734/2/3'],
-  ['videm.cc', '/embed/movie/969681', '/embed/tv/2734/2/3'],
 ];
 
-test('registry has precisely 11 unique stream IDs', () => {
-  assert.equal(STREAM_PROVIDERS.length, paths.length);
-  assert.equal(new Set(STREAM_PROVIDERS.map(({ id }) => id)).size, paths.length);
+test('registry contains only the four requested providers and defaults to Nexus', () => {
+  assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc', 'videasy']);
+  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'nexus');
 });
 
 for (const [index, [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}]] of paths.entries()) {

@@ -2332,6 +2332,120 @@ main {
   color: var(--ink-soft);
 }
 
+/* Discovery and playback recovery */
+.home-discovery-page {
+  padding-top: 102px;
+}
+
+.home-discovery,
+.home-latest {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  padding: 20px var(--gutter);
+}
+
+.home-discovery h1 {
+  margin: 4px 0 12px;
+  font-size: clamp(26px, 4vw, 48px);
+  line-height: 1.1;
+}
+
+.home-search {
+  display: grid;
+  gap: 6px;
+  max-width: 620px;
+}
+
+.home-search label,
+.search-page-form label {
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.home-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.home-search-row input {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  padding: 10px 15px;
+  color: white;
+  background: rgba(255, 255, 255, .06);
+}
+
+.home-discovery-link,
+.watch-details-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.home-discovery-page .hero-slide {
+  padding-top: clamp(22px, 5vw, 62px);
+}
+
+.home-discovery-page .home-hero {
+  height: clamp(430px, 61svh, 650px);
+}
+
+.home-latest-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.home-latest h2,
+.home-latest p {
+  margin: 0;
+}
+
+.home-help details {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.home-help summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.home-help details p {
+  color: var(--ink-soft);
+  padding-bottom: 6px;
+}
+
+.search-page-form label {
+  flex-basis: 100%;
+}
+
+.player-controls button {
+  min-height: 44px;
+}
+
+@media (max-width: 780px) {
+  .home-discovery-page .home-hero {
+    height: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-discovery-page {
+    padding-top: 105px;
+  }
+}
+
 /* Search */
 .search-page-form {
   margin-top: 24px;
@@ -2521,7 +2635,9 @@ main {
 
 .provider-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(73px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 600px);
+  align-self: center;
   gap: 6px;
 }
 
@@ -2545,12 +2661,6 @@ main {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
-}
-
-.provider-option:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-  text-decoration: line-through;
 }
 
 .watch-unavailable {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { STREAM_PROVIDERS, buildProviderEmbedUrl } from '../src/data/providers.ts';
+import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '../src/data/providers.ts';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const packaged = process.env.CHROMIUM_MODULE
@@ -30,9 +30,9 @@ try {
     page.on('pageerror', (error) => pageErrors.push(error.message));
     const movieId = 693134;
     await page.goto(base + '/watch/movie/' + movieId);
-    await page.getByRole('button', { name: /^continue$/i }).waitFor();
+    await page.getByRole('button', { name: /^continue(?: as guest)?$/i }).waitFor();
     assert.equal(external.length, 0, 'no third-party frame before profile continuation');
-    await page.getByRole('button', { name: /^continue$/i }).click();
+    await page.getByRole('button', { name: /^continue(?: as guest)?$/i }).click();
     const group = page.getByRole('group', { name: 'Stream providers' });
     await group.waitFor();
     const frame = page.locator('main iframe');
@@ -40,22 +40,25 @@ try {
     await mock.waitFor();
     assert.equal(external.length, 1, 'only the default provider loads');
     assert.equal(await page.getByRole('button', { name: /^Open Stream/i }).count(), 0);
-    assert.ok((await frame.getAttribute('src')).startsWith('https://vidlink.pro/'));
+    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, 'movie', movieId));
 
     async function checkAll(type, id, season, episode) {
       const externalAtStart = external.length;
       const buttons = group.getByRole('button');
-      assert.equal(await buttons.count(), 11);
-      for (let index = 0; index < STREAM_PROVIDERS.length; index++) {
-        const provider = STREAM_PROVIDERS[index];
-        const button = buttons.nth(index);
+      assert.deepEqual(await buttons.allTextContents(), ['Nexus', 'Filix', 'VidSrc', 'Videasy']);
+      for (const provider of [...STREAM_PROVIDERS.slice(1), DEFAULT_STREAM_PROVIDER]) {
+        const button = group.getByRole('button', { name: provider.label, exact: true });
         await button.click();
         assert.equal(await button.getAttribute('aria-pressed'), 'true');
         assert.equal(await frame.count(), 1);
         assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, type, id, season, episode));
         await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
+        assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation');
+        if (provider.id === 'vidsrc') {
+          await page.getByText(/VidSrc has rejected FlickAdda’s protected player/).waitFor();
+        }
       }
-      assert.equal(external.length - externalAtStart, 11);
+      assert.equal(external.length - externalAtStart, 4);
     }
     async function checkFit() {
       const box = await frame.boundingBox();
@@ -79,12 +82,12 @@ try {
     await page.getByRole('link', { name: /^2\./ }).click();
     await page.waitForURL('**/watch/tv/2734?season=1&episode=2');
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(STREAM_PROVIDERS[3], 'tv', 2734, 1, 2));
+    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, 'tv', 2734, 1, 2));
     if (width === 390 || width === 1363) await checkAll('tv', 2734, 1, 2);
     await page.getByRole('link', { name: 'Season 2', exact: true }).click();
     await page.waitForURL('**/watch/tv/2734?season=2&episode=1');
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(STREAM_PROVIDERS[3], 'tv', 2734, 2, 1));
+    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, 'tv', 2734, 2, 1));
     assert.equal(await page.evaluate(() => Object.keys(localStorage)
       .some((key) => key.startsWith('flickadda:progress:'))), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
