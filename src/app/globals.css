@@ -2446,23 +2446,27 @@ main {
 }
 
 /* Watch / Player Page */
+.watch-page .site-header {
+  position: sticky;
+}
+
 .watch-layout {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 165px var(--gutter) 80px;
+  padding: clamp(16px, 3vh, 32px) var(--gutter) 64px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 12px;
 }
 
 .watch-layout h1 {
   margin: 0;
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: clamp(36px, 5.4vw, 68px);
+  font-size: clamp(23px, 3vw, 40px);
   font-weight: 800;
-  line-height: 0.95;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
   letter-spacing: -0.03em;
-  text-transform: uppercase;
   color: #fff;
 }
 
@@ -2511,20 +2515,22 @@ main {
 }
 
 .provider-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(73px, 1fr));
+  gap: 6px;
 }
 
 .provider-option {
-  padding: 8px 16px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 5px 2px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: rgba(255, 255, 255, 0.03);
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-soft);
   cursor: pointer;
@@ -2536,26 +2542,39 @@ main {
   color: #fff;
 }
 
+.provider-option:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.watch-unavailable {
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+}
+
 .player-frame {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 20px;
+  border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--line-strong);
   background: var(--ground);
   box-shadow: 0 0 60px -30px rgba(124, 58, 237, 0.55);
 }
 
-.player-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+@media (min-width: 850px) {
+  .watch-layout .player-frame {
+    width: min(100%, calc(max(230px, 100svh - 270px) * 16 / 9));
+    align-self: center;
+  }
 }
 
 .player-frame iframe {
+  position: absolute;
+  inset: 0;
   display: block;
   border-radius: inherit;
   width: 100%;

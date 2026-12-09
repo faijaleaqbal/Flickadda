@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { STREAM_PROVIDERS, buildProviderEmbedUrl } from '@/data/providers';
+import { isUpcomingMovie } from '@/lib/titleAvailability';
 import type { TitleDetail } from '@/types/nextmax';
 import { useProfile } from './ProfileProvider';
 import { SiteFooter } from './SiteFooter';
@@ -13,6 +14,10 @@ interface WatchPlayerClientProps {
   season: number;
   episode: number;
 }
+
+// Vidy rejected the site's restricted iframe in the deployed watch page.
+const BLOCKED_PROVIDER_ID = 'stream-01';
+const DEFAULT_PROVIDER_INDEX = STREAM_PROVIDERS.findIndex(({ id }) => id === 'stream-04');
 
 type PlayerStatus = 'loading' | 'opened' | 'slow' | 'error';
 
@@ -65,7 +70,7 @@ export function WatchPlayerClient({
   season,
   episode,
 }: WatchPlayerClientProps) {
-  const { activeProfile } = useProfile();
+  const { activeProfile, hydrated, sessionActive } = useProfile();
   return (
     <WatchSession
       key={activeProfile.id}
@@ -73,6 +78,7 @@ export function WatchPlayerClient({
       season={season}
       episode={episode}
       isKids={Boolean(activeProfile.isKids)}
+      profileReady={hydrated && sessionActive}
     />
   );
 }
@@ -82,12 +88,13 @@ function WatchSession({
   season,
   episode,
   isKids,
-}: WatchPlayerClientProps & { isKids: boolean }) {
+  profileReady,
+}: WatchPlayerClientProps & { isKids: boolean; profileReady: boolean }) {
   const { setAmbientColor } = useProfile();
 
-  const [providerIndex, setProviderIndex] = useState(0);
+  const [providerIndex, setProviderIndex] = useState(DEFAULT_PROVIDER_INDEX);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [isPlayerOpen, setPlayerOpen] = useState(false);
+  const isUpcoming = isUpcomingMovie(detail);
 
   const selectedProvider = STREAM_PROVIDERS[providerIndex] ?? STREAM_PROVIDERS[0];
   const externalEmbedUrl = buildProviderEmbedUrl(
@@ -110,7 +117,7 @@ function WatchSession({
   }, [detail.ambientColor, setAmbientColor]);
 
   return (
-    <>
+    <div className="watch-page">
       <SiteHeader />
 
       <main>
@@ -123,8 +130,58 @@ function WatchSession({
             </p>
           )}
 
+          {isKids ? (
+            <p className="watch-disclosure">External players and their ads are not available in Kids profiles.</p>
+          ) : isUpcoming ? (
+            <div className="watch-unavailable">
+              <p>This title is marked as upcoming. No player is available yet.</p>
+              <Link href={`/title/${detail.type}/${detail.id}`} className="btn btn-ghost">View title details</Link>
+            </div>
+          ) : (
+            <>
+              <div className="provider-grid" role="group" aria-label="Stream providers">
+                {STREAM_PROVIDERS.map((provider, index) => (
+                  <button
+                    key={provider.id}
+                    type="button"
+                    className="provider-option"
+                    aria-label={`${provider.label}: ${provider.host}${provider.id === BLOCKED_PROVIDER_ID ? ' (unavailable)' : ''}`}
+                    aria-pressed={providerIndex === index}
+                    disabled={provider.id === BLOCKED_PROVIDER_ID}
+                    onClick={() => setProviderIndex(index)}
+                  >
+                    {provider.label}
+                  </button>
+                ))}
+              </div>
+              {profileReady ? (
+                <EmbedPlayer
+                  key={`${selectedProvider.id}:${reloadNonce}`}
+                  url={externalEmbedUrl}
+                  title={`${detail.title} · ${selectedProvider.label}`}
+                />
+              ) : (
+                <div className="player-frame player-placeholder" aria-label="Loading profile" aria-busy="true" />
+              )}
+              <div className="player-controls">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={!profileReady}
+                  onClick={() => setReloadNonce((prev) => prev + 1)}
+                >
+                  Reload player
+                </button>
+              </div>
+              <p className="watch-disclosure">
+                Stream 01 does not currently work with FlickAdda’s player protection.
+                Other players load when you select them. Availability varies, and watch position is not synced.
+              </p>
+            </>
+          )}
+
           {detail.type === 'tv' && detail.seasons.length > 0 && (
-            <div className="season-tabs" aria-label="Seasons">
+            <nav className="season-tabs" aria-label="Seasons">
               {detail.seasons.map((s) => (
                 <Link
                   key={s.seasonNumber}
@@ -136,69 +193,7 @@ function WatchSession({
                   Season {s.seasonNumber}
                 </Link>
               ))}
-            </div>
-          )}
-
-          <p className="watch-disclosure">
-            {isKids
-              ? 'External players and their ads are not available in Kids profiles.'
-              : 'Choose a stream and open the external player. Availability varies, and watch position is not synced from external players.'}
-          </p>
-
-          {!isKids && (
-            <>
-              <div className="provider-grid" role="group" aria-label="Stream providers">
-                {STREAM_PROVIDERS.map((provider, index) => (
-                  <button
-                    key={provider.id}
-                    type="button"
-                    className="provider-option"
-                    aria-label={`${provider.label}: ${provider.host}`}
-                    aria-pressed={providerIndex === index}
-                    onClick={() => setProviderIndex(index)}
-                  >
-                    {provider.label}
-                  </button>
-                ))}
-              </div>
-
-              {isPlayerOpen ? (
-                <>
-                  <EmbedPlayer
-                    key={`${selectedProvider.id}:${reloadNonce}`}
-                    url={externalEmbedUrl}
-                    title={`${detail.title} · ${selectedProvider.label}`}
-                  />
-                  <div className="player-controls">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setReloadNonce((prev) => prev + 1)}
-                    >
-                      Reload player
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => setPlayerOpen(false)}
-                    >
-                      Close player
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="player-frame player-placeholder">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setPlayerOpen(true)}
-                  >
-                    Open {selectedProvider.label}
-                  </button>
-                  <span className="player-status">{selectedProvider.host}</span>
-                </div>
-              )}
-            </>
+            </nav>
           )}
 
           {detail.type === 'tv' && currentSeason && (
@@ -237,6 +232,6 @@ function WatchSession({
       </main>
 
       <SiteFooter />
-    </>
+    </div>
   );
 }

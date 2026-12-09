@@ -103,7 +103,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
       {
         heading: 'Metadata & Artwork Inquiries',
         paragraphs: [
-          'Promotional posters, logos, and backdrops are displayed alongside catalogue records sourced from TMDB. Updates or removals made upstream in TMDB are reflected automatically in catalogue refreshes.',
+          'Promotional posters, logos, and backdrops are displayed alongside catalogue records sourced from TMDB. This site uses a bundled catalogue. Upstream changes are not automatically reflected.',
         ],
       },
       {

@@ -7,7 +7,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000), select a profile, then open a title and choose **Open STREAM 01** (or a different stream). FlickAdda loads one external embed at a time and does not host or proxy the video. Only publish content you are authorized to embed.
+Open [http://localhost:3000](http://localhost:3000), select a profile, then open a released title. The default player loads automatically, and you can switch streams without an extra Open button. FlickAdda loads one external embed at a time and does not host or proxy the video. Only publish content you are authorized to embed.
 
 For production validation, run `npm run check`. See [the player and release audit](docs/FLICKADDA-PLAYER-AUDIT.md) for test coverage and remaining gaps.
 

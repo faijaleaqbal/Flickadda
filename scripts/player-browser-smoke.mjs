@@ -12,8 +12,8 @@ const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
 const origin = new URL(base).origin;
 
 try {
-  for (const width of [390, 1440]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 } });
+  for (const [width, height] of [[320, 720], [390, 900], [1280, 720], [1363, 936], [1875, 1009]]) {
+    const context = await browser.newContext({ viewport: { width, height } });
     const external = [];
     // Never request third-party content in this test. The mock verifies our navigation only.
     await context.route('**/*', async (route) => {
@@ -28,50 +28,65 @@ try {
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
-    await page.goto(base + '/watch/movie/969681');
+    const movieId = 693134;
+    await page.goto(base + '/watch/movie/' + movieId);
+    await page.getByRole('button', { name: /^continue$/i }).waitFor();
+    assert.equal(external.length, 0, 'no third-party frame before profile continuation');
     await page.getByRole('button', { name: /^continue$/i }).click();
     const group = page.getByRole('group', { name: 'Stream providers' });
     await group.waitFor();
     const frame = page.locator('main iframe');
-    assert.equal(await frame.count(), 0);
+    const mock = page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' });
+    await mock.waitFor();
+    assert.equal(external.length, 1, 'only the default provider loads');
+    assert.equal(await page.getByRole('button', { name: /^Open Stream/i }).count(), 0);
+    assert.ok((await frame.getAttribute('src')).startsWith('https://vidlink.pro/'));
 
     async function checkAll(type, id, season, episode) {
       const externalAtStart = external.length;
       const buttons = group.getByRole('button');
       assert.equal(await buttons.count(), 11);
-      for (let index = 0; index < STREAM_PROVIDERS.length; index++) {
+      assert.equal(await buttons.nth(0).isDisabled(), true);
+      for (let index = 1; index < STREAM_PROVIDERS.length; index++) {
         const provider = STREAM_PROVIDERS[index];
         const button = buttons.nth(index);
         await button.click();
         assert.equal(await button.getAttribute('aria-pressed'), 'true');
-        if (index === 0) {
-          assert.equal(await frame.count(), 0);
-          assert.equal(external.length, externalAtStart);
-          await page.getByRole('button', { name: 'Open ' + provider.label, exact: true }).click();
-        }
         assert.equal(await frame.count(), 1);
         assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, type, id, season, episode));
         await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
         assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation');
       }
-      assert.equal(external.length - externalAtStart, 11);
+      assert.equal(external.length - externalAtStart, 10);
     }
-    await checkAll('movie', 969681, 1, 1);
+    async function checkFit() {
+      const box = await frame.boundingBox();
+      assert.ok(box && box.width > 0 && box.y + box.height <= height + 1, JSON.stringify(box));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }
+    await checkFit();
+    if (width === 390 || width === 1363) await checkAll('movie', movieId, 1, 1);
     const beforeReload = external.length;
     await page.getByRole('button', { name: 'Reload player', exact: true }).click();
     await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
     assert.equal(external.length, beforeReload + 1);
-    await page.getByRole('button', { name: 'Close player', exact: true }).click();
+    await page.goto(base + '/watch/movie/1170608');
+    await page.getByText('This title is marked as upcoming. No player is available yet.').waitFor();
     assert.equal(await frame.count(), 0);
+    await page.goto(base + '/watch/tv/19953');
+    await mock.waitFor();
+    await checkFit();
 
     await page.goto(base + '/watch/tv/2734?season=1&episode=1');
     await page.getByRole('link', { name: /^2\./ }).click();
     await page.waitForURL('**/watch/tv/2734?season=1&episode=2');
-    await checkAll('tv', 2734, 1, 2);
+    await mock.waitFor();
+    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(STREAM_PROVIDERS[3], 'tv', 2734, 1, 2));
+    if (width === 390 || width === 1363) await checkAll('tv', 2734, 1, 2);
     await page.getByRole('link', { name: 'Season 2', exact: true }).click();
     await page.waitForURL('**/watch/tv/2734?season=2&episode=1');
-    await page.getByRole('button', { name: 'Open STREAM 01', exact: true }).waitFor();
-    assert.equal(await frame.count(), 0);
+    await mock.waitFor();
+    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(STREAM_PROVIDERS[3], 'tv', 2734, 2, 1));
     assert.equal(await page.evaluate(() => Object.keys(localStorage)
       .some((key) => key.startsWith('flickadda:progress:'))), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -81,7 +96,7 @@ try {
     }
     assert.deepEqual(pageErrors, []);
     await context.close();
-    console.log(width + 'px: 11 movie and 11 TV embeds, reload, close, episode, season, invalid routes and no fake progress passed');
+    console.log(width + '×' + height + ': auto-load, fit, reload, unavailable movie, episode switching, invalid routes and no fake progress passed');
   }
 
   const ctx = await browser.newContext();
@@ -94,7 +109,7 @@ try {
     }]));
   });
   const page = await ctx.newPage();
-  await page.goto(base + '/watch/movie/969681');
+  await page.goto(base + '/watch/movie/693134');
   await page.getByText('External players and their ads are not available in Kids profiles.').waitFor();
   assert.equal(await page.locator('main iframe').count(), 0);
   assert.equal(await page.getByRole('group', { name: 'Stream providers' }).count(), 0);

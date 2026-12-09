@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { isUpcomingMovie } from '@/lib/titleAvailability';
 import { useEffect, useState } from 'react';
 import { formatRuntime } from '@/data/catalog';
 import type { TitleDetail } from '@/types/nextmax';
@@ -131,13 +132,17 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
             )}
 
             <div className="title-dialog-actions">
-              <Link
-                href={`/watch/${detail.type}/${detail.id}`}
-                className="hero-play"
-              >
-                <PlayArrowIcon size={20} />
-                <span>Play Now</span>
-              </Link>
+              {isUpcomingMovie(detail) ? (
+                <span className="dialog-pill">Upcoming</span>
+              ) : (
+                <Link
+                  href={`/watch/${detail.type}/${detail.id}`}
+                  className="hero-play"
+                >
+                  <PlayArrowIcon size={20} />
+                  <span>Watch</span>
+                </Link>
+              )}
 
               <div className="watchlist-wrap">
                 <button
@@ -413,7 +418,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               <dd>{detail.status || 'Released'}</dd>
             </div>
             <div>
-              <dt>Released</dt>
+              <dt>Release date</dt>
               <dd>{formatDateLabel(detail.releaseDate)}</dd>
             </div>
             <div>

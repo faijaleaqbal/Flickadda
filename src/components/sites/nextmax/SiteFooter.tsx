@@ -13,7 +13,7 @@ export function SiteFooter() {
               height={56}
             />
             <p>
-              A live catalogue of films, series and anime. Open any poster for
+              A catalogue of films, series and anime. Open any poster for
               the full record, then play it in a third-party player.
             </p>
           </div>
@@ -59,7 +59,7 @@ export function SiteFooter() {
 
         <div className="footer-bottom">
           <p>
-            This product uses the TMDB API but is not endorsed or certified by
+            Catalogue metadata includes data from TMDB. This product is not endorsed or certified by
             TMDB. Catalogue data and artwork by TMDB; series artwork may fall
             back to TVmaze.
           </p>
