@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { isUpcomingMovie } from '@/lib/titleAvailability';
+import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { useEffect, useState } from 'react';
 import { formatRuntime } from '@/data/catalog';
 import type { TitleDetail } from '@/types/nextmax';
@@ -140,7 +141,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   className="hero-play"
                 >
                   <PlayArrowIcon size={20} />
-                  <span>Watch</span>
+                  <span>{detail.status === LIVE_MOVIE_STATUS ? 'Try player' : 'Watch'}</span>
                 </Link>
               )}
 

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  LIVE_MOVIE_STATUS, normalizeLiveMoviePage, normalizeLiveMovieDetail, parseMovieFeedPage,
+} from '../src/lib/liveMovies.ts';
+
+const row = { tmdb_id: '603', title: 'The Matrix 1999', embed_url: 'https://ignored.invalid/file' };
+
+test('feed page validation is bounded and rejects invalid input', () => {
+  assert.equal(parseMovieFeedPage('1'), 1);
+  for (const input of ['5000', '1e2', '-1', '2.5', '', ['2'], null]) {
+    assert.equal(parseMovieFeedPage(input), null);
+  }
+});
+
+test('normalization deduplicates IDs, ignores embed URLs, and leaves unrated data outside Kids', () => {
+  const result = normalizeLiveMoviePage({ result: [row, row, { tmdb_id: null, title: 'Invalid' }, { ...row, tmdb_id: 604, adult: true }], pages: 9 }, 1);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].title, 'The Matrix');
+  assert.equal(result.items[0].year, 1999);
+  assert.equal(result.items[0].status, LIVE_MOVIE_STATUS);
+  assert.equal(result.items[0].isKids, false);
+  assert.equal('embed_url' in result.items[0], false);
+  assert.equal(result.totalPages, 9);
+  assert.equal(normalizeLiveMoviePage({ result: [], pages: 'invalid' }, 1), null);
+});
+
+test('details require a matching confirmed ID and only allow TMDB image URLs', () => {
+  const metadata = { ...row, type: 'movie', status_code: 200, title: 'The Matrix', year: 1999, imdb_rating: '8.7' };
+  assert.equal(normalizeLiveMovieDetail(metadata, 1), null);
+  assert.equal(normalizeLiveMovieDetail({ ...metadata, type: 'episode' }, 603), null);
+  assert.equal(normalizeLiveMovieDetail({ ...metadata, poster: 'https://untrusted.invalid/poster.jpg' }, 603).posterPath, null);
+  assert.equal(normalizeLiveMovieDetail({ ...metadata, poster: 'https://image.tmdb.org/t/p/w500/movie.jpg' }, 603).posterPath, 'https://image.tmdb.org/t/p/w500/movie.jpg');
+  assert.equal(normalizeLiveMovieDetail(metadata, 603).rating, 8.7);
+});

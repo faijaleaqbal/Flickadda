@@ -9,6 +9,10 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000), select a profile, then open a released title. Nexus loads automatically. Filix, VidSrc, and Videasy are the other player options. You can switch without an extra Open button; VidSrc may reject the protected iframe. FlickAdda loads one external embed at a time and does not host or proxy the video. Only publish content you are authorized to embed.
 
+### Live movie library
+
+The Movies page defaults to **Latest Added**. It reads the [VidSrc movie catalogue feed](https://vidsrc.sh/vidsrc/docs/#latest-content-lists) through a server-side endpoint, paginates results, and checks for changes every five minutes while visible. No API key is needed. Popular, Trending and Top Rated remain saved local lists. If the feed fails, Latest Added shows saved movies or retains the last successful page. Kids profiles use only saved, rated titles. A catalogue listing does not promise playable video or playback rights.
+
 For production validation, run `npm run check`. See [the player and release audit](docs/FLICKADDA-PLAYER-AUDIT.md) for test coverage and remaining gaps.
 
 ---

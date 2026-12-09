@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { isUpcomingMovie } from '@/lib/titleAvailability';
+import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { useEffect, useState } from 'react';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
 import { CloseIcon, PlayArrowIcon } from './icons';
@@ -238,7 +239,7 @@ function TitleModalDialog({
                   onClick={onClose}
                 >
                   <PlayArrowIcon size={18} />
-                  <span>Watch</span>
+                  <span>{current.status === LIVE_MOVIE_STATUS ? 'Try player' : 'Watch'}</span>
                 </Link>
               )}
 
