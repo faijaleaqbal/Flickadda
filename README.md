@@ -1,3 +1,20 @@
+# FlickAdda
+
+Run locally with Node.js 24 or later:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000), select a profile, then open a title and choose **Open STREAM 01** (or a different stream). FlickAdda loads one external embed at a time and does not host or proxy the video. Only publish content you are authorized to embed.
+
+For production validation, run `npm run check`. See [the player and release audit](docs/FLICKADDA-PLAYER-AUDIT.md) for test coverage and remaining gaps.
+
+---
+
+## Upstream template documentation
+
 <div align="center">
 
 # AI Website Cloner Template

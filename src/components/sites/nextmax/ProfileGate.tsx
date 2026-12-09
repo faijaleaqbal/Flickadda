@@ -20,10 +20,12 @@ interface ProfileGateProps {
 type GalleryFilter = 'All' | AvatarStyleCategory;
 
 function sanitizeNextPath(raw: string | undefined): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
-    return '/';
-  }
-  return raw;
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
+  const base = 'https://flickadda.invalid';
+  const target = new URL(raw, base);
+  if (target.origin !== base || target.pathname === '/profiles') return '/';
+  return target.pathname + target.search + target.hash;
 }
 
 export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
