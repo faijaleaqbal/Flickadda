@@ -242,7 +242,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
             className="btn btn-primary profile-entry-continue"
             onClick={handleContinue}
           >
-            <span>CONTINUE</span>
+            <span>{activeProfile.id === 'default' ? 'Continue as guest' : 'Continue'}</span>
             <ArrowForwardIcon size={18} />
           </button>
         </div>

@@ -30,9 +30,9 @@ try {
     page.on('pageerror', (error) => pageErrors.push(error.message));
     const movieId = 693134;
     await page.goto(base + '/watch/movie/' + movieId);
-    await page.getByRole('button', { name: /^continue$/i }).waitFor();
+    await page.getByRole('button', { name: /^continue(?: as guest)?$/i }).waitFor();
     assert.equal(external.length, 0, 'no third-party frame before profile continuation');
-    await page.getByRole('button', { name: /^continue$/i }).click();
+    await page.getByRole('button', { name: /^continue(?: as guest)?$/i }).click();
     const group = page.getByRole('group', { name: 'Stream providers' });
     await group.waitFor();
     const frame = page.locator('main iframe');
@@ -53,6 +53,7 @@ try {
         assert.equal(await frame.count(), 1);
         assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, type, id, season, episode));
         await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
+        assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation');
         if (provider.id === 'vidsrc') {
           await page.getByText(/VidSrc has rejected FlickAdda’s protected player/).waitFor();
         }

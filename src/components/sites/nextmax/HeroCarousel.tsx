@@ -140,7 +140,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                         />
                       </button>
                     ) : (
-                      <h1 className="home-hero-title">{slide.title}</h1>
+                      <h2 className="home-hero-title">{slide.title}</h2>
                     )}
 
                     <div className="home-hero-meta">
@@ -180,6 +180,8 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       <button
                         type="button"
                         className="hero-more-info hero-like"
+                        aria-label={liked ? 'Unlike ' + slide.title : 'Like ' + slide.title}
+                        title={liked ? 'Unlike' : 'Like'}
                         aria-pressed={liked}
                         tabIndex={isHidden ? -1 : 0}
                         onClick={() =>
@@ -195,7 +197,6 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                         }
                       >
                         <FavoriteIcon filled={liked} size={20} />
-                        <span>{liked ? 'Liked' : 'Like'}</span>
                       </button>
                     </div>
                   </div>

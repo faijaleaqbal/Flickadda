@@ -155,7 +155,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   <span>
                     {savedListCount > 0
                       ? `+ ${savedListCount} · Watchlist`
-                      : '+ Watchlist'}
+                      : 'Save for later'}
                   </span>
                 </button>
               </div>
@@ -180,7 +180,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   className="dialog-pill"
                 >
                   <PlayArrowIcon size={18} />
-                  <span>Trailer</span>
+                  <span>Watch trailer</span>
                 </a>
               )}
 

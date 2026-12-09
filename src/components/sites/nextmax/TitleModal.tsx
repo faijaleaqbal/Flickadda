@@ -253,7 +253,7 @@ function TitleModalDialog({
                   <span>
                     {savedListCount > 0
                       ? `+ ${savedListCount} · Watchlist`
-                      : '+ Watchlist'}
+                      : 'Save for later'}
                   </span>
                 </button>
               </div>
@@ -268,7 +268,7 @@ function TitleModalDialog({
                   className="dialog-pill"
                 >
                   <PlayArrowIcon size={18} />
-                  <span>Trailer</span>
+                  <span>Watch trailer</span>
                 </a>
               )}
 

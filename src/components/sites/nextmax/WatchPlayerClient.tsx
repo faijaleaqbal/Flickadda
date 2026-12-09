@@ -17,7 +17,12 @@ interface WatchPlayerClientProps {
 
 type PlayerStatus = 'loading' | 'opened' | 'slow' | 'error';
 
-function EmbedPlayer({ url, title }: { url: string; title: string }) {
+function EmbedPlayer({ url, title, onTryAnother, onReload }: {
+  url: string;
+  title: string;
+  onTryAnother: () => void;
+  onReload: () => void;
+}) {
   const [status, setStatus] = useState<PlayerStatus>('loading');
   const loaded = useRef(false);
 
@@ -36,6 +41,7 @@ function EmbedPlayer({ url, title }: { url: string; title: string }) {
           title={title}
           allow="encrypted-media; fullscreen"
           allowFullScreen
+          sandbox="allow-scripts allow-same-origin allow-presentation"
           referrerPolicy="no-referrer"
           onLoad={() => {
             loaded.current = true;
@@ -47,15 +53,22 @@ function EmbedPlayer({ url, title }: { url: string; title: string }) {
           }}
         />
       </div>
-      <span className="player-status" role="status">
-        {status === 'loading'
-          ? 'Opening player…'
-          : status === 'slow'
-            ? 'Taking longer than expected. Try another stream or reload.'
-            : status === 'error'
-              ? 'Could not open this player. Try another stream or reload.'
-              : 'If the video does not start, try another stream.'}
-      </span>
+      <div className="player-controls">
+        <span className="player-status" role="status">
+          {status === 'loading' ? 'Opening player…'
+            : status === 'slow' ? 'This player is taking longer than expected.'
+              : status === 'error' ? 'Could not open this player.'
+                : 'Video not starting?'}
+        </span>
+        {status !== 'loading' && (
+          <button type="button" className="btn btn-ghost" onClick={onTryAnother}>
+            Try another player
+          </button>
+        )}
+        <button type="button" className="btn btn-ghost" onClick={onReload}>
+          Reload player
+        </button>
+      </div>
     </>
   );
 }
@@ -93,6 +106,12 @@ function WatchSession({
   const isUpcoming = isUpcomingMovie(detail);
 
   const selectedProvider = STREAM_PROVIDERS.find(({ id }) => id === providerId) ?? DEFAULT_STREAM_PROVIDER;
+  function tryAnotherProvider() {
+    const index = STREAM_PROVIDERS.findIndex(({ id }) => id === selectedProvider.id);
+    const next = STREAM_PROVIDERS[(index + 1) % STREAM_PROVIDERS.length];
+    setProviderId(next.id);
+  }
+
   const externalEmbedUrl = buildProviderEmbedUrl(
     selectedProvider,
     detail.type,
@@ -155,20 +174,12 @@ function WatchSession({
                   key={`${selectedProvider.id}:${reloadNonce}`}
                   url={externalEmbedUrl}
                   title={`${detail.title} · ${selectedProvider.label}`}
+                  onTryAnother={tryAnotherProvider}
+                  onReload={() => setReloadNonce((prev) => prev + 1)}
                 />
               ) : (
                 <div className="player-frame player-placeholder" aria-label="Loading profile" aria-busy="true" />
               )}
-              <div className="player-controls">
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  disabled={!profileReady}
-                  onClick={() => setReloadNonce((prev) => prev + 1)}
-                >
-                  Reload player
-                </button>
-              </div>
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
                   ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, switch to Nexus or Filix.'
@@ -225,6 +236,12 @@ function WatchSession({
               </div>
             </>
           )}
+          <Link
+            href={`/title/${detail.type}/${detail.id}`}
+            className="watch-details-link"
+          >
+            Back to title details
+          </Link>
         </div>
       </main>
 

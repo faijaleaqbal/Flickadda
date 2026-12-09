@@ -29,7 +29,7 @@ const CATEGORY_CONFIG: Record<
 > = {
   movie: {
     heading: 'MOVIES',
-    intro: 'Browse recently added movies or switch to the saved catalogue.',
+    intro: 'Recently added to the catalogue. Playback can vary by title and region.',
     basePath: '/movies',
     badge: 'FILM',
     sorts: [
@@ -113,7 +113,7 @@ export function PosterGridCard({
   );
 }
 
-function useLatestMovies(enabled: boolean, page: number) {
+export function useLatestMovies(enabled: boolean, page: number) {
   const [entry, setEntry] = useState<{ page: number; result: LiveMoviePage | null; failed: boolean } | null>(null);
 
   useEffect(() => {
@@ -132,9 +132,8 @@ function useLatestMovies(enabled: boolean, page: number) {
         });
         if (!response.ok) throw new Error('No live catalogue');
         const result = await response.json() as LiveMoviePage;
-        if (!controller.signal.aborted && result.page === page) {
-          setEntry({ page, result, failed: false });
-        }
+        if (result.page !== page || !Array.isArray(result.items)) throw new Error('Invalid catalogue response');
+        if (!controller.signal.aborted) setEntry({ page, result, failed: false });
       } catch {
         if (!controller.signal.aborted) {
           setEntry((previous) => ({ page, result: previous?.page === page ? previous.result : null, failed: true }));
@@ -200,7 +199,7 @@ export function CatalogueGridClient({
       <div className="page-head">
         <div>
           <p className="eyebrow">CATALOGUE</p>
-          <h1>{config.heading}</h1>
+          <h1>{activeSort === 'latest' ? 'Latest added movies' : config.heading}</h1>
         </div>
 
         <div className="sorts" role="navigation" aria-label="Sort titles">
