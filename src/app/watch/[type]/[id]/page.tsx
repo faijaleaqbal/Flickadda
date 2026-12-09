@@ -6,13 +6,13 @@ import type { MediaType } from '@/types/nextmax';
 
 interface WatchPageProps {
   params: Promise<{ type: string; id: string }>;
-  searchParams: Promise<{ season?: string; episode?: string }>;
+  searchParams: Promise<{ season?: string | string[]; episode?: string | string[] }>;
 }
 
 function parseWatchParams(type: string, id: string): { type: MediaType; id: number } | null {
   if (type !== 'movie' && type !== 'tv') return null;
   const numericId = Number(id);
-  if (!Number.isInteger(numericId) || numericId <= 0) return null;
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(numericId)) return null;
   return { type, id: numericId };
 }
 
@@ -49,20 +49,25 @@ export default async function WatchPage({
   let episode = 1;
 
   if (detail.type === 'tv' && detail.seasons.length > 0) {
-    const requestedSeason = Number(resolvedSearch.season ?? '1');
-    const matchedSeason =
-      detail.seasons.find((s) => s.seasonNumber === requestedSeason) ??
-      detail.seasons[0];
+    const matchedSeason = resolvedSearch.season === undefined
+      ? detail.seasons[0]
+      : detail.seasons.find((item) => String(item.seasonNumber) === resolvedSearch.season);
+    if (!matchedSeason) notFound();
     season = matchedSeason.seasonNumber;
 
-    const requestedEpisode = Number(resolvedSearch.episode ?? '1');
-    const matchedEpisode =
-      matchedSeason.episodes.find((ep) => ep.episodeNumber === requestedEpisode) ??
-      matchedSeason.episodes[0];
-    episode = matchedEpisode?.episodeNumber ?? 1;
+    const matchedEpisode = resolvedSearch.episode === undefined
+      ? matchedSeason.episodes[0]
+      : matchedSeason.episodes.find((item) => String(item.episodeNumber) === resolvedSearch.episode);
+    if (!matchedEpisode) notFound();
+    episode = matchedEpisode.episodeNumber;
   }
 
   return (
-    <WatchPlayerClient detail={detail} season={season} episode={episode} />
+    <WatchPlayerClient
+      key={`${detail.type}:${detail.id}:${season}:${episode}`}
+      detail={detail}
+      season={season}
+      episode={episode}
+    />
   );
 }

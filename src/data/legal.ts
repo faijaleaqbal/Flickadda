@@ -34,7 +34,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'privacy',
     eyebrow: 'BROWSER-FIRST STORAGE',
     title: 'PRIVACY',
-    lead: 'FlickAdda does not require an account, email address, or cloud sync. Your profiles, language preferences, watchlists, and playback positions remain inside your own browser.',
+    lead: 'FlickAdda does not require an account, email address, or cloud sync. Your profiles, language preferences, watchlists, and any previously saved playback positions remain inside your own browser.',
     updatedAt: 'December 2026',
     sections: [
       {
@@ -47,7 +47,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
       {
         heading: 'Third-Party Embeds',
         paragraphs: [
-          'When you open a title on a watch page, the selected third-party player loads inside an iframe and operates under that provider’s own privacy policy and cookie practices.',
+          'After you open a player on a watch page, the selected third-party provider loads inside an iframe and operates under its own privacy and cookie practices. External players are disabled in Kids profiles and do not report watch progress to FlickAdda.',
         ],
       },
       {

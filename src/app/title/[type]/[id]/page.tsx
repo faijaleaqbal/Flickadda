@@ -11,7 +11,7 @@ interface TitlePageProps {
 function parseTitleParams(type: string, id: string): { type: MediaType; id: number } | null {
   if (type !== 'movie' && type !== 'tv') return null;
   const numericId = Number(id);
-  if (!Number.isInteger(numericId) || numericId <= 0) return null;
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(numericId)) return null;
   return { type, id: numericId };
 }
 

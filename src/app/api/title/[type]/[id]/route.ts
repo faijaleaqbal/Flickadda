@@ -12,7 +12,7 @@ export async function GET(
   }
 
   const numericId = Number(id);
-  if (!Number.isInteger(numericId) || numericId <= 0) {
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(numericId)) {
     return NextResponse.json({ error: 'Invalid title id' }, { status: 400 });
   }
 
