@@ -1,0 +1,25 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getTitleDetail } from '@/data/catalog';
+import type { MediaType } from '@/types/nextmax';
+
+export async function GET(
+  _request: NextRequest,
+  context: { params: Promise<{ type: string; id: string }> }
+) {
+  const { type, id } = await context.params;
+  if (type !== 'movie' && type !== 'tv') {
+    return NextResponse.json({ error: 'Invalid media type' }, { status: 400 });
+  }
+
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    return NextResponse.json({ error: 'Invalid title id' }, { status: 400 });
+  }
+
+  const detail = getTitleDetail(type as MediaType, numericId);
+  if (!detail) {
+    return NextResponse.json({ error: 'Title not found' }, { status: 404 });
+  }
+
+  return NextResponse.json(detail);
+}

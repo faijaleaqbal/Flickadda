@@ -1,0 +1,334 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { AVATAR_STYLES, UI_LOCALES, buildAvatarUrl } from '@/data/avatars';
+import type { AvatarStyleCategory } from '@/types/nextmax';
+import {
+  AddIcon,
+  ArrowForwardIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  SmileyIcon,
+} from './icons';
+import { useProfile } from './ProfileProvider';
+
+interface ProfileGateProps {
+  nextHref?: string;
+}
+
+type GalleryFilter = 'All' | AvatarStyleCategory;
+
+function sanitizeNextPath(raw: string | undefined): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
+    return '/';
+  }
+  return raw;
+}
+
+export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
+  const router = useRouter();
+  const {
+    profiles,
+    activeProfile,
+    locale,
+    selectProfile,
+    updateProfileAvatar,
+    addProfile,
+    setLocale,
+    continueSession,
+  } = useProfile();
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newIsKids, setNewIsKids] = useState(false);
+
+  const [showGallery, setShowGallery] = useState(false);
+  const [galleryFilter, setGalleryFilter] =
+    useState<GalleryFilter>('Characters');
+  const [styleQuery, setStyleQuery] = useState('');
+
+  const counts = useMemo(() => {
+    let minimalist = 0;
+    let characters = 0;
+    let scenes = 0;
+    for (const style of AVATAR_STYLES) {
+      if (style.category === 'Minimalist') minimalist += 1;
+      else if (style.category === 'Characters') characters += 1;
+      else if (style.category === 'Scenes') scenes += 1;
+    }
+    return {
+      All: AVATAR_STYLES.length,
+      Minimalist: minimalist,
+      Characters: characters,
+      Scenes: scenes,
+    };
+  }, []);
+
+  const filteredStyles = useMemo(() => {
+    const q = styleQuery.trim().toLowerCase();
+    return AVATAR_STYLES.filter((style) => {
+      if (galleryFilter !== 'All' && style.category !== galleryFilter) {
+        return false;
+      }
+      if (q && !style.name.toLowerCase().includes(q) && !style.id.includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [galleryFilter, styleQuery]);
+
+  const handleCreateSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!newName.trim()) return;
+    addProfile({
+      name: newName,
+      isKids: newIsKids,
+      avatarStyle: activeProfile.avatarStyle,
+    });
+    setNewName('');
+    setNewIsKids(false);
+    setShowCreate(false);
+  };
+
+  const handleContinue = () => {
+    continueSession(activeProfile.id);
+    router.push(sanitizeNextPath(nextHref));
+  };
+
+  return (
+    <div className="profile-entry">
+      <div className="profile-entry-texture" aria-hidden="true" />
+
+      <section
+        className="profile-entry-panel"
+        aria-labelledby="profile-entry-title"
+      >
+        <div className="profile-entry-top">
+          <span className="profile-entry-brand">
+            <img
+              src="/assets/brand/nextmax-mark.svg"
+              alt="NextMax"
+              width={42}
+              height={42}
+            />
+          </span>
+
+          <div className="profile-entry-locale">
+            <label htmlFor="profile-locale-select">Language</label>
+            <select
+              id="profile-locale-select"
+              aria-label="Select language"
+              value={locale}
+              onChange={(event) => setLocale(event.target.value)}
+            >
+              {UI_LOCALES.map((loc) => (
+                <option key={loc.code} value={loc.code}>
+                  {loc.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <h1 id="profile-entry-title">Who&apos;s watching?</h1>
+
+        <div className="profile-entry-grid">
+          {profiles.map((profile) => {
+            const isSelected = profile.id === activeProfile.id;
+            return (
+              <button
+                key={profile.id}
+                type="button"
+                className="profile-entry-card"
+                aria-pressed={isSelected}
+                onClick={() => selectProfile(profile.id)}
+              >
+                <span className="profile-entry-avatar">
+                  <img
+                    src={buildAvatarUrl(profile.avatarSeed, profile.avatarStyle)}
+                    alt={profile.name}
+                    width={92}
+                    height={92}
+                  />
+                  {isSelected && (
+                    <span className="profile-entry-selected" aria-hidden="true">
+                      <CheckIcon size={16} />
+                    </span>
+                  )}
+                </span>
+                <span className="profile-entry-card-name">{profile.name}</span>
+                {profile.isKids && (
+                  <span className="profile-kids-tag">Kids</span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            className="profile-entry-add"
+            aria-expanded={showCreate}
+            onClick={() => setShowCreate((prev) => !prev)}
+          >
+            <span className="profile-entry-add-icon" aria-hidden="true">
+              <AddIcon size={20} />
+            </span>
+            <span>Add profile</span>
+          </button>
+        </div>
+
+        {showCreate && (
+          <form className="profile-entry-create" onSubmit={handleCreateSubmit}>
+            <div className="profile-entry-create-row">
+              <div className="profile-entry-field">
+                <label htmlFor="new-profile-name">Profile name</label>
+                <input
+                  id="new-profile-name"
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Enter a name"
+                />
+              </div>
+              <button type="submit" className="btn btn-primary">
+                CREATE PROFILE
+              </button>
+            </div>
+
+            <label className="profile-entry-kids">
+              <input
+                type="checkbox"
+                checked={newIsKids}
+                onChange={(e) => setNewIsKids(e.target.checked)}
+                style={{ marginTop: 3, accentColor: 'var(--accent)' }}
+              />
+              <SmileyIcon size={20} style={{ flexShrink: 0, marginTop: 1 }} />
+              <div className="profile-entry-kids-text">
+                <strong>Kids profile</strong>
+                <span>
+                  Only certified G/PG films and TV-Y through TV-PG titles are
+                  shown.
+                </span>
+              </div>
+            </label>
+          </form>
+        )}
+
+        <div className="profile-entry-actions">
+          <button
+            type="button"
+            className="profile-entry-avatar-action"
+            aria-expanded={showGallery}
+            onClick={() => setShowGallery((prev) => !prev)}
+          >
+            <img
+              src={buildAvatarUrl(
+                activeProfile.avatarSeed,
+                activeProfile.avatarStyle
+              )}
+              alt=""
+              width={30}
+              height={30}
+            />
+            <span>Choose an avatar</span>
+            <ChevronDownIcon size={18} />
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-primary profile-entry-continue"
+            onClick={handleContinue}
+          >
+            <span>CONTINUE</span>
+            <ArrowForwardIcon size={18} />
+          </button>
+        </div>
+
+        {showGallery && (
+          <div className="avatar-gallery" aria-label="Avatar style gallery">
+            <div className="avatar-gallery-controls">
+              <input
+                type="search"
+                className="avatar-gallery-search"
+                value={styleQuery}
+                onChange={(e) => setStyleQuery(e.target.value)}
+                placeholder={`Search ${AVATAR_STYLES.length} styles`}
+                aria-label={`Search ${AVATAR_STYLES.length} styles`}
+              />
+
+              <div className="avatar-gallery-tabs" role="group" aria-label="Avatar categories">
+                {(['All', 'Minimalist', 'Characters', 'Scenes'] as const).map(
+                  (category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      className="avatar-gallery-tab"
+                      aria-pressed={galleryFilter === category}
+                      onClick={() => setGalleryFilter(category)}
+                    >
+                      {category} {counts[category]}
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+
+            <div className="avatar-gallery-grid">
+              {filteredStyles.map((style) => {
+                const isCurrent = activeProfile.avatarStyle === style.id;
+                const previewSeed =
+                  activeProfile.avatarSeed === 'nextmax-default' &&
+                  style.id !== 'lorelei'
+                    ? style.id
+                    : activeProfile.avatarSeed;
+
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    className="avatar-gallery-item"
+                    aria-pressed={isCurrent}
+                    onClick={() =>
+                      updateProfileAvatar(
+                        activeProfile.id,
+                        style.id,
+                        style.id === 'lorelei' &&
+                          activeProfile.id === 'default'
+                          ? 'nextmax-default'
+                          : style.id
+                      )
+                    }
+                  >
+                    <img
+                      src={buildAvatarUrl(previewSeed, style.id)}
+                      alt={style.name}
+                      width={56}
+                      height={56}
+                      loading="lazy"
+                    />
+                    <strong>{style.name}</strong>
+                    <span>{style.license}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <p className="profile-entry-footnote">
+          Kids mode filters using TMDB’s listed ratings; ratings are not a
+          guarantee of suitability.{' '}
+          <a
+            href="https://www.themoviedb.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            TMDB
+          </a>
+          .
+        </p>
+      </section>
+    </div>
+  );
+}

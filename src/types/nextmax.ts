@@ -1,0 +1,202 @@
+export type MediaType = 'movie' | 'tv';
+
+export type ShelfId =
+  | 'trending-movies'
+  | 'in-cinemas-now'
+  | 'popular-movies'
+  | 'top-10'
+  | 'trending-shows'
+  | 'popular-shows'
+  | 'top-rated-shows'
+  | 'on-the-air'
+  | 'anime';
+
+export type CatalogueSort = 'popular' | 'trending' | 'top';
+
+export interface MediaItem {
+  id: number;
+  type: MediaType;
+  title: string;
+  overview: string;
+  tagline: string;
+  year: number;
+  releaseDate: string;
+  rating: number | null;
+  voteCount: number;
+  certification: string;
+  runtime: number | null;
+  genres: string[];
+  status: string;
+  originalLanguage: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  logoPath: string | null;
+  ambientColor: string;
+  isAnime: boolean;
+  isKids: boolean;
+  trailerKey: string | null;
+  shelves: ShelfId[];
+  popularity?: number;
+  numberOfSeasons?: number;
+  numberOfEpisodes?: number;
+}
+
+export interface CastMember {
+  id: number;
+  name: string;
+  character: string;
+  profilePath: string | null;
+}
+
+export interface RecommendationItem {
+  id: number;
+  type: MediaType;
+  title: string;
+  overview: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  year: number;
+  rating: number | null;
+  originalLanguage: string;
+}
+
+export interface EpisodeItem {
+  id: number;
+  episodeNumber: number;
+  seasonNumber: number;
+  name: string;
+  overview: string;
+  airDate: string;
+  runtime: number | null;
+  stillPath: string | null;
+}
+
+export interface SeasonData {
+  seasonNumber: number;
+  name: string;
+  episodeCount: number;
+  airDate: string;
+  episodes: EpisodeItem[];
+}
+
+export interface TitleDetail extends MediaItem {
+  cast: CastMember[];
+  recommendations: RecommendationItem[];
+  seasons: SeasonData[];
+}
+
+export interface HeroSlide {
+  id: number;
+  type: MediaType;
+  eyebrow: string;
+  title: string;
+  overview: string;
+  year: number;
+  certification: string;
+  runtime: number | null;
+  rating: number | null;
+  mediaLabel: string;
+  posterPath: string;
+  backdropPath: string;
+  logoPath: string | null;
+  ambientColor: string;
+  watchHref: string;
+  detailHref: string;
+}
+
+export interface ShelfSection {
+  id: ShelfId;
+  title: string;
+  moreLabel: string;
+  moreHref: string;
+  ranked?: boolean;
+  items: MediaItem[];
+}
+
+export interface UserProfilePreferences {
+  locale: string;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  avatarSeed: string;
+  avatarStyle: string;
+  isKids?: boolean;
+  preferences: UserProfilePreferences;
+}
+
+export interface WatchlistItem {
+  id: number;
+  type: MediaType;
+  title: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  year: number;
+  rating: number | null;
+  addedAt: number;
+}
+
+export interface Watchlist {
+  id: string;
+  name: string;
+  items: WatchlistItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WatchProgress {
+  key: string;
+  id: number;
+  type: MediaType;
+  season?: number;
+  episode?: number;
+  positionSeconds: number;
+  durationSeconds: number;
+  progressRatio: number;
+  updatedAt: number;
+}
+
+export interface LocaleOption {
+  code: string;
+  label: string;
+  nativeLabel?: string;
+}
+
+export type AvatarStyleCategory = 'Minimalist' | 'Characters' | 'Scenes';
+
+export interface AvatarStyleOption {
+  id: string;
+  name: string;
+  category: AvatarStyleCategory;
+  license: string;
+}
+
+export interface StreamProvider {
+  id: string;
+  label: string;
+  host: string;
+  movieUrlTemplate: string;
+  tvUrlTemplate: string;
+}
+
+export interface IntroMarker {
+  type: 'intro' | 'recap' | 'outro';
+  label: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface LegalSection {
+  heading: string;
+  paragraphs: string[];
+}
+
+export interface LegalPageContent {
+  slug: 'credits' | 'privacy' | 'terms' | 'dmca';
+  eyebrow: string;
+  title: string;
+  lead: string;
+  updatedAt: string;
+  sections: LegalSection[];
+}
