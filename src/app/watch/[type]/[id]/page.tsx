@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { WatchPlayerClient } from '@/components/sites/nextmax/WatchPlayerClient';
-import { getTitleDetail } from '@/data/catalog';
+import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
 import type { MediaType } from '@/types/nextmax';
 
 interface WatchPageProps {
@@ -23,7 +23,7 @@ export async function generateMetadata({
   const parsed = parseWatchParams(type, id);
   if (!parsed) return { title: 'Player Not Found' };
 
-  const detail = getTitleDetail(parsed.type, parsed.id);
+  const detail = await resolveTitleDetail(parsed.type, parsed.id);
   if (!detail) return { title: 'Player Not Found' };
 
   return {
@@ -42,7 +42,7 @@ export default async function WatchPage({
   const parsed = parseWatchParams(type, id);
   if (!parsed) notFound();
 
-  const detail = getTitleDetail(parsed.type, parsed.id);
+  const detail = await resolveTitleDetail(parsed.type, parsed.id);
   if (!detail) notFound();
 
   let season = 1;

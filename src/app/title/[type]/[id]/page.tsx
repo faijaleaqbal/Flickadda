@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { TitleDetailClient } from '@/components/sites/nextmax/TitleDetailClient';
-import { getTitleDetail } from '@/data/catalog';
+import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
 import type { MediaType } from '@/types/nextmax';
 
 interface TitlePageProps {
@@ -22,7 +22,7 @@ export async function generateMetadata({
   const parsed = parseTitleParams(type, id);
   if (!parsed) return { title: 'Title Not Found' };
 
-  const detail = getTitleDetail(parsed.type, parsed.id);
+  const detail = await resolveTitleDetail(parsed.type, parsed.id);
   if (!detail) return { title: 'Title Not Found' };
 
   return {
@@ -36,7 +36,7 @@ export default async function TitleDetailPage({ params }: TitlePageProps) {
   const parsed = parseTitleParams(type, id);
   if (!parsed) notFound();
 
-  const detail = getTitleDetail(parsed.type, parsed.id);
+  const detail = await resolveTitleDetail(parsed.type, parsed.id);
   if (!detail) notFound();
 
   return <TitleDetailClient detail={detail} />;

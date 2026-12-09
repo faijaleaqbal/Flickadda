@@ -2,14 +2,18 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { getCataloguePage, getKidsCatalogue } from '@/data/catalog';
+import { useEffect, useState } from 'react';
+import { getCataloguePage, getKidsCatalogue, getMediaItem } from '@/data/catalog';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
+import { MOVIE_REFRESH_INTERVAL, parseMovieFeedPage, type LiveMoviePage } from '@/lib/liveMovies';
 import { useProfile } from './ProfileProvider';
 
 export type CatalogueCategory = 'movie' | 'tv' | 'anime';
 
+type ListingSort = CatalogueSort | 'latest';
+
 interface SortOption {
-  value: CatalogueSort;
+  value: ListingSort;
   label: string;
 }
 
@@ -25,10 +29,11 @@ const CATEGORY_CONFIG: Record<
 > = {
   movie: {
     heading: 'MOVIES',
-    intro: 'Popular, trending and top rated films from the TMDB catalog.',
+    intro: 'Browse recently added movies or switch to the saved catalogue.',
     basePath: '/movies',
     badge: 'FILM',
     sorts: [
+      { value: 'latest', label: 'LATEST ADDED' },
       { value: 'popular', label: 'POPULAR' },
       { value: 'trending', label: 'TRENDING' },
       { value: 'top', label: 'TOP RATED' },
@@ -108,37 +113,83 @@ export function PosterGridCard({
   );
 }
 
+function useLatestMovies(enabled: boolean, page: number) {
+  const [entry, setEntry] = useState<{ page: number; result: LiveMoviePage | null; failed: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let inFlight = false;
+    let lastAttempt = 0;
+
+    async function load() {
+      if (inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true;
+      lastAttempt = Date.now();
+      try {
+        const response = await fetch(`/api/movies/latest?page=${page}`, {
+          cache: 'no-store', signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('No live catalogue');
+        const result = await response.json() as LiveMoviePage;
+        if (!controller.signal.aborted && result.page === page) {
+          setEntry({ page, result, failed: false });
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setEntry((previous) => ({ page, result: previous?.page === page ? previous.result : null, failed: true }));
+        }
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    const onVisibility = () => {
+      if (Date.now() - lastAttempt >= MOVIE_REFRESH_INTERVAL) void load();
+    };
+    void load();
+    const timer = window.setInterval(load, MOVIE_REFRESH_INTERVAL);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [enabled, page]);
+
+  return enabled && entry?.page === page ? entry : { result: null, failed: false };
+}
+
 export function CatalogueGridClient({
   category,
 }: {
   category: CatalogueCategory;
 }) {
   const searchParams = useSearchParams();
-  const { activeProfile, hydrated } = useProfile();
-
-  const config = CATEGORY_CONFIG[category];
-  const rawSort = searchParams.get('sort') ?? 'popular';
-  const validSorts = new Set(config.sorts.map((s) => s.value));
-  const activeSort: CatalogueSort = validSorts.has(rawSort as CatalogueSort)
-    ? (rawSort as CatalogueSort)
-    : 'popular';
-
-  const rawPage = Number(searchParams.get('page') ?? '1');
-  const requestedPage =
-    Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
-
+  const { activeProfile, hydrated, sessionActive } = useProfile();
   const kidsOnly = hydrated && Boolean(activeProfile.isKids);
-  const result = getCataloguePage({
+  const profileReady = hydrated && sessionActive;
+  const config = CATEGORY_CONFIG[category];
+  const sorts = kidsOnly ? config.sorts.filter(({ value }) => value !== 'latest') : config.sorts;
+  const defaultSort = category === 'movie' && !kidsOnly ? 'latest' : 'popular';
+  const rawSort = searchParams.get('sort');
+  const activeSort = sorts.find(({ value }) => value === rawSort)?.value ?? defaultSort;
+  const requestedPage = parseMovieFeedPage(searchParams.get('page') ?? '1') ?? 1;
+  const useLive = activeSort === 'latest' && profileReady && !kidsOnly;
+  const { result: live, failed } = useLatestMovies(useLive, requestedPage);
+  const fallback = getCataloguePage({
     category,
-    sort: activeSort,
+    sort: activeSort === 'latest' ? 'popular' : activeSort,
     page: requestedPage,
     pageSize: 20,
     kidsOnly,
   });
+  const result = live ?? fallback;
+  const waiting = activeSort === 'latest' && (!profileReady || (!live && !failed));
 
-  const buildHref = (sort: CatalogueSort, pageNum: number) => {
+  const buildHref = (sort: ListingSort, pageNum: number) => {
     const params = new URLSearchParams();
-    if (sort !== 'popular') params.set('sort', sort);
+    if (sort !== defaultSort) params.set('sort', sort);
     if (pageNum > 1) params.set('page', String(pageNum));
     const qs = params.toString();
     return qs ? `${config.basePath}?${qs}` : config.basePath;
@@ -153,7 +204,7 @@ export function CatalogueGridClient({
         </div>
 
         <div className="sorts" role="navigation" aria-label="Sort titles">
-          {config.sorts.map((opt) => {
+          {sorts.map((opt) => {
             const isActive = opt.value === activeSort;
             return (
               <Link
@@ -171,31 +222,39 @@ export function CatalogueGridClient({
       </div>
 
       <p className="page-intro">{config.intro}</p>
+      {activeSort === 'latest' && (
+        <p className="page-meta" role="status">
+          {waiting ? 'Checking for recently added movies…' :
+            live ? (failed ? 'Showing the last successful live listing.' : 'Latest added · VidSrc catalogue · checks every 5 minutes while visible.') :
+              'Live catalogue unavailable. Showing saved movies.'}
+          {live && <span>Listings do not guarantee playback.</span>}
+        </p>
+      )}
 
-      <div className="page-meta">
+      {!waiting && <div className="page-meta">
         <span>
           PAGE {result.page} OF {result.totalPages}
         </span>
         <span>{result.items.length} TITLES ON THIS PAGE</span>
-      </div>
+      </div>}
 
-      {result.items.length === 0 ? (
+      {waiting ? null : result.items.length === 0 ? (
         <div className="state-note">
-          No titles available for the active profile filter.
+          No titles found on this page.
         </div>
       ) : (
         <div className="grid">
           {result.items.map((item) => (
             <PosterGridCard
               key={`${item.type}-${item.id}`}
-              item={item}
+              item={live ? (getMediaItem('movie', item.id) ?? item) : item}
               badgeLabel={config.badge}
             />
           ))}
         </div>
       )}
 
-      <nav className="pager" aria-label="Pagination">
+      {!waiting && <nav className="pager" aria-label="Pagination">
         <span>
           Page {result.page} of {result.totalPages}
         </span>
@@ -217,7 +276,7 @@ export function CatalogueGridClient({
             </Link>
           )}
         </div>
-      </nav>
+      </nav>}
     </>
   );
 }

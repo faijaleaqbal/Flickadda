@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTitleDetail } from '@/data/catalog';
+import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
 import type { MediaType } from '@/types/nextmax';
 
 export async function GET(
@@ -16,7 +16,7 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid title id' }, { status: 400 });
   }
 
-  const detail = getTitleDetail(type as MediaType, numericId);
+  const detail = await resolveTitleDetail(type as MediaType, numericId);
   if (!detail) {
     return NextResponse.json({ error: 'Title not found' }, { status: 404 });
   }
