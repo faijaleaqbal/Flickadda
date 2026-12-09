@@ -53,7 +53,6 @@ try {
         assert.equal(await frame.count(), 1);
         assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, type, id, season, episode));
         await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
-        assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation');
         if (provider.id === 'vidsrc') {
           await page.getByText(/VidSrc has rejected FlickAdda’s protected player/).waitFor();
         }

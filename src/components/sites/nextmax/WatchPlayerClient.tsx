@@ -36,7 +36,6 @@ function EmbedPlayer({ url, title }: { url: string; title: string }) {
           title={title}
           allow="encrypted-media; fullscreen"
           allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation"
           referrerPolicy="no-referrer"
           onLoad={() => {
             loaded.current = true;
