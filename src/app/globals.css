@@ -2516,7 +2516,9 @@ main {
 
 .provider-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(73px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 600px);
+  align-self: center;
   gap: 6px;
 }
 
@@ -2540,12 +2542,6 @@ main {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
-}
-
-.provider-option:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-  text-decoration: line-through;
 }
 
 .watch-unavailable {

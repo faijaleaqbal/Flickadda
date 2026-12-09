@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { STREAM_PROVIDERS, buildProviderEmbedUrl } from '@/data/providers';
+import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '@/data/providers';
 import { isUpcomingMovie } from '@/lib/titleAvailability';
 import type { TitleDetail } from '@/types/nextmax';
 import { useProfile } from './ProfileProvider';
@@ -14,10 +14,6 @@ interface WatchPlayerClientProps {
   season: number;
   episode: number;
 }
-
-// Vidy rejected the site's restricted iframe in the deployed watch page.
-const BLOCKED_PROVIDER_ID = 'stream-01';
-const DEFAULT_PROVIDER_INDEX = STREAM_PROVIDERS.findIndex(({ id }) => id === 'stream-04');
 
 type PlayerStatus = 'loading' | 'opened' | 'slow' | 'error';
 
@@ -92,11 +88,12 @@ function WatchSession({
 }: WatchPlayerClientProps & { isKids: boolean; profileReady: boolean }) {
   const { setAmbientColor } = useProfile();
 
-  const [providerIndex, setProviderIndex] = useState(DEFAULT_PROVIDER_INDEX);
+  const [providerId, setProviderId] =
+    useState<(typeof STREAM_PROVIDERS)[number]['id']>(DEFAULT_STREAM_PROVIDER.id);
   const [reloadNonce, setReloadNonce] = useState(0);
   const isUpcoming = isUpcomingMovie(detail);
 
-  const selectedProvider = STREAM_PROVIDERS[providerIndex] ?? STREAM_PROVIDERS[0];
+  const selectedProvider = STREAM_PROVIDERS.find(({ id }) => id === providerId) ?? DEFAULT_STREAM_PROVIDER;
   const externalEmbedUrl = buildProviderEmbedUrl(
     selectedProvider,
     detail.type,
@@ -140,15 +137,15 @@ function WatchSession({
           ) : (
             <>
               <div className="provider-grid" role="group" aria-label="Stream providers">
-                {STREAM_PROVIDERS.map((provider, index) => (
+                {STREAM_PROVIDERS.map((provider) => (
                   <button
                     key={provider.id}
                     type="button"
                     className="provider-option"
-                    aria-label={`${provider.label}: ${provider.host}${provider.id === BLOCKED_PROVIDER_ID ? ' (unavailable)' : ''}`}
-                    aria-pressed={providerIndex === index}
-                    disabled={provider.id === BLOCKED_PROVIDER_ID}
-                    onClick={() => setProviderIndex(index)}
+                    aria-label={provider.label}
+                    title={provider.host}
+                    aria-pressed={selectedProvider.id === provider.id}
+                    onClick={() => setProviderId(provider.id)}
                   >
                     {provider.label}
                   </button>
@@ -174,8 +171,9 @@ function WatchSession({
                 </button>
               </div>
               <p className="watch-disclosure">
-                Stream 01 does not currently work with FlickAdda’s player protection.
-                Other players load when you select them. Availability varies, and watch position is not synced.
+                {selectedProvider.id === 'vidsrc'
+                  ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, switch to Nexus or Filix.'
+                  : 'Availability varies by title and provider. External players do not sync your watch position.'}
               </p>
             </>
           )}
