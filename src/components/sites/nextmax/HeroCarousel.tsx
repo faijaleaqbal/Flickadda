@@ -7,7 +7,7 @@ import { FavoriteIcon, InfoIcon, PlayArrowIcon } from './icons';
 import { useProfile } from './ProfileProvider';
 
 interface HeroCarouselProps {
-  slides: HeroSlide[];
+  slides: Array<HeroSlide & { upcoming: boolean }>;
 }
 
 function formatRuntime(minutes: number | null): string | null {
@@ -159,12 +159,12 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
 
                     <div className="home-hero-actions">
                       <Link
-                        href={slide.watchHref}
+                        href={slide.upcoming ? slide.detailHref : slide.watchHref}
                         className="hero-play"
                         tabIndex={isHidden ? -1 : 0}
                       >
-                        <PlayArrowIcon size={20} />
-                        <span>Play Now</span>
+                        {slide.upcoming ? <InfoIcon size={20} /> : <PlayArrowIcon size={20} />}
+                        <span>{slide.upcoming ? 'View title' : 'Watch'}</span>
                       </Link>
 
                       <button

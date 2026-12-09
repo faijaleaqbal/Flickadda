@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { isUpcomingMovie } from '@/lib/titleAvailability';
 import { useEffect, useState } from 'react';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
 import { CloseIcon, PlayArrowIcon } from './icons';
@@ -228,14 +229,18 @@ function TitleModalDialog({
             )}
 
             <div className="title-dialog-actions">
-              <Link
-                href={`/watch/${current.type}/${current.id}`}
-                className="dialog-play"
-                onClick={onClose}
-              >
-                <PlayArrowIcon size={18} />
-                <span>Play Now</span>
-              </Link>
+              {isUpcomingMovie(current) ? (
+                <span className="dialog-pill">Upcoming</span>
+              ) : (
+                <Link
+                  href={`/watch/${current.type}/${current.id}`}
+                  className="dialog-play"
+                  onClick={onClose}
+                >
+                  <PlayArrowIcon size={18} />
+                  <span>Watch</span>
+                </Link>
+              )}
 
               <div className="watchlist-wrap">
                 <button
@@ -397,7 +402,7 @@ function TitleModalDialog({
               </div>
 
               <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-faint)' }}>
-                Released {formatDateLabel(current.releaseDate)} ·{' '}
+                Release date: {formatDateLabel(current.releaseDate)} ·{' '}
                 {current.status}
               </p>
             </div>
@@ -514,7 +519,7 @@ function TitleModalDialog({
                   <dd>{current.status || 'Released'}</dd>
                 </div>
                 <div>
-                  <dt>Released</dt>
+                  <dt>Release date</dt>
                   <dd>{formatDateLabel(current.releaseDate)}</dd>
                 </div>
                 <div>

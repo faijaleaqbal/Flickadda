@@ -9,8 +9,9 @@ import {
   WatchShelf,
   useProfile,
 } from '@/components/sites/nextmax';
-import { HOME_SHELVES } from '@/data/catalog';
+import { getMediaItem, HOME_SHELVES } from '@/data/catalog';
 import { HERO_SLIDES } from '@/data/heroSlides';
+import { isUpcomingMovie } from '@/lib/titleAvailability';
 
 const KIDS_HERO_CERTS = new Set(['G', 'PG']);
 
@@ -19,18 +20,21 @@ export default function HomePage() {
   const kidsMode = hydrated && Boolean(activeProfile.isKids);
 
   const slides = useMemo(() => {
-    if (!kidsMode) return HERO_SLIDES;
-    const filtered = HERO_SLIDES.filter((slide) =>
-      KIDS_HERO_CERTS.has(slide.certification.trim().toUpperCase())
-    );
-    return filtered.length > 0 ? filtered : HERO_SLIDES;
+    const eligible = kidsMode
+      ? HERO_SLIDES.filter((slide) => KIDS_HERO_CERTS.has(slide.certification.trim().toUpperCase()))
+      : HERO_SLIDES;
+    return eligible.map((slide) => {
+      const title = getMediaItem(slide.type, slide.id);
+      const upcoming = title ? isUpcomingMovie(title) : false;
+      return { ...slide, upcoming, eyebrow: upcoming ? 'UPCOMING' : 'FEATURED' };
+    });
   }, [kidsMode]);
 
   const shelves = useMemo(() => {
-    if (!kidsMode) return HOME_SHELVES;
     return HOME_SHELVES.map((section) => ({
       ...section,
-      items: section.items.filter((item) => item.isKids),
+      title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
+      items: section.items.filter((item) => !kidsMode || item.isKids),
     })).filter((section) => section.items.length > 0);
   }, [kidsMode]);
 
@@ -51,9 +55,7 @@ export default function HomePage() {
 
         <section className="watch-close" aria-label="Search the full catalog">
           <p>
-            Every shelf above is live TMDB data with official age ratings. Open
-            a poster for the full record, or play the title in a third-party
-            player — nothing is hosted here.
+            Browse our saved catalogue. Ratings and dates may change, and a listing does not guarantee an available stream.
           </p>
           <Link href="/search" className="btn btn-ghost btn-secondary">
             Search all titles
