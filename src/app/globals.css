@@ -2770,12 +2770,19 @@ main {
     margin-left: 0;
     justify-content: space-between;
     gap: 2px;
+    overflow-x: auto;
   }
 
   .nav-links a {
-    font-size: clamp(8px, 2.25vw, 10px);
-    padding: 8px 4px;
-    letter-spacing: 0.08em;
+    font-size: clamp(10px, 2.7vw, 11px);
+    padding: 7px 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .profile-menu-panel {
+    max-height: calc(100svh - 90px);
+    overflow-y: auto;
+    padding: 16px;
   }
 
   #profile-entry-title {
@@ -2792,23 +2799,32 @@ main {
   }
 
   .hero-slide {
-    padding: 108px var(--gutter) 92px;
+    padding: 108px var(--gutter) 76px;
   }
 
   .home-hero-poster {
-    width: min(190px, 52vw);
+    width: min(176px, 48vw);
+  }
+
+  .home-hero-title {
+    font-size: clamp(28px, 8vw, 42px);
   }
 
   .home-hero-lead {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .hero-controls {
     display: none;
   }
 
+  .watch-shelf-first {
+    padding-top: 112px;
+  }
+
   .home-hero + .watch-shelf-first {
-    margin-top: -72px;
+    margin-top: -56px;
+    padding-top: 18px;
   }
 
   .watch-rail {
@@ -2837,11 +2853,59 @@ main {
 
   .page-body {
     padding-top: 116px;
+    padding-bottom: 44px;
+  }
+
+  .page-head h1 {
+    font-size: clamp(30px, 8.5vw, 42px);
+  }
+
+  .sort-pill {
+    padding: 8px 14px;
   }
 
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 12px;
+  }
+
+  .poster {
+    padding: 8px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .title-detail-hero {
+    min-height: auto;
+    padding: 116px var(--gutter) 32px;
+  }
+
+  .title-detail-hero-inner h1 {
+    font-size: clamp(28px, 8vw, 44px);
+  }
+
+  .title-detail-tabs {
+    overflow-x: auto;
+    gap: 18px;
+    white-space: nowrap;
+  }
+
+  .provider-grid {
+    grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  }
+
+  .provider-option {
+    min-height: 34px;
+  }
+
+  .episode-row {
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 4px;
+  }
+
+  .legal-layout {
+    padding: 116px var(--gutter) 48px;
   }
 }
 
