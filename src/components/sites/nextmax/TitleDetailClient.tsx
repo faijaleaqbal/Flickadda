@@ -43,9 +43,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const [newListName, setNewListName] = useState('');
 
   useEffect(() => {
-    setAmbientColor(detail.ambientColor || '#ff1900');
+    setAmbientColor(detail.ambientColor || '#7c3aed');
     return () => {
-      setAmbientColor('#ff1900');
+      setAmbientColor('#7c3aed');
     };
   }, [detail.ambientColor, setAmbientColor]);
 

@@ -107,8 +107,8 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
         <div className="profile-entry-top">
           <span className="profile-entry-brand">
             <img
-              src="/assets/brand/nextmax-mark.svg"
-              alt="NextMax"
+              src="/assets/brand/flickadda-mark.svg"
+              alt="FlickAdda"
               width={42}
               height={42}
             />
@@ -278,7 +278,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
               {filteredStyles.map((style) => {
                 const isCurrent = activeProfile.avatarStyle === style.id;
                 const previewSeed =
-                  activeProfile.avatarSeed === 'nextmax-default' &&
+                  activeProfile.avatarSeed === 'flickadda-default' &&
                   style.id !== 'lorelei'
                     ? style.id
                     : activeProfile.avatarSeed;
@@ -295,7 +295,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
                         style.id,
                         style.id === 'lorelei' &&
                           activeProfile.id === 'default'
-                          ? 'nextmax-default'
+                          ? 'flickadda-default'
                           : style.id
                       )
                     }

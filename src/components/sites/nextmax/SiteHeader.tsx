@@ -64,8 +64,8 @@ export function SiteHeader() {
         <Link href="/" className="brand brand-logo-only" aria-label="Home">
           <span className="brand-mark">
             <img
-              src="/assets/brand/nextmax-mark.svg"
-              alt="NextMax"
+              src="/assets/brand/flickadda-mark.svg"
+              alt="FlickAdda"
               width={40}
               height={40}
             />
@@ -180,7 +180,7 @@ export function SiteHeader() {
                       updateProfileAvatar(
                         activeProfile.id,
                         style.id,
-                        activeProfile.avatarSeed === 'nextmax-default'
+                        activeProfile.avatarSeed === 'flickadda-default'
                           ? style.id
                           : activeProfile.avatarSeed
                       )
@@ -188,7 +188,7 @@ export function SiteHeader() {
                   >
                     <img
                       src={buildAvatarUrl(
-                        activeProfile.avatarSeed === 'nextmax-default'
+                        activeProfile.avatarSeed === 'flickadda-default'
                           ? style.id
                           : activeProfile.avatarSeed,
                         style.id

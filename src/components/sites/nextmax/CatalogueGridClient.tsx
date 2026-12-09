@@ -94,7 +94,7 @@ export function PosterGridCard({
     >
       <div className="poster-media">
         <img
-          src={item.posterPath || '/assets/brand/nextmax-mark.svg'}
+          src={item.posterPath || '/assets/brand/flickadda-mark.svg'}
           alt={item.title}
           loading="lazy"
           width={200}
@@ -229,7 +229,7 @@ export function KidsCatalogueClient() {
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">NEXTMAX · KIDS</p>
+          <p className="eyebrow">FLICKADDA · KIDS</p>
           <h1>KIDS</h1>
         </div>
 

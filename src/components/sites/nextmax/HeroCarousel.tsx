@@ -31,7 +31,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
       setAmbientColor(currentSlide.ambientColor);
     }
     return () => {
-      setAmbientColor('#ff1900');
+      setAmbientColor('#7c3aed');
     };
   }, [currentSlide?.ambientColor, setAmbientColor]);
 

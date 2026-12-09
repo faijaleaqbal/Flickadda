@@ -92,7 +92,7 @@ export function SearchClient() {
                 padding: '8px 16px',
                 ...(isActive
                   ? {
-                      background: 'rgba(255, 25, 0, 0.14)',
+                      background: 'rgba(124, 58, 237, 0.16)',
                       borderColor: 'var(--accent)',
                       color: '#fff',
                     }

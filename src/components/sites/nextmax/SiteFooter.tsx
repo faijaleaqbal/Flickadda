@@ -7,8 +7,8 @@ export function SiteFooter() {
         <div className="footer-top">
           <div className="footer-brand">
             <img
-              src="/assets/brand/nextmax-mark.svg"
-              alt="NextMax"
+              src="/assets/brand/flickadda-mark.svg"
+              alt="FlickAdda"
               width={56}
               height={56}
             />
@@ -64,11 +64,11 @@ export function SiteFooter() {
             back to TVmaze.
           </p>
           <p>
-            NextMax hosts no media. Availability, advertising and content rights
+            FlickAdda hosts no media. Availability, advertising and content rights
             vary by provider and region.
           </p>
           <span className="footer-meta-line">
-            © 2026 NEXTMAX · WATCHLISTS LIVE IN YOUR BROWSER
+            © 2026 FLICKADDA · WATCHLISTS LIVE IN YOUR BROWSER
           </span>
         </div>
       </div>

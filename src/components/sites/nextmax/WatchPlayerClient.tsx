@@ -61,9 +61,9 @@ export function WatchPlayerClient({
   const durationSeconds = Math.max(60, runtimeMinutes * 60);
 
   useEffect(() => {
-    setAmbientColor(detail.ambientColor || '#ff1900');
+    setAmbientColor(detail.ambientColor || '#7c3aed');
     return () => {
-      setAmbientColor('#ff1900');
+      setAmbientColor('#7c3aed');
     };
   }, [detail.ambientColor, setAmbientColor]);
 
@@ -147,7 +147,7 @@ export function WatchPlayerClient({
             Playback is provided by a third-party player. The player loads on
             this page, but playback starts only when you press play.
             Availability, advertising, and content rights for each title are
-            outside this site’s control. NextMax hosts no media; only your own
+            outside this site’s control. FlickAdda hosts no media; only your own
             watch position is stored, in this browser.
           </p>
 

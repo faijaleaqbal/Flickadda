@@ -164,7 +164,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     () => SERVER_SNAPSHOT
   );
 
-  const [ambientColor, setAmbientColorState] = useState<string>('#ff1900');
+  const [ambientColor, setAmbientColorState] = useState<string>('#7c3aed');
   const [modalTarget, setModalTarget] = useState<TitleModalTarget | null>(null);
 
   useEffect(() => {
@@ -181,7 +181,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   }, [pathname, router, snapshot.hydrated, snapshot.sessionActive]);
 
   const setAmbientColor = useCallback((color: string) => {
-    const nextColor = color || '#ff1900';
+    const nextColor = color || '#7c3aed';
     setAmbientColorState(nextColor);
     if (typeof document !== 'undefined') {
       document.documentElement.style.setProperty(

@@ -69,7 +69,7 @@ export function PosterCard({
         onClick={handleOpen}
       >
         <img
-          src={item.posterPath || '/assets/brand/nextmax-mark.svg'}
+          src={item.posterPath || '/assets/brand/flickadda-mark.svg'}
           alt={item.title}
           loading="lazy"
           width={200}
