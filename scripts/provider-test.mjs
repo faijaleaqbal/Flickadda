@@ -9,9 +9,9 @@ const paths = [
   ['videasy.xyz', '/embed/movie/969681', '/embed/tv/2734/2/3'],
 ];
 
-test('registry contains only the four requested providers and defaults to Nexus', () => {
+test('registry contains only the four requested providers and defaults to Filix', () => {
   assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc', 'videasy']);
-  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'nexus');
+  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'filix');
 });
 
 for (const [index, [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}]] of paths.entries()) {

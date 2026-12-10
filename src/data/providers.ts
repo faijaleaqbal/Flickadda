@@ -31,7 +31,7 @@ export const STREAM_PROVIDERS = [
   },
 ] as const satisfies readonly StreamProvider[];
 
-export const DEFAULT_STREAM_PROVIDER = STREAM_PROVIDERS[0];
+export const DEFAULT_STREAM_PROVIDER = STREAM_PROVIDERS[1];
 
 export function buildProviderEmbedUrl(
   provider: StreamProvider,

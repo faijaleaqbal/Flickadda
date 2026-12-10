@@ -43,7 +43,7 @@ try {
       const externalAtStart = external.length;
       const buttons = group.getByRole('button');
       assert.deepEqual(await buttons.allTextContents(), ['Nexus', 'Filix', 'VidSrc', 'Videasy']);
-      for (const provider of [...STREAM_PROVIDERS.slice(1), DEFAULT_STREAM_PROVIDER]) {
+      for (const provider of [...STREAM_PROVIDERS.filter(({ id }) => id !== DEFAULT_STREAM_PROVIDER.id), DEFAULT_STREAM_PROVIDER]) {
         const button = group.getByRole('button', { name: provider.label, exact: true });
         await button.click();
         assert.equal(await button.getAttribute('aria-pressed'), 'true');
