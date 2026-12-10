@@ -1,6 +1,6 @@
 import type { MediaItem } from '@/types/nextmax';
 import { isUpcomingItem } from '@/lib/titleAvailability';
-import { countryLabel } from '@/lib/countries';
+import { countryForItem, countryLabel, normalizeCountryCode } from '@/lib/countries';
 import { isPublicGenre } from '@/lib/genres';
 
 /**
@@ -153,7 +153,9 @@ export function matchesFilters(
   }
 
   if (filters.country) {
-    if ((item.country || '').toUpperCase() !== filters.country.toUpperCase()) return false;
+    if ((countryForItem(item) || '').toUpperCase() !== normalizeCountryCode(filters.country)) {
+      return false;
+    }
   }
 
   if (filters.rating) {
@@ -212,11 +214,19 @@ export function paginate<T>(items: T[], page: number, pageSize: number): Paginat
   };
 }
 
+export interface CountryOption {
+  code: string;
+  label: string;
+  count: number;
+}
+
 export interface FilterOptions {
   genres: string[];
   decades: string[];
   languages: string[];
   countries: string[];
+  countryOptions: CountryOption[];
+  countryCounts: Record<string, number>;
   hasCountryData: boolean;
 }
 
@@ -224,13 +234,25 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
   const genres = new Set<string>();
   const decades = new Set<string>();
   const languages = new Set<string>();
-  const countries = new Set<string>();
+  const countryCountMap = new Map<string, number>();
 
   for (const item of items) {
     item.genres.filter(isPublicGenre).forEach((genre) => genres.add(genre));
     if (item.year > 0) decades.add(String(Math.floor(item.year / 10) * 10));
     if (item.originalLanguage) languages.add(item.originalLanguage.toLowerCase());
-    if (item.country) countries.add(item.country.toUpperCase());
+    const country = countryForItem(item);
+    if (country) {
+      countryCountMap.set(country, (countryCountMap.get(country) ?? 0) + 1);
+    }
+  }
+
+  const countryOptions: CountryOption[] = [...countryCountMap.entries()]
+    .map(([code, count]) => ({ code, label: countryLabel(code), count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+
+  const countryCounts: Record<string, number> = {};
+  for (const option of countryOptions) {
+    countryCounts[option.code] = option.count;
   }
 
   return {
@@ -239,8 +261,10 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
     languages: [...languages].sort(
       (a, b) => languageLabel(a).localeCompare(languageLabel(b))
     ),
-    countries: [...countries].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b))),
-    hasCountryData: countries.size > 0,
+    countries: countryOptions.map((option) => option.code),
+    countryOptions,
+    countryCounts,
+    hasCountryData: countryOptions.length > 0,
   };
 }
 

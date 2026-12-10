@@ -19,7 +19,22 @@ import {
   matchesCategory,
 } from '../src/lib/classification.ts';
 import { getSearchSuggestionItems } from '../src/lib/search.ts';
-import { getCardDateLabel } from '../src/lib/titleAvailability.ts';
+import {
+  formatReleaseDate,
+  formatVoteCount,
+  getCardDateLabel,
+  getDisplayRating,
+  getLatestMediaLastModified,
+  getReleaseLabel,
+  getTitleLastModified,
+  isUpcomingItem,
+  parseLegalUpdatedAt,
+} from '../src/lib/titleAvailability.ts';
+import { countryForItem, countryLabel } from '../src/lib/countries.ts';
+import { collectFilterOptions, EMPTY_FILTERS, filterItems } from '../src/lib/catalogueFilters.ts';
+import { getUnifiedSeasons, resolveEpisodeRuntime } from '../src/data/catalogDetails.ts';
+import { dedupeHomeShelves } from '../src/lib/homeRails.ts';
+import { LEGAL_PAGES } from '../src/data/legal.ts';
 import { normalizeLiveMovie } from '../src/lib/liveMovies.ts';
 import {
   compareTopRated,
@@ -27,7 +42,6 @@ import {
   weightedRating,
 } from '../src/lib/ranking.ts';
 import { parseTitleSegment, slugifyTitle, titlePath } from '../src/lib/slug.ts';
-import { getDisplayRating, isUpcomingItem } from '../src/lib/titleAvailability.ts';
 
 const KIDS_BLOCKED = ['WWE Raw', 'Coronation Street', 'EastEnders', 'Jeopardy!', 'Naruto Shippūden'];
 
@@ -243,14 +257,122 @@ test('autocomplete keeps exact multi-token matches focused', () => {
   assert.equal(suggestions.some((item) => item.title.includes('Hunger Games')), false);
 });
 
-test('audited upcoming titles show no score and expose a release date', () => {
+test('past-dated titles ignore stale UPCOMING status and follow dynamic release dates', () => {
   for (const id of [1378881, 923667, 279901]) {
     const item = getMediaItem(id === 279901 ? 'tv' : 'movie', id);
     assert.ok(item);
-    assert.equal(isUpcomingItem(item), true);
-    assert.equal(getDisplayRating(item), null);
-    assert.ok(getCardDateLabel(item).length > 0);
+
+    // Before their release dates, they were upcoming with hidden scores.
+    assert.equal(isUpcomingItem(item, '2026-03-01'), true);
+    assert.equal(getDisplayRating(item, '2026-03-01'), null);
+    assert.equal(getReleaseLabel(item, '2026-03-01'), 'Upcoming');
+    assert.ok(getCardDateLabel(item, '2026-03-01').length > 0);
+
+    // Once their release dates have passed (Dec 10, 2026), they are released.
+    assert.equal(isUpcomingItem(item, '2026-12-10'), false);
+    assert.equal(isUpcomingItem(item), false);
+    assert.equal(getReleaseLabel(item, '2026-12-10'), 'Released');
+    assert.equal(getDisplayRating(item, '2026-12-10'), item.rating);
   }
+
+  const doomsday = getMediaItem('movie', 1003596);
+  assert.ok(doomsday);
+  assert.equal(isUpcomingItem(doomsday, '2026-12-10'), true);
+  assert.equal(isUpcomingItem(doomsday, '2026-12-20'), false);
+  assert.equal(formatReleaseDate('2026-08-25'), 'Aug 25, 2026');
+});
+
+test('country filters include US, UK, and all catalogue countries with accurate counts for Movies and Shows', () => {
+  for (const category of ['movie', 'tv']) {
+    const pool = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, category));
+    const options = collectFilterOptions(pool);
+    assert.equal(options.hasCountryData, true);
+    assert.ok(options.countries.includes('US'), `${category} must include US`);
+    assert.ok(options.countries.includes('GB'), `${category} must include GB (UK)`);
+    assert.equal(countryLabel('US'), 'United States');
+    assert.equal(countryLabel('GB'), 'United Kingdom');
+
+    // Sorted by count descending, then label ascending
+    for (let i = 1; i < options.countryOptions.length; i++) {
+      const prev = options.countryOptions[i - 1];
+      const curr = options.countryOptions[i];
+      assert.ok(
+        prev.count > curr.count ||
+          (prev.count === curr.count && prev.label.localeCompare(curr.label) <= 0),
+        `country options out of order: ${prev.code} (${prev.count}) before ${curr.code} (${curr.count})`
+      );
+    }
+
+    for (const { code, count } of options.countryOptions) {
+      const filtered = filterItems(pool, { ...EMPTY_FILTERS, country: code });
+      assert.equal(filtered.length, count, `${category} country=${code} count mismatch`);
+      assert.ok(filtered.every((item) => countryForItem(item) === code));
+    }
+  }
+});
+
+test('Top Rated TV rail follows deterministic weighted ranking and preserves library counts', () => {
+  const summary = getLibrarySummary();
+  assert.equal(summary.movies, 233);
+  const movies = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie'));
+  assert.equal(movies.filter((item) => item.genres.includes('Action')).length, 59);
+
+  const shows = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'tv'));
+  const expectedTopTv = rankTopRated(shows, 20);
+  const tvShelf = HOME_SHELVES.find((section) => section.id === 'top-rated-shows');
+  assert.ok(tvShelf);
+  assert.equal(tvShelf.items.length, 20);
+  assert.deepEqual(
+    tvShelf.items.map((item) => item.id),
+    expectedTopTv.map((item) => item.id)
+  );
+  assert.deepEqual([...tvShelf.items].sort(compareTopRated), tvShelf.items);
+
+  // Kids mode backfill also stays strictly weighted-ranked for Top Rated TV.
+  const kidsShelves = dedupeHomeShelves(HOME_SHELVES, ALL_MEDIA_ITEMS, { kidsOnly: true });
+  const kidsTopTv = kidsShelves.find((section) => section.id === 'top-rated-shows');
+  if (kidsTopTv) {
+    assert.deepEqual([...kidsTopTv.items].sort(compareTopRated), kidsTopTv.items);
+  }
+});
+
+test('Breaking Bad episode runtime, Inception vote formatting, and sitemap lastModified dates are polished', () => {
+  const breakingBad = getTitleDetail('tv', 1396);
+  assert.ok(breakingBad);
+  assert.equal(breakingBad.runtime, 47);
+  const unifiedSeasons = getUnifiedSeasons(breakingBad);
+  for (const season of unifiedSeasons) {
+    for (const episode of season.episodes) {
+      assert.equal(episode.runtime, 47);
+      assert.equal(resolveEpisodeRuntime(breakingBad, episode), 47);
+    }
+  }
+
+  const inception = getMediaItem('movie', 27205);
+  assert.ok(inception);
+  assert.equal(formatVoteCount(inception.voteCount), '2.5M votes');
+  assert.equal(formatVoteCount(15800), '15,800 votes');
+  assert.equal(formatVoteCount(1), '1 vote');
+  assert.equal(formatVoteCount(0), '');
+
+  const todayIso = '2026-12-10';
+  const todayDate = new Date(`${todayIso}T00:00:00.000Z`);
+  const distinctTimestamps = new Set(
+    ALL_MEDIA_ITEMS.map((item) => getTitleLastModified(item, todayIso, todayDate).toISOString())
+  );
+  assert.ok(distinctTimestamps.size > 20, `expected varied lastModified dates, got ${distinctTimestamps.size}`);
+  assert.equal(getTitleLastModified(inception, todayIso, todayDate).toISOString().slice(0, 10), '2010-07-16');
+
+  const doomsday = getMediaItem('movie', 1003596);
+  assert.ok(doomsday);
+  assert.equal(getTitleLastModified(doomsday, todayIso, todayDate).toISOString().slice(0, 10), todayIso);
+  assert.equal(
+    parseLegalUpdatedAt(LEGAL_PAGES.privacy.updatedAt, todayDate).toISOString().slice(0, 10),
+    '2026-12-01'
+  );
+  assert.ok(
+    getLatestMediaLastModified(ALL_MEDIA_ITEMS, todayIso, todayDate, todayDate) <= todayDate
+  );
 });
 
 test('readable slugs build canonical detail paths and parse back', () => {
