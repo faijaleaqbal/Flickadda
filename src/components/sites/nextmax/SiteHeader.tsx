@@ -22,11 +22,9 @@ export function SiteHeader() {
   const {
     profiles,
     activeProfile,
-    profileChoice,
     selectProfile,
     updateProfileAvatar,
     addProfile,
-    skipProfile,
   } = useProfile();
   const [isSolid, setIsSolid] = useState(false);
   const [showAvatars, setShowAvatars] = useState(false);
@@ -65,8 +63,7 @@ export function SiteHeader() {
   };
 
   const quickAvatars = AVATAR_STYLES.slice(20, 32);
-  const isGuest = profileChoice !== 'profile';
-  const displayName = isGuest ? 'Guest' : activeProfile.name;
+  const displayName = activeProfile.name;
 
   return (
     <header className="site-header" data-solid={isSolid ? 'true' : 'false'}>
@@ -121,7 +118,7 @@ export function SiteHeader() {
 
           <div className="profile-menu-panel">
             <div className="profile-menu-head">
-              <h3>{isGuest ? 'Watch as guest' : 'Who’s watching?'}</h3>
+              <h3>Who’s watching?</h3>
               <Link
                 href="/profiles"
                 className="profile-menu-manage"
@@ -169,18 +166,8 @@ export function SiteHeader() {
               })}
             </div>
 
-            {isGuest && (
-              <button
-                type="button"
-                className="profile-menu-secondary-btn"
-                onClick={() => {
-                  skipProfile();
-                  if (detailsRef.current) detailsRef.current.open = false;
-                }}
-              >
-                Continue as guest
-              </button>
-            )}
+            <Link href="/my-list#history" className="profile-menu-manage">Watch history</Link>
+            <form method="post" action="/api/auth/logout"><button className="profile-menu-secondary-btn">Sign out</button></form>
 
             <button
               type="button"
@@ -228,19 +215,19 @@ export function SiteHeader() {
 
             <button
               type="button"
-              className="profile-menu-add-btn"
+              className="profile-menu-add-btn" disabled={profiles.length >= 3}
               aria-expanded={showAddForm}
               onClick={() => setShowAddForm((prev) => !prev)}
             >
               <AddIcon size={18} />
-              <span>Add profile</span>
+              <span>{profiles.length >= 3 ? '3 of 3 profiles' : 'Add profile'}</span>
             </button>
 
-            {showAddForm && (
+            {showAddForm && profiles.length < 3 && (
               <form className="profile-add-form" onSubmit={handleCreateProfile}>
                 <input
                   type="text"
-                  value={newName}
+                  maxLength={64} value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Profile name"
                   aria-label="Profile name"

@@ -39,7 +39,6 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
     addProfile,
     setLocale,
     continueSession,
-    skipProfile,
   } = useProfile();
 
   const [showCreate, setShowCreate] = useState(false);
@@ -96,12 +95,6 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
 
   const handleContinue = () => {
     continueSession(activeProfile.id);
-    router.push(sanitizeNextPath(nextHref));
-  };
-
-  /** Guest mode is remembered; the gate will not appear on browse pages again. */
-  const handleSkip = () => {
-    skipProfile();
     router.push(sanitizeNextPath(nextHref));
   };
 
@@ -177,23 +170,24 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
           <button
             type="button"
             className="profile-entry-add"
+            disabled={profiles.length >= 3}
             aria-expanded={showCreate}
             onClick={() => setShowCreate((prev) => !prev)}
           >
             <span className="profile-entry-add-icon" aria-hidden="true">
               <AddIcon size={20} />
             </span>
-            <span>Add profile</span>
+            <span>{profiles.length >= 3 ? '3 of 3 profiles' : 'Add profile'}</span>
           </button>
         </div>
 
-        {showCreate && (
+        {showCreate && profiles.length < 3 && (
           <form className="profile-entry-create" onSubmit={handleCreateSubmit}>
             <div className="profile-entry-create-row">
               <div className="profile-entry-field">
                 <label htmlFor="new-profile-name">Profile name</label>
                 <input
-                  id="new-profile-name"
+                  id="new-profile-name" maxLength={64}
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
@@ -253,13 +247,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
             <ArrowForwardIcon size={18} />
           </button>
 
-          <button
-            type="button"
-            className="btn btn-ghost profile-entry-skip"
-            onClick={handleSkip}
-          >
-            <span>Continue as guest</span>
-          </button>
+          <form method="post" action="/api/auth/logout"><button className="btn btn-ghost">Sign out</button></form>
         </div>
 
         {showGallery && (

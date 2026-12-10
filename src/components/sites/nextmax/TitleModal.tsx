@@ -367,7 +367,7 @@ function TitleModalDialog({
                 </form>
 
                 <p className="watchlist-note">
-                  Lists are stored in this browser only.
+                  Lists are saved to your profile.
                 </p>
               </div>
             )}

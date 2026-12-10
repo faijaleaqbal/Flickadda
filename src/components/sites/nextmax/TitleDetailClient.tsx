@@ -324,7 +324,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   </button>
                 </form>
 
-                <p className="watchlist-note">Lists are stored in this browser only.</p>
+                <p className="watchlist-note">Lists are saved to your profile.</p>
               </div>
             )}
           </div>

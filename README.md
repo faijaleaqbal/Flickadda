@@ -94,3 +94,11 @@ public/                       # Brand assets, local fonts, posters, and backdrop
 ## License
 
 [MIT](LICENSE)
+
+## Google sign-in and account storage
+
+Create a Google OAuth client of type **Web application** and add the exact public HTTPS origin to its authorized JavaScript origins. For local development add `http://localhost:3000`. Set `GOOGLE_CLIENT_ID` and `FLICKADDA_ORIGIN` in the runtime environment (see .env.example) and restart the app. The sign-in button uses a popup and verifies the Google ID token on the server.
+
+The Node server uses SQLite under `.account-data` or `FLICKADDA_DATA_DIR`. Docker Compose mounts a persistent volume there. Back up this directory when moving the installation. The default profile counts toward the three-profile limit. Existing anonymous browser data stays on its original device.
+
+The login endpoint limits verification attempts per minute. By default the budget is shared. Set `FLICKADDA_TRUST_REAL_IP=1` only when the origin is reachable exclusively through a reverse proxy that overwrites `X-Real-IP` with the client address. Authenticated API requests also have a per-account limit.

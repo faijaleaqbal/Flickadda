@@ -5,7 +5,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'credits',
     eyebrow: 'ATTRIBUTION & SOURCES',
     title: 'CREDITS',
-    lead: 'FlickAdda is an editorial cinema, series, and anime catalogue built around open metadata standards and browser-local watchlists.',
+    lead: 'FlickAdda is an editorial cinema, series, and anime catalogue built around open metadata standards and profile watchlists.',
     updatedAt: 'December 2026',
     sections: [
       {
@@ -39,15 +39,15 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
   },
   privacy: {
     slug: 'privacy',
-    eyebrow: 'BROWSER-FIRST STORAGE',
+    eyebrow: 'ACCOUNT PRIVACY',
     title: 'PRIVACY',
-    lead: 'FlickAdda does not require an account, email address, or cloud sync. Your profiles, language preferences, watchlists, and any previously saved playback positions remain inside your own browser.',
+    lead: 'FlickAdda uses Google sign-in to keep your profiles, watchlists and viewing history together across devices.',
     updatedAt: 'December 2026',
     sections: [
       {
-        heading: 'Local Browser Storage',
+        heading: 'Account and Session Storage',
         paragraphs: [
-          'Profile selections, custom watchlists, liked titles, and per-title watch progress are stored in browser localStorage and sessionStorage.',
+          'We store an identifier derived from your Google account, your profiles, saved titles and the movies or episodes you open. A session cookie keeps you signed in and this tab remembers your profile selection.',
           'Two lightweight functional cookies (flickadda_profile_mode and flickadda_locale) store your active Kids mode preference and display language so pages render consistently.',
         ],
       },
@@ -60,7 +60,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
       {
         heading: 'Data Removal',
         paragraphs: [
-          'You can erase all saved profiles, watchlists, and resume markers at any time by clearing site storage for this origin in your browser settings.',
+          'Sign out to end your session on this device. Contact the site operator to request removal of account data.',
         ],
       },
     ],

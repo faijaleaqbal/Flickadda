@@ -1,3 +1,5 @@
+import { sessionAccount, SESSION, accountValues } from '@/lib/account.server';
+import { AccountBoundary } from '@/components/sites/nextmax/AccountBoundary';
 import { cookies } from 'next/headers';
 import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
 import { SITE_ORIGIN } from '@/lib/seo';
@@ -86,17 +88,19 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const initialKids = (await cookies()).get(PROFILE_MODE_COOKIE)?.value === "kids";
+  const jar = await cookies();
+  const account = sessionAccount(jar.get(SESSION)?.value);
+  const initialKids = jar.get(PROFILE_MODE_COOKIE)?.value === "kids";
   return (
     <html
       lang="en"
       className={`${syne.variable} ${encodeSans.variable} ${yesevaOne.variable}`}
     >
       <body>
-        <ProfileProvider initialKids={initialKids}>
+        {account ? <AccountBoundary key={account} account={account} initial={accountValues(account)} initialKids={initialKids}>
           {children}
           <MobileNav />
-        </ProfileProvider>
+        </AccountBoundary> : <ProfileProvider initialKids={false}>{children}</ProfileProvider>}
       </body>
     </html>
   );

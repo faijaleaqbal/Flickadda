@@ -1,5 +1,7 @@
 'use client';
 
+import { recordOpening } from '@/lib/accountClient';
+import { buildProgressKey } from '@/lib/profileStorage';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '@/data/providers';
@@ -99,12 +101,18 @@ function WatchSession({
   isKids,
   profileReady,
 }: WatchPlayerClientProps & { isKids: boolean; profileReady: boolean }) {
-  const { setAmbientColor } = useProfile();
+  const { setAmbientColor, activeProfile } = useProfile();
 
   const [providerId, setProviderId] =
     useState<(typeof STREAM_PROVIDERS)[number]['id']>(DEFAULT_STREAM_PROVIDER.id);
   const [reloadNonce, setReloadNonce] = useState(0);
   const isUpcoming = isUpcomingMovie(detail);
+
+  useEffect(() => {
+    if (profileReady && !isKids && !isUpcoming) {
+      recordOpening(activeProfile.id, buildProgressKey(detail.type,detail.id,season,episode),detail.title);
+    }
+  }, [profileReady,isKids,isUpcoming,activeProfile.id,detail.type,detail.id,detail.title,season,episode]);
 
   const selectedProvider = STREAM_PROVIDERS.find(({ id }) => id === providerId) ?? DEFAULT_STREAM_PROVIDER;
   function tryAnotherProvider() {
