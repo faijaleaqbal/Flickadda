@@ -122,58 +122,50 @@ export function MyListClient() {
     return <GridSkeleton cards={6} />;
   }
 
-  if (isGuestAccount) {
-    return (
-      <>
-        <div className="page-head">
-          <div>
-            <p className="eyebrow">GUEST SESSION · 24H</p>
-            <h1>MY LIST</h1>
-          </div>
-          <div className="my-list-actions">
-            <Link href="/login" className="btn btn-primary">
-              Sign in
-            </Link>
-          </div>
-        </div>
-        <p className="page-intro">
-          Guest sessions expire after 24 hours and do not save watchlists, watch history, or additional profiles. Sign in with a username or Google account to save your lists and history.
-        </p>
-      </>
-    );
-  }
-
-  // Profile-specific feature: this is the only place we ask "who's watching?"
-  // A brand-new visitor is asked once, and "Skip" remembers the guest choice.
-  if (profileChoice === 'none') {
+  // Profile-specific feature: only ask "who's watching?" for signed-in accounts
+  // that haven't selected a profile in this tab yet.
+  if (!isGuestAccount && profileChoice === 'none') {
     return <ProfileGate nextHref="/my-list" />;
   }
 
   const totalSaved = watchlists.reduce((sum, list) => sum + list.items.length, 0);
-  const isGuest = profileChoice === 'guest';
 
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">{isGuest ? 'GUEST SESSION' : `PROFILE · ${activeProfile.name.toUpperCase()}`}</p>
+          <p className="eyebrow">
+            {isGuestAccount ? 'GUEST SESSION · 24H' : `PROFILE · ${activeProfile.name.toUpperCase()}`}
+          </p>
           <h1>MY LIST</h1>
         </div>
         <div className="my-list-actions">
-          <Link href="/profiles" className="sort-pill">
-            Switch profile
-          </Link>
+          {isGuestAccount ? (
+            <Link href="/login" className="btn btn-primary">
+              Sign in to sync
+            </Link>
+          ) : (
+            <Link href="/profiles" className="sort-pill">
+              Switch profile
+            </Link>
+          )}
         </div>
       </div>
 
       <p className="page-intro">
-        {totalSaved === 0
-          ? 'Titles you save and anything you start watching are saved to this profile.'
-          : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved to this profile.`}
+        {isGuestAccount
+          ? totalSaved === 0
+            ? 'Your guest library is saved in this browser for 24 hours. Save titles from any card or detail page, and sign in later to keep them.'
+            : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved in this browser for your 24h guest session — sign in anytime to merge into your account.`
+          : totalSaved === 0
+            ? 'Titles you save and anything you start watching are saved to this profile.'
+            : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved to this profile.`}
       </p>
 
-      <div id="history"><WatchHistory key={activeProfile.id} profile={activeProfile.id} /></div>
-      <ContinueWatching />
+      {!isGuestAccount && (
+        <div id="history"><WatchHistory key={activeProfile.id} profile={activeProfile.id} /></div>
+      )}
+      <ContinueWatching showEmpty={isGuestAccount} />
 
       {watchlists.map((list) => (
         <WatchlistSection

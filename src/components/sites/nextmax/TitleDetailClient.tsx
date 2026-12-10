@@ -63,6 +63,7 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
 
 export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const {
+    authState,
     isGuestAccount,
     setAmbientColor,
     watchlists,
@@ -249,7 +250,11 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 </Link>
               )}
 
-              {!isGuestAccount && (
+              {authState === 'signed-out' ? (
+                <Link href="/login" className="dialog-pill">
+                  Sign in to save
+                </Link>
+              ) : (
                 <>
                   <div className="watchlist-wrap">
                     <button
@@ -293,7 +298,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </Link>
             </div>
 
-            {!isGuestAccount && watchlistOpen && (
+            {authState !== 'signed-out' && watchlistOpen && (
               <div className="watchlist-panel">
                 <p className="watchlist-panel-title">Save to a list</p>
 
@@ -341,7 +346,11 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   </button>
                 </form>
 
-                <p className="watchlist-note">Lists are saved to your profile.</p>
+                <p className="watchlist-note">
+                  {isGuestAccount
+                    ? 'Lists are saved in this browser for your 24h guest session.'
+                    : 'Lists are saved to your profile.'}
+                </p>
               </div>
             )}
           </div>

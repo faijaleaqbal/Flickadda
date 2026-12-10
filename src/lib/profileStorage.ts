@@ -1,4 +1,4 @@
-import { accountRead, accountWrite, selectionKey } from './accountClient';
+import { accountRead, accountWrite, isGuestAccount, selectionKey } from './accountClient';
 import type {
   MediaType,
   UserProfile,
@@ -15,6 +15,10 @@ export const PROGRESS_STORAGE_PREFIX = 'flickadda:progress:v1:';
 export const PROFILE_SKIP_KEY = 'flickadda:profile-skip:v1';
 export const PROFILE_MODE_COOKIE = 'flickadda_profile_mode';
 export const LOCALE_COOKIE = 'flickadda_locale';
+export const GUEST_WATCHLISTS_KEY = 'flickadda:guest:watchlists:v1';
+export const GUEST_PROGRESS_KEY = 'flickadda:guest:progress:v1';
+export const GUEST_LIBRARY_TTL_MS = 24 * 60 * 60 * 1000;
+export const GUEST_PROFILE_ID = 'guest';
 
 export const DEFAULT_PROFILE: UserProfile = {
   id: 'default',
@@ -27,17 +31,103 @@ export const DEFAULT_PROFILE: UserProfile = {
   },
 };
 
+export const GUEST_PROFILE: UserProfile = {
+  id: GUEST_PROFILE_ID,
+  name: 'Guest',
+  avatarSeed: 'flickadda-guest',
+  avatarStyle: 'lorelei',
+  isKids: false,
+  preferences: {
+    locale: 'en-US',
+  },
+};
+
 function isBrowser(): boolean {
   return typeof window !== 'undefined' && typeof document !== 'undefined';
 }
 
+interface GuestStorageEnvelope<T> {
+  expiresAt: number;
+  data: T;
+}
+
+function readGuestStorage<T>(key: string): T | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GuestStorageEnvelope<T>>;
+    if (typeof parsed.expiresAt !== 'number' || Date.now() > parsed.expiresAt) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+    return parsed.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeGuestStorage<T>(key: string, data: T): void {
+  if (!isBrowser()) return;
+  try {
+    let expiresAt = Date.now() + GUEST_LIBRARY_TTL_MS;
+    const existingRaw = window.localStorage.getItem(key);
+    if (existingRaw) {
+      const existing = JSON.parse(existingRaw) as Partial<GuestStorageEnvelope<unknown>>;
+      if (typeof existing.expiresAt === 'number' && existing.expiresAt > Date.now()) {
+        expiresAt = existing.expiresAt;
+      }
+    }
+    const payload: GuestStorageEnvelope<T> = { expiresAt, data };
+    window.localStorage.setItem(key, JSON.stringify(payload));
+  } catch {
+    // Storage disabled
+  }
+}
+
+function clearGuestStorage(): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.removeItem(GUEST_WATCHLISTS_KEY);
+    window.localStorage.removeItem(GUEST_PROGRESS_KEY);
+  } catch {
+    // Storage disabled
+  }
+}
+
 function safeReadLocal(key: string): string | null {
   if (!isBrowser()) return null;
+  if (isGuestAccount()) {
+    if (key.startsWith(WATCHLISTS_STORAGE_PREFIX)) {
+      const data = readGuestStorage<Watchlist[]>(GUEST_WATCHLISTS_KEY);
+      return data ? JSON.stringify(data) : null;
+    }
+    if (key.startsWith(PROGRESS_STORAGE_PREFIX)) {
+      const data = readGuestStorage<Record<string, WatchProgress>>(GUEST_PROGRESS_KEY);
+      return data ? JSON.stringify(data) : null;
+    }
+    return null;
+  }
   if (key !== ACTIVE_PROFILE_KEY) return accountRead(key);
   try { return sessionStorage.getItem(selectionKey()); } catch { return null; }
 }
 function safeWriteLocal(key: string, value: string) {
   if (!isBrowser()) return;
+  if (isGuestAccount()) {
+    try {
+      if (key.startsWith(WATCHLISTS_STORAGE_PREFIX)) {
+        writeGuestStorage<Watchlist[]>(GUEST_WATCHLISTS_KEY, JSON.parse(value) as Watchlist[]);
+      } else if (key.startsWith(PROGRESS_STORAGE_PREFIX)) {
+        writeGuestStorage<Record<string, WatchProgress>>(
+          GUEST_PROGRESS_KEY,
+          JSON.parse(value) as Record<string, WatchProgress>
+        );
+      }
+    } catch {
+      // Ignore malformed payloads
+    }
+    return;
+  }
   if (key !== ACTIVE_PROFILE_KEY) return accountWrite(key,value);
   try { sessionStorage.setItem(selectionKey(),value); } catch { /* Storage disabled */ }
 }
@@ -96,6 +186,7 @@ export function markProfileSession(active = true): void {
 }
 
 export function getStoredProfiles(): UserProfile[] {
+  if (isGuestAccount()) return [GUEST_PROFILE];
   const raw = safeReadLocal(PROFILES_STORAGE_KEY);
   if (!raw) return [DEFAULT_PROFILE];
   try {
@@ -126,6 +217,7 @@ export function saveStoredProfiles(profiles: UserProfile[]): UserProfile[] {
 }
 
 export function getActiveProfileId(): string {
+  if (isGuestAccount()) return GUEST_PROFILE_ID;
   const stored = safeReadLocal(ACTIVE_PROFILE_KEY);
   return stored && stored.trim().length > 0 ? stored : DEFAULT_PROFILE.id;
 }
@@ -135,6 +227,7 @@ export function setActiveProfileId(profileId: string): void {
 }
 
 export function getActiveProfile(): UserProfile {
+  if (isGuestAccount()) return GUEST_PROFILE;
   const profiles = getStoredProfiles();
   const activeId = getActiveProfileId();
   return profiles.find((p) => p.id === activeId) ?? profiles[0] ?? DEFAULT_PROFILE;
@@ -409,4 +502,84 @@ export function removeWatchProgress(
   delete next[key];
   safeWriteLocal(`${PROGRESS_STORAGE_PREFIX}${profileId}`, JSON.stringify(next));
   return next;
+}
+
+function dedupeWatchlistItems(items: WatchlistItem[]): WatchlistItem[] {
+  const seen = new Set<string>();
+  const result: WatchlistItem[] = [];
+  for (const item of items) {
+    const key = `${item.type}:${item.id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+/**
+ * Merges browser-stored guest watchlists and watch progress into the
+ * signed-in account's active profile without duplicates, then clears guest data.
+ */
+export function mergeGuestLibraryIntoAccount(): boolean {
+  if (!isBrowser() || isGuestAccount()) return false;
+  const guestLists = readGuestStorage<Watchlist[]>(GUEST_WATCHLISTS_KEY);
+  const guestProgress = readGuestStorage<Record<string, WatchProgress>>(GUEST_PROGRESS_KEY);
+
+  const hasListItems = Array.isArray(guestLists) && guestLists.some((l) => l.items.length > 0);
+  const hasProgress = guestProgress !== null && Object.keys(guestProgress).length > 0;
+  if (!hasListItems && !hasProgress) {
+    clearGuestStorage();
+    return false;
+  }
+
+  const targetProfileId = getActiveProfileId();
+
+  if (hasListItems && guestLists) {
+    const accountLists = getWatchlists(targetProfileId);
+    const mergedLists = accountLists.map((list) => ({
+      ...list,
+      items: dedupeWatchlistItems(list.items),
+    }));
+
+    for (const gList of guestLists) {
+      if (!Array.isArray(gList.items) || gList.items.length === 0) continue;
+      const gNameLower = gList.name.trim().toLowerCase();
+      const target = mergedLists.find(
+        (l) => l.id === gList.id || l.name.trim().toLowerCase() === gNameLower
+      );
+      if (target) {
+        const seen = new Set(target.items.map((item) => `${item.type}:${item.id}`));
+        for (const item of gList.items) {
+          const itemKey = `${item.type}:${item.id}`;
+          if (!seen.has(itemKey)) {
+            seen.add(itemKey);
+            target.items.push(item);
+          }
+        }
+        target.updatedAt = Math.max(target.updatedAt, gList.updatedAt || Date.now());
+      } else if (mergedLists.length < 8) {
+        mergedLists.push({
+          ...gList,
+          items: dedupeWatchlistItems(gList.items),
+        });
+      }
+    }
+
+    saveWatchlists(mergedLists, targetProfileId);
+  }
+
+  if (hasProgress && guestProgress) {
+    const accountProgress = getAllWatchProgress(targetProfileId);
+    const mergedProgress = { ...accountProgress };
+    for (const [key, entry] of Object.entries(guestProgress)) {
+      if (!mergedProgress[key] || entry.updatedAt > mergedProgress[key].updatedAt) {
+        mergedProgress[key] = entry;
+      }
+    }
+    safeWriteLocal(`${PROGRESS_STORAGE_PREFIX}${targetProfileId}`, JSON.stringify(mergedProgress));
+  }
+
+  clearGuestStorage();
+  return true;
 }

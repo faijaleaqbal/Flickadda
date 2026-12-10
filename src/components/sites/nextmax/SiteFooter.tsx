@@ -78,7 +78,7 @@ export function SiteFooter() {
             vary by provider and region.
           </p>
           <span className="footer-meta-line">
-            © 2026 FLICKADDA · WATCHLISTS LIVE IN YOUR BROWSER
+            © 2026 FLICKADDA · GUEST LIBRARY IN BROWSER (24H) · ACCOUNT SYNC WHEN SIGNED IN
           </span>
         </div>
       </div>
