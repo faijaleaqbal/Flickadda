@@ -63,6 +63,12 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
           'You can erase all saved profiles, watchlists, and resume markers at any time by clearing site storage for this origin in your browser settings.',
         ],
       },
+      {
+        heading: 'Contact Submissions',
+        paragraphs: [
+          'When you submit a request or notice through the contact form, the contact details and message you provide are used only to review and respond to your inquiry.',
+        ],
+      },
     ],
   },
   terms: {

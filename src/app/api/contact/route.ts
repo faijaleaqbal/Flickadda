@@ -1,71 +1,308 @@
+import { appendFile, mkdir } from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import tls from 'node:tls';
 import { NextRequest, NextResponse } from 'next/server';
-import { CONTACT_FORM_ENDPOINT } from '@/lib/siteConfig';
+import {
+  buildNoticeRecord,
+  formatNoticeEmail,
+  getContactFormEndpoint,
+  getContactLogPath,
+  getSmtpConfig,
+  normalizeContactCategory,
+  validateContactSubmission,
+  type ContactNoticeRecord,
+  type SmtpConfig,
+} from '@/lib/siteConfig';
 
 export const runtime = 'nodejs';
 
-interface ContactPayload {
-  name: string;
-  email: string;
-  topic: string;
-  message: string;
-}
+const DELIVERY_ERROR_MESSAGE =
+  'Unable to deliver your message right now. Please try again or email us directly.';
 
-const TOPICS = new Set(['catalogue', 'privacy', 'dmca']);
+type RawInput = Record<string, unknown>;
 
-function clean(value: unknown, max: number): string {
-  return typeof value === 'string' ? value.trim().slice(0, max) : '';
-}
-
-async function readPayload(request: NextRequest): Promise<ContactPayload> {
+async function readRawInput(request: NextRequest): Promise<RawInput> {
   const contentType = request.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {
-    const body = await request.json().catch(() => ({}));
-    return {
-      name: clean(body.name, 120),
-      email: clean(body.email, 200),
-      topic: clean(body.topic, 40),
-      message: clean(body.message, 5000),
-    };
+    const body: unknown = await request.json().catch(() => null);
+    if (body && typeof body === 'object' && !Array.isArray(body)) {
+      return body as RawInput;
+    }
+    return {};
   }
+
   const form = await request.formData().catch(() => null);
+  if (!form) return {};
+
   return {
-    name: clean(form?.get('name'), 120),
-    email: clean(form?.get('email'), 200),
-    topic: clean(form?.get('topic'), 40),
-    message: clean(form?.get('message'), 5000),
+    name: form.get('name'),
+    email: form.get('email'),
+    category: form.get('category'),
+    topic: form.get('topic'),
+    subject: form.get('subject'),
+    title: form.get('title'),
+    url: form.get('url'),
+    referenceUrl: form.get('referenceUrl'),
+    message: form.get('message'),
   };
 }
 
-export async function POST(request: NextRequest) {
-  if (!CONTACT_FORM_ENDPOINT) {
-    return NextResponse.json(
-      { error: 'Contact form destination is not configured' },
-      { status: 503 }
-    );
+async function appendJsonl(filePath: string, notice: ContactNoticeRecord): Promise<void> {
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await appendFile(filePath, `${JSON.stringify(notice)}\n`, 'utf8');
+}
+
+async function persistNotice(notice: ContactNoticeRecord): Promise<void> {
+  const configuredPath = getContactLogPath();
+  if (configuredPath) {
+    await appendJsonl(configuredPath, notice);
+    return;
   }
 
-  const payload = await readPayload(request);
-  if (!payload.name || !payload.email || !payload.message) {
-    return NextResponse.json({ error: 'Name, email and message are required' }, { status: 400 });
+  const primaryPath = path.join(process.cwd(), 'temp', 'contact-notices.jsonl');
+  try {
+    await appendJsonl(primaryPath, notice);
+  } catch {
+    const fallbackPath = path.join(os.tmpdir(), 'flickadda-contact-notices.jsonl');
+    await appendJsonl(fallbackPath, notice);
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
-    return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+}
+
+async function deliverWebhook(endpoint: string, notice: ContactNoticeRecord): Promise<void> {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(notice),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    throw new Error(`Webhook returned ${response.status}`);
   }
-  const topic = TOPICS.has(payload.topic) ? payload.topic : 'catalogue';
+}
+
+function createSmtpReader(socket: net.Socket | tls.TLSSocket) {
+  let buffer = '';
+  let terminalError: Error | null = null;
+  const pending: Array<{
+    resolve: (value: { code: number; lines: string[] }) => void;
+    reject: (err: Error) => void;
+  }> = [];
+
+  const failAll = (err: Error) => {
+    terminalError = err;
+    while (pending.length > 0) {
+      pending.shift()?.reject(err);
+    }
+  };
+
+  const flush = () => {
+    while (pending.length > 0) {
+      const lines = buffer.split(/\r?\n/);
+      if (lines.length < 2) break;
+      const completeLines = lines.slice(0, -1);
+      const lastCompleteIdx = completeLines.findIndex((line) => /^\d{3} /.test(line));
+      if (lastCompleteIdx === -1) break;
+
+      const block = completeLines.slice(0, lastCompleteIdx + 1);
+      let cursor = 0;
+      for (let i = 0; i <= lastCompleteIdx; i++) {
+        const idx = buffer.indexOf('\n', cursor);
+        if (idx === -1) break;
+        cursor = idx + 1;
+      }
+      buffer = buffer.slice(cursor);
+      const code = Number(block[block.length - 1].slice(0, 3));
+      pending.shift()?.resolve({ code, lines: block });
+    }
+  };
+
+  const onData = (chunk: Buffer | string) => {
+    buffer += chunk.toString('utf8');
+    flush();
+  };
+
+  const onClose = () => failAll(new Error('SMTP connection closed'));
+
+  socket.on('data', onData);
+  socket.on('error', failAll);
+  socket.on('close', onClose);
+
+  return {
+    readResponse(): Promise<{ code: number; lines: string[] }> {
+      if (terminalError) {
+        return Promise.reject(terminalError);
+      }
+      return new Promise((resolve, reject) => {
+        pending.push({ resolve, reject });
+        flush();
+      });
+    },
+    detach(): void {
+      socket.off('data', onData);
+      socket.off('error', failAll);
+      socket.off('close', onClose);
+    },
+  };
+}
+
+async function sendSmtpCommand(
+  socket: net.Socket | tls.TLSSocket,
+  reader: ReturnType<typeof createSmtpReader>,
+  command: string,
+  expectedCodes: number[]
+): Promise<{ code: number; lines: string[] }> {
+  socket.write(`${command}\r\n`);
+  const res = await reader.readResponse();
+  if (!expectedCodes.includes(res.code)) {
+    throw new Error(`SMTP unexpected status ${res.code}`);
+  }
+  return res;
+}
+
+async function deliverSmtp(smtp: SmtpConfig, notice: ContactNoticeRecord): Promise<void> {
+  const connectPlain = () =>
+    new Promise<net.Socket>((resolve, reject) => {
+      const sock = net.connect({ host: smtp.host, port: smtp.port }, () => resolve(sock));
+      sock.setTimeout(10_000, () => sock.destroy(new Error('SMTP connection timed out')));
+      sock.once('error', reject);
+    });
+
+  const connectTls = (existingSocket?: net.Socket) =>
+    new Promise<tls.TLSSocket>((resolve, reject) => {
+      const sock = existingSocket
+        ? tls.connect({ socket: existingSocket, servername: smtp.host }, () => resolve(sock))
+        : tls.connect({ host: smtp.host, port: smtp.port, servername: smtp.host }, () => resolve(sock));
+      sock.setTimeout(10_000, () => sock.destroy(new Error('SMTP TLS timed out')));
+      sock.once('error', reject);
+    });
+
+  let socket: net.Socket | tls.TLSSocket = smtp.secure ? await connectTls() : await connectPlain();
 
   try {
-    const response = await fetch(CONTACT_FORM_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, topic, site: 'FlickAdda', receivedAt: new Date().toISOString() }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      return NextResponse.json({ error: 'Contact destination rejected the message' }, { status: 502 });
+    let reader = createSmtpReader(socket);
+    const greeting = await reader.readResponse();
+    if (greeting.code !== 220) {
+      throw new Error(`SMTP greeting status ${greeting.code}`);
     }
-  } catch {
-    return NextResponse.json({ error: 'Contact destination unavailable' }, { status: 502 });
+
+    const ehlo = await sendSmtpCommand(socket, reader, 'EHLO flickadda.local', [250]);
+    const supportsStartTls = ehlo.lines.some((line) => /STARTTLS/i.test(line));
+
+    if (!smtp.secure && supportsStartTls) {
+      await sendSmtpCommand(socket, reader, 'STARTTLS', [220]);
+      reader.detach();
+      socket = await connectTls(socket as net.Socket);
+      reader = createSmtpReader(socket);
+      await sendSmtpCommand(socket, reader, 'EHLO flickadda.local', [250]);
+    }
+
+    if (smtp.user && smtp.pass) {
+      const token = Buffer.from(`\0${smtp.user}\0${smtp.pass}`, 'utf8').toString('base64');
+      await sendSmtpCommand(socket, reader, `AUTH PLAIN ${token}`, [235]);
+    }
+
+    await sendSmtpCommand(socket, reader, `MAIL FROM:<${smtp.from}>`, [250]);
+    await sendSmtpCommand(socket, reader, `RCPT TO:<${smtp.to}>`, [250, 251]);
+    await sendSmtpCommand(socket, reader, 'DATA', [354]);
+
+    const rawMessage = formatNoticeEmail(notice, smtp.from, smtp.to);
+    await sendSmtpCommand(socket, reader, `${rawMessage}\r\n.`, [250]);
+    await sendSmtpCommand(socket, reader, 'QUIT', [221]).catch(() => undefined);
+  } finally {
+    socket.destroy();
+  }
+}
+
+function redirectToContact(params: Record<string, string>): NextResponse {
+  const search = new URLSearchParams(params);
+  return new NextResponse(null, {
+    status: 303,
+    headers: {
+      Location: `/contact?${search.toString()}`,
+    },
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const accept = request.headers.get('accept') ?? '';
+  const contentType = request.headers.get('content-type') ?? '';
+  const expectsHtmlRedirect =
+    !contentType.includes('application/json') &&
+    accept.includes('text/html') &&
+    !accept.includes('application/json');
+
+  const raw = await readRawInput(request);
+  const validation = validateContactSubmission(raw);
+
+  if (!validation.ok) {
+    if (expectsHtmlRedirect) {
+      const fallbackCategory = normalizeContactCategory(raw.category ?? raw.topic) ?? 'general';
+      return redirectToContact({
+        error: validation.code,
+        category: fallbackCategory,
+      });
+    }
+    return NextResponse.json({ ok: false, error: validation.error }, { status: 400 });
   }
 
-  return NextResponse.json({ ok: true });
+  const notice = buildNoticeRecord(validation.data);
+
+  try {
+    await persistNotice(notice);
+    console.info('[contact] notice received', {
+      referenceId: notice.referenceId,
+      category: notice.category,
+    });
+  } catch (error) {
+    console.error('[contact] failed to persist notice', error);
+    if (expectsHtmlRedirect) {
+      return redirectToContact({
+        error: 'delivery',
+        category: notice.category,
+      });
+    }
+    return NextResponse.json({ ok: false, error: DELIVERY_ERROR_MESSAGE }, { status: 502 });
+  }
+
+  const endpoint = getContactFormEndpoint();
+  const smtp = getSmtpConfig();
+
+  try {
+    if (endpoint) {
+      await deliverWebhook(endpoint, notice);
+    }
+    if (smtp.configured) {
+      await deliverSmtp(smtp, notice);
+    }
+  } catch (error) {
+    console.error('[contact] external delivery failed', error);
+    if (expectsHtmlRedirect) {
+      return redirectToContact({
+        error: 'delivery',
+        category: notice.category,
+      });
+    }
+    return NextResponse.json({ ok: false, error: DELIVERY_ERROR_MESSAGE }, { status: 502 });
+  }
+
+  if (expectsHtmlRedirect) {
+    return redirectToContact({
+      sent: '1',
+      ref: notice.referenceId,
+      category: notice.category,
+    });
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      referenceId: notice.referenceId,
+      category: notice.category,
+      receivedAt: notice.receivedAt,
+      message: 'Your message has been received.',
+    },
+    { status: 200 }
+  );
 }

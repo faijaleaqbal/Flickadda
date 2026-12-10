@@ -46,14 +46,18 @@ npm run check      # Run lint, typecheck, test, and build
 
 ### Configuration
 
-Copy `.env.example` to `.env.local` and set:
+Copy `.env.example` to `.env.local` to customize contact delivery and display settings:
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_CONTACT_EMAIL` | Public address used by `/contact`, `/dmca` and `/privacy`. |
-| `CONTACT_FORM_ENDPOINT` | Server-side webhook or form service that receives `/api/contact` submissions. |
+| `CONTACT_EMAIL` | Runtime public contact address shown on `/contact`, `/dmca`, and `/privacy` (defaults to `contact@flickadda.duckdns.org`). |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Optional fallback for `CONTACT_EMAIL` when `CONTACT_EMAIL` is unset. |
+| `CONTACT_FORM_ENDPOINT` | Optional server-side webhook URL that receives `POST /api/contact` JSON payloads. |
+| `CONTACT_LOG_PATH` | Optional JSONL file path for persisted submissions (defaults to `temp/contact-notices.jsonl`). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Optional SMTP server settings for email delivery from `POST /api/contact`. |
+| `SMTP_FROM`, `CONTACT_TO_EMAIL` | Optional sender and recipient overrides for SMTP delivery (default to `CONTACT_EMAIL`). |
 
-If neither value is set, the contact page shows a clean unavailable message and the form is not rendered.
+When `CONTACT_FORM_ENDPOINT` and `SMTP_HOST` are unset, `/contact` and `POST /api/contact` remain active using the built-in handler with local JSONL persistence.
 
 ### Docker
 

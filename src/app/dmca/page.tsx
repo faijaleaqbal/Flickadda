@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
-import { CONTACT_EMAIL } from '@/lib/siteConfig';
+import { getContactEmail } from '@/lib/siteConfig';
+
+export const dynamic = 'force-dynamic';
 
 const page = LEGAL_PAGES.dmca;
 
@@ -14,6 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default function DmcaPage() {
+  const contactEmail = getContactEmail();
+
   return (
     <>
       <SiteHeader />
@@ -40,10 +44,15 @@ export default function DmcaPage() {
           <section className="legal-section">
             <h2>Contact for notices</h2>
             <p>
-              Submit notices through the <Link href="/contact">contact route</Link>.
-              {CONTACT_EMAIL && (
-                <> You can also email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</>
-              )}
+              Submit notices through the{' '}
+              <Link href="/contact?category=dmca" className="underline underline-offset-4 text-white">
+                contact page
+              </Link>
+              , or email{' '}
+              <a href={`mailto:${contactEmail}`} className="underline underline-offset-4 text-white">
+                {contactEmail}
+              </a>
+              .
             </p>
           </section>
         </div>

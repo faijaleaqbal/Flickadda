@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
-import { CONTACT_EMAIL } from '@/lib/siteConfig';
+import { getContactEmail } from '@/lib/siteConfig';
+
+export const dynamic = 'force-dynamic';
 
 const page = LEGAL_PAGES.privacy;
 
@@ -14,6 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPage() {
+  const contactEmail = getContactEmail();
+
   return (
     <>
       <SiteHeader />
@@ -40,11 +44,15 @@ export default function PrivacyPage() {
           <section className="legal-section">
             <h2>Contact for privacy requests</h2>
             <p>
-              Use the <Link href="/contact">contact route</Link> for data or
-              privacy requests.
-              {CONTACT_EMAIL && (
-                <> You can also email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</>
-              )}
+              Use the{' '}
+              <Link href="/contact?category=privacy" className="underline underline-offset-4 text-white">
+                contact page
+              </Link>{' '}
+              for data or privacy requests, or email{' '}
+              <a href={`mailto:${contactEmail}`} className="underline underline-offset-4 text-white">
+                {contactEmail}
+              </a>
+              .
             </p>
           </section>
         </div>
