@@ -71,7 +71,7 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
           title={title}
           allow="encrypted-media; fullscreen"
           allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation"
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="no-referrer"
           onLoad={() => {
             loaded.current = true;

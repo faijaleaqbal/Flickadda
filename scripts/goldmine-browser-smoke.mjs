@@ -62,7 +62,7 @@ try {
     assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus','Filix','VidSrc','Videasy']);
     await page.getByRole('button', { name: 'Try another player', exact: true }).click();
     assert.equal(await group.getByRole('button', { name: 'Filix', exact: true }).getAttribute('aria-pressed'), 'true');
-    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation');
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     await context.close();

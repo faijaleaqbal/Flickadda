@@ -177,7 +177,7 @@ async function runViewportAudit(browser, label, viewportOpts) {
     await btn.click();
     assert.equal(await btn.getAttribute('aria-pressed'), 'true');
     assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, 'movie', 693134));
-    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation');
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
     await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
   }
   await group.getByRole('button', { name: DEFAULT_STREAM_PROVIDER.label, exact: true }).click();
