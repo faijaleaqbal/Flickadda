@@ -1,13 +1,17 @@
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getCataloguePage, getKidsCatalogue } from '@/data/catalog';
-import { parseMovieFeedPage } from '@/lib/liveMovies';
+import { loadFullLibrary, loadLatestLibrary } from '@/lib/movieCatalogue.server';
 import { hasActiveFilters, parseFilters } from '@/lib/catalogueFilters';
 import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
 import { publicMetadata } from '@/lib/seo';
 import { CatalogueGridClient, KidsCatalogueClient } from './CatalogueGridClient';
 import { SiteHeader } from './SiteHeader';
 import { SiteFooter } from './SiteFooter';
+
+function libraryPage(value: unknown) {
+  return /^[1-9]\d{0,4}$/.test(String(value)) && !Array.isArray(value) ? Number(value) : null;
+}
 
 const categories = {
   movies: ['movie', 'Movies', 'Browse recently added movies and explore popular, trending and top-rated films.'],
@@ -33,7 +37,7 @@ export type CategoryProps = {
 
 export async function categoryMetadata(category: Category, { searchParams }: CategoryProps) {
   const query = await searchParams;
-  const page = parseMovieFeedPage(query.page ?? 1) ?? 1;
+  const page = libraryPage(query.page ?? 1) ?? 1;
   const [, name, description] = categories[category];
   const path = '/' + category + (page > 1 ? '?page=' + page : '');
   const metadata = publicMetadata(path, name + (page > 1 ? ' · Page ' + page : '') + ' — FlickAdda', description);
@@ -46,7 +50,7 @@ export async function categoryMetadata(category: Category, { searchParams }: Cat
 
 export async function CategoryPage({ category, searchParams }: CategoryProps & { category: Category }) {
   const query = await searchParams;
-  const page = parseMovieFeedPage(query.page ?? 1);
+  const page = libraryPage(query.page ?? 1);
   if (!page) notFound();
   const sort = typeof query.sort === 'string' ? query.sort : undefined;
   const filters = parseFilters(query);
@@ -56,13 +60,18 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const totalPages = kind === 'kids'
     ? Math.max(1, Math.ceil((getKidsCatalogue().movies.length + getKidsCatalogue().shows.length) / 20))
     : getCataloguePage({ category: kind, kidsOnly: kidsMode }).totalPages;
-  if (!filtered && page > totalPages) notFound();
+  const liveSort = !filtered && !kidsMode && (kind === 'movie' || kind === 'tv')
+    && (!sort || sort === 'latest' || sort === 'library');
+  const live = liveSort
+    ? await (sort === 'library' ? loadFullLibrary(kind, page) : loadLatestLibrary(kind, page))
+    : undefined;
+  if (!filtered && page > (live?.totalPages ?? (liveSort ? Infinity : totalPages))) notFound();
 
   return <>
     <SiteHeader />
     <main className="page page-body">
       {kind === 'kids' ? <KidsCatalogueClient page={page} filters={filters} />
-        : <CatalogueGridClient category={kind} requestedPage={page} rawSort={sort} filters={filters} />}
+        : <CatalogueGridClient live={live} category={kind} requestedPage={page} rawSort={sort} filters={filters} />}
     </main>
     <SiteFooter />
   </>;

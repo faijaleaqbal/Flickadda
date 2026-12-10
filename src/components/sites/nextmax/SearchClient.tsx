@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import type { CatalogueFilter } from '@/lib/classification';
-import { getSearchSuggestionItems, searchCatalogue } from '@/lib/search';
+import { getSearchSuggestionItems, searchCatalogue, type SearchResult } from '@/lib/search';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
 import { PosterGridCard } from './CatalogueGridClient';
@@ -71,7 +71,7 @@ export function SearchClient() {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const blurTimer = useRef<number | null>(null);
 
-  const result = useMemo(() => {
+  const localResult = useMemo(() => {
     if (!trimmedQuery || !profileReady) {
       return { items: [] as MediaItem[], total: 0, query: '', suggestions: [], didYouMean: null };
     }
@@ -81,6 +81,24 @@ export function SearchClient() {
       limit: 60,
     });
   }, [trimmedQuery, profileReady, activeType, kidsOnly]);
+
+  const [remote, setRemote] = useState<{ key: string; result: SearchResult } | null>(null);
+  const liveKey = profileReady && !kidsOnly && trimmedQuery.length >= 2 &&
+    (activeType === 'movie' || activeType === 'tv' || activeType === 'all')
+    ? new URLSearchParams({ q: trimmedQuery, type: activeType }).toString() : '';
+  useEffect(() => {
+    if (!liveKey) return;
+    const controller = new AbortController();
+    fetch('/api/search?' + liveKey, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) return;
+        const result: SearchResult = await response.json();
+        if (!controller.signal.aborted) setRemote({ key: liveKey, result });
+      })
+      .catch(() => { /* Local catalogue results remain available. */ });
+    return () => controller.abort();
+  }, [liveKey]);
+  const result = liveKey && remote?.key === liveKey ? remote.result : localResult;
 
   const suggestions = useMemo(() => {
     if (!profileReady || draft.trim().length < 2) return [] as MediaItem[];

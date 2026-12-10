@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { MOVIE_REFRESH_INTERVAL, type LiveMoviePage } from '@/lib/liveMovies';
 import Link from 'next/link';
 import { getCataloguePool, getKidsCatalogue } from '@/data/catalog';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
@@ -21,7 +24,7 @@ import { useProfile } from './ProfileProvider';
 
 export type CatalogueCategory = 'movie' | 'tv' | 'anime';
 
-type ListingSort = CatalogueSort;
+type ListingSort = CatalogueSort | 'library';
 
 interface SortOption {
   value: ListingSort;
@@ -45,6 +48,7 @@ const CATEGORY_CONFIG: Record<
     badge: 'FILM',
     sorts: [
       { value: 'latest', label: 'LATEST ADDED' },
+      { value: 'library', label: 'FULL LIBRARY' },
       { value: 'popular', label: 'POPULAR' },
       { value: 'trending', label: 'TRENDING' },
       { value: 'top', label: 'TOP RATED' },
@@ -56,6 +60,8 @@ const CATEGORY_CONFIG: Record<
     basePath: '/shows',
     badge: 'SERIES',
     sorts: [
+      { value: 'latest', label: 'LATEST ADDED' },
+      { value: 'library', label: 'FULL LIBRARY' },
       { value: 'popular', label: 'POPULAR' },
       { value: 'trending', label: 'TRENDING' },
       { value: 'top', label: 'TOP RATED' },
@@ -123,7 +129,8 @@ export function PosterGridCard({
 }
 
 const SORT_INTROS: Record<ListingSort, string> = {
-  latest: 'Newest catalogue additions, with titles that have real artwork and audience data shown first.',
+  library: 'Browse the VidSrc title index, updated daily.',
+  latest: 'Recent additions to the VidSrc catalogue.',
   popular: 'Popular titles across the catalogue.',
   trending: 'Trending titles, ranked deterministically from catalogue data.',
   top: 'Top rated titles ranked by a weighted rating with a vote-count threshold.',
@@ -132,25 +139,43 @@ const SORT_INTROS: Record<ListingSort, string> = {
 export function CatalogueGridClient({
   category,
   rawSort,
+  live,
   requestedPage,
   filters,
 }: {
   category: CatalogueCategory;
   rawSort?: string;
+  live?: LiveMoviePage | null;
   requestedPage: number;
   filters: CatalogueFilterState;
 }) {
   const { activeProfile } = useProfile();
   const kidsOnly = Boolean(activeProfile.isKids);
   const config = CATEGORY_CONFIG[category];
-  const sorts = kidsOnly ? config.sorts.filter(({ value }) => value !== 'latest') : config.sorts;
-  const defaultSort: ListingSort = category === 'movie' && !kidsOnly ? 'latest' : 'popular';
+  const sorts = kidsOnly ? config.sorts.filter(({ value }) => value !== 'latest' && value !== 'library') : config.sorts;
+  const defaultSort: ListingSort = category !== 'anime' && !kidsOnly ? 'latest' : 'popular';
   const activeSort = sorts.find(({ value }) => value === rawSort)?.value ?? defaultSort;
 
   const basePool = getCataloguePool({ category, sort: 'popular', kidsOnly });
   const options = collectFilterOptions(basePool);
-  const filteredPool = filterItems(getCataloguePool({ category, sort: activeSort, kidsOnly }), filters);
-  const paged = paginate(filteredPool, requestedPage, PAGE_SIZE);
+  const filteredPool = filterItems(getCataloguePool({ category, sort: activeSort === 'library' ? 'latest' : activeSort, kidsOnly }), filters);
+  const providerView = !kidsOnly && live !== undefined;
+  const router = useRouter();
+  useEffect(() => {
+    if (!providerView) return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') router.refresh();
+    };
+    const timer = window.setInterval(refresh, MOVIE_REFRESH_INTERVAL);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [providerView, router]);
+  const paged = providerView
+    ? live ?? { items: [], page: requestedPage, totalPages: 1, totalItems: null }
+    : paginate(filteredPool, requestedPage, PAGE_SIZE);
 
   const buildSortHref = (sort: ListingSort) =>
     buildCatalogueHref(config.basePath, filters, 1, 1, sort !== defaultSort ? { sort } : {});
@@ -181,21 +206,21 @@ export function CatalogueGridClient({
         </div>
       </div>
 
-      <p className="page-intro">{SORT_INTROS[activeSort] ?? config.intro}</p>
+      <p className="page-intro">{!providerView && (activeSort === 'library' || activeSort === 'latest') ? config.intro : SORT_INTROS[activeSort]}</p>
 
-      <FilterBar
+      {!providerView && <FilterBar
         basePath={config.basePath}
         filters={filters}
         options={options}
-        resultCount={paged.totalItems}
+        resultCount={paged.totalItems ?? paged.items.length}
         preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
-      />
+      />}
 
       {paged.items.length === 0 ? (
         <EmptyState
-          title="No titles match these filters"
-          description="Try a different genre, year or language — or clear the filters to see the full catalogue."
-          action={{ href: config.basePath, label: 'Clear filters' }}
+          title={providerView ? "Provider library unavailable" : "No titles match these filters"}
+          description={providerView ? "Please try again shortly." : "Try a different genre, year or language — or clear the filters to see the full catalogue."}
+          action={providerView ? undefined : { href: config.basePath, label: 'Clear filters' }}
         />
       ) : (
         <div className="grid">
@@ -209,7 +234,7 @@ export function CatalogueGridClient({
         </div>
       )}
 
-      <Pagination
+      {(!providerView || live) && <Pagination
         basePath={config.basePath}
         filters={filters}
         page={paged.page}
@@ -217,7 +242,7 @@ export function CatalogueGridClient({
         totalItems={paged.totalItems}
         pageSize={PAGE_SIZE}
         extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
-      />
+      />}
     </>
   );
 }
@@ -261,7 +286,7 @@ export function KidsCatalogueClient({
         basePath={basePath}
         filters={filters}
         options={options}
-        resultCount={paged.totalItems}
+        resultCount={paged.totalItems ?? paged.items.length}
       />
 
       {paged.items.length === 0 && (

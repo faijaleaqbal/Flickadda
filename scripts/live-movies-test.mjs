@@ -33,3 +33,13 @@ test('details require a matching confirmed ID and only allow TMDB image URLs', (
   assert.equal(normalizeLiveMovieDetail({ ...metadata, poster: 'https://image.tmdb.org/t/p/w500/movie.jpg' }, 603).posterPath, 'https://image.tmdb.org/t/p/w500/movie.jpg');
   assert.equal(normalizeLiveMovieDetail(metadata, 603).rating, 8.7);
 });
+
+test('live series retain provider season and episode numbers', () => {
+  const row = { type: 'tv', status_code: 200, tmdb_id: 1396, title: 'Breaking Bad',
+    seasons: [{ season: 2, first_episode: 3, last_episode: 5, episodes: 3 }] };
+  assert.equal(normalizeLiveMovieDetail(row, 1396, 'movie'), null);
+  const detail = normalizeLiveMovieDetail(row, 1396, 'tv');
+  assert.equal(detail.type, 'tv');
+  assert.deepEqual(detail.seasons[0].episodes.map(ep => [ep.seasonNumber, ep.episodeNumber]),
+    [[2, 3], [2, 4], [2, 5]]);
+});

@@ -191,9 +191,14 @@ function WatchSession({
               )}
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
-                  ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, switch to Nexus or Filix.'
+                  ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, try another player.'
                   : 'Availability varies by title and provider. External players do not sync your watch position.'}
               </p>
+              {profileReady && (providerId === 'filix' || providerId === 'vidsrc') && (
+                <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                  Open {selectedProvider.label} in a new tab
+                </a>
+              )}
             </>
           )}
 
@@ -202,7 +207,7 @@ function WatchSession({
               {detail.seasons.map((s) => (
                 <Link
                   key={s.seasonNumber}
-                  href={`/watch/tv/${detail.id}?season=${s.seasonNumber}&episode=1`}
+                  href={`/watch/tv/${detail.id}?season=${s.seasonNumber}&episode=${s.episodes[0]?.episodeNumber ?? 1}`}
                   className="season-tab"
                   aria-current={s.seasonNumber === season ? 'page' : undefined}
                   data-active={s.seasonNumber === season ? 'true' : undefined}

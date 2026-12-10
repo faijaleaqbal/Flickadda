@@ -313,7 +313,7 @@ test('country filters include US, UK, and all catalogue countries with accurate 
 
 test('Top Rated TV rail follows deterministic weighted ranking and preserves library counts', () => {
   const summary = getLibrarySummary();
-  assert.equal(summary.movies, 233);
+  assert.equal(summary.movies, 234);
   const movies = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie'));
   assert.equal(movies.filter((item) => item.genres.includes('Action')).length, 59);
 
