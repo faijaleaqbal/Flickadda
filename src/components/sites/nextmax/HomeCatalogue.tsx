@@ -10,13 +10,19 @@ import {
   WatchShelf,
   useProfile,
 } from '@/components/sites/nextmax';
+import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
 import { buildHomeShelves, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { HERO_SLIDES } from '@/data/heroSlides';
 import { isKidsEligible } from '@/lib/classification';
 import { titleKey } from '@/lib/homeRails';
-import { getCardDateLabel, getDisplayRating, isUpcomingMovie } from '@/lib/titleAvailability';
 import { titlePath } from '@/lib/slug';
-import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
+import { getCardDateLabel, getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import type { ShelfId } from '@/types/nextmax';
+
+const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
+  'top-rated-shows':
+    'Ordered by weighted rating (score and vote count), so rank can differ from display rating.',
+};
 
 export function HomeCatalogue() {
   const { activeProfile } = useProfile();
@@ -26,7 +32,7 @@ export function HomeCatalogue() {
     return HERO_SLIDES.flatMap((slide) => {
       const title = getMediaItem(slide.type, slide.id);
       if (kidsMode && (!title || !isKidsEligible(title))) return [];
-      const upcoming = title ? isUpcomingMovie(title) : false;
+      const upcoming = title ? isUpcomingItem(title) : false;
       return [{
         ...slide,
         rating: title ? getDisplayRating(title) : upcoming ? null : slide.rating,
@@ -74,6 +80,8 @@ export function HomeCatalogue() {
       <SiteHeader />
 
       <main className="home-discovery-page">
+        <HeroCarousel key={String(kidsMode)} slides={slides} />
+
         <section className="home-discovery" aria-labelledby="find-title">
           <p className="eyebrow">FLICKADDA</p>
           <h2 id="find-title">Explore movies, TV shows and anime</h2>
@@ -94,8 +102,6 @@ export function HomeCatalogue() {
             </Link>
           </div>
         </section>
-
-        <HeroCarousel key={String(kidsMode)} slides={slides} />
 
         <ContinueWatching />
 
@@ -121,6 +127,7 @@ export function HomeCatalogue() {
             key={section.id}
             section={section}
             isFirst={index === 0}
+            note={SHELF_NOTES[section.id]}
           />
         ))}
 

@@ -6,6 +6,9 @@ export const TOP_RATED_PRIOR_RATING = 7.0;
 export const TOP_RATED_PRIOR_VOTES = 1000;
 export const TOP_RATED_MIN_VOTES = 50;
 
+export const WEIGHTED_RANKING_NOTE =
+  'Ordered by weighted rating (score and vote count), not raw score alone.';
+
 export function weightedRating(
   item: Pick<MediaItem, 'rating' | 'voteCount'>
 ): number {

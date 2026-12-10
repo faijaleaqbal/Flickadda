@@ -111,6 +111,7 @@ export function PosterGridCard({
           label={item.title}
           width={200}
           height={300}
+          ratio="poster"
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
@@ -230,8 +231,9 @@ export function KidsCatalogueClient({
 }) {
   const catalogue = getKidsCatalogue();
   const basePath = '/kids';
-  const pool = filterItems([...catalogue.movies, ...catalogue.shows], filters);
-  const options = collectFilterOptions(pool);
+  const basePool = [...catalogue.movies, ...catalogue.shows];
+  const options = collectFilterOptions(basePool);
+  const pool = filterItems(basePool, filters);
   const paged = paginate(pool, page, PAGE_SIZE);
   const movies = paged.items.filter((item) => item.type === 'movie');
   const shows = paged.items.filter((item) => item.type === 'tv');

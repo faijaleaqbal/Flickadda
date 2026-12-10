@@ -1187,7 +1187,15 @@ main {
   filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.72));
 }
 
+.home-hero-logo-loading {
+  position: absolute;
+  inset: 0 auto auto 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .home-hero-title {
+  position: relative;
   margin: 0;
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(32px, 4.4vw, 58px);
@@ -1360,10 +1368,25 @@ main {
 
 .watch-shelf-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   margin-bottom: 14px;
+}
+
+.watch-shelf-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.watch-shelf-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
 }
 
 .watch-shelf-head h2 {
@@ -1516,6 +1539,7 @@ main {
 .watch-progress-track {
   position: absolute;
   inset: auto 0 0;
+  z-index: 2;
   height: 4px;
   background: rgba(255, 255, 255, 0.22);
 }
@@ -2044,6 +2068,7 @@ main {
 }
 
 .cast-card img,
+.cast-card .media-frame,
 .cast-placeholder {
   width: 52px;
   height: 52px;
@@ -2103,13 +2128,23 @@ main {
   cursor: pointer;
 }
 
-.rec-card img {
+.rec-card img,
+.rec-card .media-frame,
+.rec-card .media-fallback {
   width: 118px;
+  height: auto;
   aspect-ratio: 2 / 3;
   border-radius: 10px;
   object-fit: cover;
   border: 1px solid var(--line);
   transition: transform 0.2s var(--ease);
+}
+
+.rec-card .media-frame img {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
 }
 
 .rec-card:hover img {
@@ -2334,7 +2369,7 @@ main {
 
 /* Discovery and playback recovery */
 .home-discovery-page {
-  padding-top: 102px;
+  padding-top: 0;
 }
 
 .home-discovery,
@@ -2395,11 +2430,24 @@ main {
 }
 
 .home-discovery-page .hero-slide {
-  padding-top: clamp(22px, 5vw, 62px);
+  padding: 96px var(--gutter) 56px;
 }
 
 .home-discovery-page .home-hero {
-  height: clamp(430px, 61svh, 650px);
+  height: auto;
+  min-height: clamp(460px, 64svh, 620px);
+}
+
+.home-discovery-page .home-hero-poster {
+  width: clamp(210px, 20vw, 270px);
+}
+
+.home-discovery-page .hero-controls {
+  bottom: 20px;
+}
+
+.home-discovery-page .watch-shelf-first {
+  padding-top: clamp(20px, 2.6vw, 32px);
 }
 
 .home-latest-head {
@@ -2442,12 +2490,29 @@ main {
 @media (max-width: 780px) {
   .home-discovery-page .home-hero {
     height: auto;
+    min-height: 0;
+  }
+
+  .home-discovery-page .hero-slide {
+    padding: 96px var(--gutter) 56px;
+  }
+
+  .home-discovery-page .home-hero-poster {
+    width: min(210px, 52vw);
   }
 }
 
 @media (max-width: 640px) {
   .home-discovery-page {
-    padding-top: 105px;
+    padding-top: 0;
+  }
+
+  .home-discovery-page .hero-slide {
+    padding: 84px var(--gutter) 48px;
+  }
+
+  .home-discovery-page .home-hero-poster {
+    width: min(176px, 48vw);
   }
 }
 
@@ -3054,7 +3119,75 @@ main {
   border: 0;
 }
 
-/* ---------- Image fallbacks ---------- */
+/* ---------- Image frames, shimmer & fallbacks ---------- */
+.media-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--surface-2);
+}
+
+.media-frame-poster {
+  aspect-ratio: 2 / 3;
+}
+
+.media-frame-backdrop,
+.media-frame-wide {
+  aspect-ratio: 16 / 9;
+}
+
+.media-frame-square {
+  aspect-ratio: 1 / 1;
+  border-radius: 999px;
+}
+
+.hero-backdrop.media-frame,
+.hero-backdrop.media-fallback,
+.title-dialog-backdrop.media-frame,
+.title-dialog-backdrop.media-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  z-index: 0;
+}
+
+.media-shimmer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.media-frame-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  transition: opacity 0.24s var(--ease);
+}
+
+.hero-backdrop .media-frame-img,
+.title-dialog-backdrop .media-frame-img {
+  object-position: center 20%;
+}
+
+.media-frame[data-state="loading"] .media-frame-img {
+  opacity: 0;
+}
+
+.media-frame[data-state="loaded"] .media-frame-img {
+  opacity: 1;
+}
+
 .media-fallback {
   display: flex;
   flex-direction: column;
@@ -3419,7 +3552,7 @@ main {
   appearance: none;
   min-height: 38px;
   min-width: 132px;
-  max-width: 220px;
+  max-width: 250px;
   padding: 8px 30px 8px 12px;
   border-radius: 10px;
   border: 1px solid var(--line-strong);
@@ -3929,8 +4062,10 @@ main {
 }
 
 .detail-poster img,
+.detail-poster .media-frame,
 .detail-poster .media-fallback {
   width: 100%;
+  height: auto;
   aspect-ratio: 2 / 3;
   object-fit: cover;
 }

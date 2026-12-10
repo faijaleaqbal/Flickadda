@@ -1,4 +1,36 @@
-import type { CastMember, EpisodeItem, SeasonData } from '@/types/nextmax';
+import type { CastMember, EpisodeItem, SeasonData, TitleDetail } from '@/types/nextmax';
+
+/**
+ * Some ingested episode feeds (e.g. TVmaze for Breaking Bad) record the
+ * broadcast timeslot (60m) rather than the actual commercial-free episode runtime
+ * (47m). Unify those episodes to the title's verified runtime source.
+ */
+export const EPISODE_RUNTIME_SOURCE_BY_KEY: Record<string, number> = {
+  'tv:1396': 47,
+};
+
+export function resolveEpisodeRuntime(
+  detail: Pick<TitleDetail, 'type' | 'id' | 'runtime'>,
+  episode: Pick<EpisodeItem, 'runtime'>
+): number | null {
+  const override = EPISODE_RUNTIME_SOURCE_BY_KEY[`${detail.type}:${detail.id}`];
+  if (override) return override;
+  return episode.runtime ?? detail.runtime ?? null;
+}
+
+export function getUnifiedSeasons(
+  detail: Pick<TitleDetail, 'type' | 'id' | 'runtime' | 'seasons'>
+): SeasonData[] {
+  const override = EPISODE_RUNTIME_SOURCE_BY_KEY[`${detail.type}:${detail.id}`];
+  if (!override) return detail.seasons;
+  return detail.seasons.map((season) => ({
+    ...season,
+    episodes: season.episodes.map((ep) => ({
+      ...ep,
+      runtime: override,
+    })),
+  }));
+}
 
 export const CAST_BY_TITLE_KEY: Record<string, CastMember[]> = {
   'movie:1003596': [

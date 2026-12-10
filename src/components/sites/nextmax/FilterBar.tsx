@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
-import { countryLabel } from '@/lib/countries';
+import { formatCountryOptionLabel } from '@/lib/countries';
 import {
   FILTER_PARAM_KEYS,
   RATING_OPTIONS,
@@ -86,7 +86,10 @@ export function FilterBar({
             key: 'country' as FilterParamKey,
             label: 'Country',
             value: filters.country,
-            choices: options.countries.map((code) => ({ value: code, label: countryLabel(code) })),
+            choices: options.countryOptions.map((option) => ({
+              value: option.code,
+              label: formatCountryOptionLabel(option.code, option.count),
+            })),
           },
         ]
       : []),

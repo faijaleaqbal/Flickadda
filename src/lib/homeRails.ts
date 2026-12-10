@@ -19,9 +19,13 @@ function shelfMatches(shelfId: ShelfId, item: MediaItem): boolean {
   return isGeneralMovie(item);
 }
 
+function isRankedShelf(section: Pick<ShelfSection, 'id' | 'ranked'>): boolean {
+  return Boolean(section.ranked) || section.id === 'top-rated-shows';
+}
+
 function backfillPool(shelfId: ShelfId, items: MediaItem[]): MediaItem[] {
   const pool = items.filter((item) => shelfMatches(shelfId, item));
-  if (shelfId === 'top-10') {
+  if (shelfId === 'top-10' || shelfId === 'top-rated-shows') {
     const ranked = rankTopRated(pool);
     const rankedKeys = new Set(ranked.map(titleKey));
     return [...ranked, ...pool.filter((item) => !rankedKeys.has(titleKey(item))).sort(compareTopRated)];
@@ -48,11 +52,12 @@ export function dedupeHomeShelves(
   const kidsOnly = Boolean(options.kidsOnly);
   const assigned = new Map<ShelfId, MediaItem[]>();
 
-  // Ranked rails claim their titles first so Top 10 always reflects the
-  // ranking source; ordinary rails backfill around them.
+  // Ranked rails (Top 10 movies and Top Rated TV) claim their titles first so
+  // they always reflect the deterministic weighted ranking; ordinary rails
+  // backfill around them.
   const claimOrder = shelves
     .map((section, index) => ({ section, index }))
-    .sort((a, b) => Number(Boolean(b.section.ranked)) - Number(Boolean(a.section.ranked)) || a.index - b.index);
+    .sort((a, b) => Number(isRankedShelf(b.section)) - Number(isRankedShelf(a.section)) || a.index - b.index);
 
   for (const { section } of claimOrder) {
     const desiredLength = section.items.length;
@@ -75,6 +80,10 @@ export function dedupeHomeShelves(
         seen.add(key);
         items.push(item);
       }
+    }
+
+    if (isRankedShelf(section)) {
+      items.sort(compareTopRated);
     }
 
     assigned.set(section.id, items);

@@ -1,4 +1,8 @@
+import type { MediaItem } from '../types/nextmax';
+
 const COUNTRY_BY_LANGUAGE: Record<string, string> = {
+  en: 'US',
+  es: 'ES',
   hi: 'IN',
   ta: 'IN',
   te: 'IN',
@@ -15,7 +19,56 @@ const COUNTRY_BY_LANGUAGE: Record<string, string> = {
   pt: 'BR',
   zh: 'CN',
   ru: 'RU',
+  nl: 'NL',
+  af: 'ZA',
 };
+
+/**
+ * Verified production-country overrides for catalogue titles whose country of
+ * origin differs from their primary language default (e.g. British or
+ * Australian English-language titles, Mexican Spanish-language titles).
+ */
+export const COUNTRY_OVERRIDES_BY_KEY: Record<string, string> = {
+  // United Kingdom — Movies
+  'movie:62': 'GB',
+  'movie:348': 'GB',
+  'movie:694': 'GB',
+  'movie:1124': 'GB',
+  'movie:1368337': 'GB',
+  // United Kingdom — TV Shows
+  'tv:291': 'GB',
+  'tv:1871': 'GB',
+  'tv:19885': 'GB',
+  'tv:42009': 'GB',
+  'tv:42213': 'GB',
+  'tv:57243': 'GB',
+  'tv:60574': 'GB',
+  'tv:60679': 'GB',
+  'tv:65494': 'GB',
+  'tv:72655': 'GB',
+  'tv:87108': 'GB',
+  'tv:90766': 'GB',
+  'tv:94192': 'GB',
+  'tv:95480': 'GB',
+  'tv:126114': 'GB',
+  'tv:210885': 'GB',
+  'tv:224148': 'GB',
+  'tv:247718': 'GB',
+  'tv:249810': 'GB',
+  'tv:263910': 'GB',
+  // Other non-default production countries
+  'movie:76341': 'AU',
+  'movie:1384402': 'MX',
+  'tv:267119': 'MX',
+  'tv:2180': 'NL',
+  'tv:41046': 'ZA',
+};
+
+export function normalizeCountryCode(code: string | undefined): string {
+  const upper = (code ?? '').trim().toUpperCase();
+  if (upper === 'UK') return 'GB';
+  return upper;
+}
 
 /** Only languages with a clear primary production country get a country code. */
 export function countryForLanguage(language: string | undefined): string | undefined {
@@ -23,7 +76,21 @@ export function countryForLanguage(language: string | undefined): string | undef
   return COUNTRY_BY_LANGUAGE[language.toLowerCase()];
 }
 
+/** Resolves a catalogue item's production country code (e.g. US, GB, IN). */
+export function countryForItem(
+  item: Pick<MediaItem, 'id' | 'type' | 'country' | 'originalLanguage'>
+): string | undefined {
+  const override = COUNTRY_OVERRIDES_BY_KEY[`${item.type}:${item.id}`];
+  if (override) return override;
+  const explicit = normalizeCountryCode(item.country);
+  if (explicit) return explicit;
+  return countryForLanguage(item.originalLanguage);
+}
+
 export const COUNTRY_LABELS: Record<string, string> = {
+  US: 'United States',
+  GB: 'United Kingdom',
+  UK: 'United Kingdom',
   IN: 'India',
   JP: 'Japan',
   KR: 'South Korea',
@@ -33,8 +100,22 @@ export const COUNTRY_LABELS: Record<string, string> = {
   BR: 'Brazil',
   CN: 'China',
   RU: 'Russia',
+  ES: 'Spain',
+  MX: 'Mexico',
+  AU: 'Australia',
+  NL: 'Netherlands',
+  ZA: 'South Africa',
 };
 
 export function countryLabel(code: string): string {
-  return COUNTRY_LABELS[code.toUpperCase()] ?? code.toUpperCase();
+  const normalized = normalizeCountryCode(code);
+  return COUNTRY_LABELS[normalized] ?? normalized;
+}
+
+export function formatCountryOptionLabel(code: string, count?: number): string {
+  const label = countryLabel(code);
+  if (typeof count === 'number' && Number.isFinite(count) && count >= 0) {
+    return `${label} (${count})`;
+  }
+  return label;
 }

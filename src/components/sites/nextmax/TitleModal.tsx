@@ -1,7 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import {
+  formatReleaseDate,
+  formatVoteCount,
+  getDisplayRating,
+  getReleaseLabel,
+  isUpcomingItem,
+} from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { titlePath } from '@/lib/slug';
 import { useEffect, useState } from 'react';
@@ -35,13 +41,7 @@ function formatRuntime(minutes: number | null | undefined): string | null {
 
 function formatDateLabel(dateStr: string | undefined): string {
   if (!dateStr) return '';
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return formatReleaseDate(dateStr) || dateStr;
 }
 
 export function TitleModal({
@@ -83,6 +83,7 @@ function TitleModalDialog({
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [logoBroken, setLogoBroken] = useState(false);
+  const [logoReady, setLogoReady] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,6 +151,10 @@ function TitleModalDialog({
   const runtimeLabel = formatRuntime(current.runtime);
   const displayRating = getDisplayRating(current);
   const upcoming = isUpcomingItem(current);
+  const releaseStatus = getReleaseLabel(current);
+  const voteCountLabel = formatVoteCount(current.voteCount);
+  const showLogo = Boolean(current.logoPath) && !logoBroken;
+  const showLogoReady = showLogo && logoReady;
   const savedListCount = getTitleListCount(current.id, current.type);
   const heroBg = current.backdropPath || current.posterPath;
 
@@ -207,19 +212,21 @@ function TitleModalDialog({
           )}
 
           <div className="title-dialog-head">
-            <h1 data-has-logo={current.logoPath && !logoBroken ? 'true' : 'false'}>
-              {current.logoPath && !logoBroken && (
+            <h1 data-has-logo={showLogoReady ? 'true' : 'false'}>
+              {showLogo && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={current.logoPath}
+                  src={current.logoPath ?? undefined}
                   alt=""
                   aria-hidden="true"
                   className="title-dialog-logo"
+                  style={{ visibility: showLogoReady ? 'visible' : 'hidden' }}
+                  onLoad={() => setLogoReady(true)}
                   onError={() => setLogoBroken(true)}
                 />
               )}
               <span
-                className={`title-dialog-title-text${current.logoPath && !logoBroken ? ' visually-hidden' : ''}`}
+                className={`title-dialog-title-text${showLogoReady ? ' visually-hidden' : ''}`}
               >
                 {current.title}
               </span>
@@ -415,20 +422,20 @@ function TitleModalDialog({
                     {displayRating.toFixed(1)} <span>/10</span>
                   </strong>
                   <small>
-                    {current.voteCount > 0
-                      ? `Catalogue rating · ${current.voteCount.toLocaleString('en-US')} votes`
+                    {voteCountLabel
+                      ? `Catalogue rating · ${voteCountLabel}`
                       : 'Catalogue rating'}
                   </small>
                 </div>
               )}
 
-              {(formatDateLabel(current.releaseDate) || current.status) && (
+              {(formatDateLabel(current.releaseDate) || releaseStatus) && (
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-faint)' }}>
                   {[
                     formatDateLabel(current.releaseDate)
                       ? `Release date: ${formatDateLabel(current.releaseDate)}`
                       : null,
-                    current.status || null,
+                    releaseStatus || null,
                   ].filter(Boolean).join(' · ')}
                 </p>
               )}
@@ -450,11 +457,13 @@ function TitleModalDialog({
                   {current.cast.map((member) => (
                     <div key={member.id} className="cast-card">
                       {member.profilePath ? (
-                        <img
+                        <MediaImage
                           src={member.profilePath}
                           alt={member.name}
+                          label={member.name}
                           width={52}
                           height={52}
+                          ratio="square"
                         />
                       ) : (
                         <div className="cast-placeholder" aria-hidden="true">
@@ -514,10 +523,10 @@ function TitleModalDialog({
           {activeTab === 'details' && (
             <div className="title-tabpanel" role="tabpanel">
               <dl className="details-grid">
-                {current.status && (
+                {releaseStatus && (
                   <div>
                     <dt>Status</dt>
-                    <dd>{current.status}</dd>
+                    <dd>{releaseStatus}</dd>
                   </div>
                 )}
                 {formatDateLabel(current.releaseDate) && (
