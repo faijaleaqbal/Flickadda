@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useMemo } from 'react';
-import { getMediaItem } from '@/data/catalog';
 import type { WatchProgress } from '@/types/nextmax';
 import { MediaImage } from './MediaImage';
 import { PlayArrowIcon, TrashIcon } from './icons';
 import { useProfile } from './ProfileProvider';
+import { useSavedTitle } from './useSavedTitle';
 
 function resumeHref(entry: WatchProgress): string {
   const base = `/watch/${entry.type}/${entry.id}`;
@@ -69,52 +69,56 @@ export function ContinueWatching({
       </div>
 
       <div className="continue-rail">
-        {entries.map((entry) => {
-          const item = getMediaItem(entry.type, entry.id);
-          const title = item?.title ?? `Title ${entry.id}`;
-          const percent = Math.min(99, Math.max(1, Math.round(entry.progressRatio * 100)));
-          const episode = episodeLabel(entry);
-
-          return (
-            <article key={entry.key} className="continue-card">
-              <Link
-                href={resumeHref(entry)}
-                className="watch-poster continue-poster"
-                aria-label={`Resume ${title}${episode ? `, ${episode}` : ''}`}
-              >
-                <MediaImage
-                  src={item?.posterPath}
-                  alt={title}
-                  label={title}
-                  width={200}
-                  height={300}
-                />
-                <span className="continue-play" aria-hidden="true">
-                  <PlayArrowIcon size={22} />
-                </span>
-                <span className="watch-progress-track" aria-hidden="true">
-                  <span className="watch-progress-bar" style={{ width: `${percent}%` }} />
-                </span>
-              </Link>
-
-              <h3 className="watch-name">{title}</h3>
-              <p className="watch-meta">
-                {[episode, `${percent}%`, remainingLabel(entry)].filter(Boolean).join(' · ')}
-              </p>
-
-              <button
-                type="button"
-                className="continue-remove"
-                aria-label={`Remove ${title} from Continue watching`}
-                onClick={() => removeProgress(entry.key)}
-              >
-                <TrashIcon size={14} />
-                <span>Remove</span>
-              </button>
-            </article>
-          );
-        })}
+        {entries.map(entry => (
+          <ContinueCard key={entry.key} entry={entry} onRemove={() => removeProgress(entry.key)} />
+        ))}
       </div>
     </section>
+  );
+}
+
+function ContinueCard({ entry, onRemove }: { entry: WatchProgress; onRemove: () => void }) {
+  const item = useSavedTitle(entry.type, entry.id);
+  const title = item?.title ?? 'Unavailable title';
+  const percent = Math.min(99, Math.max(1, Math.round(entry.progressRatio * 100)));
+  const episode = episodeLabel(entry);
+
+  return (
+    <article className="continue-card">
+      <Link
+        href={resumeHref(entry)}
+        className="watch-poster continue-poster"
+        aria-label={`Resume ${title}${episode ? `, ${episode}` : ''}`}
+      >
+        <MediaImage
+          src={item?.posterPath}
+          alt={title}
+          label={title}
+          width={200}
+          height={300}
+        />
+        <span className="continue-play" aria-hidden="true">
+          <PlayArrowIcon size={22} />
+        </span>
+        <span className="watch-progress-track" aria-hidden="true">
+          <span className="watch-progress-bar" style={{ width: `${percent}%` }} />
+        </span>
+      </Link>
+
+      <h3 className="watch-name">{title}</h3>
+      <p className="watch-meta">
+        {[episode, `${percent}%`, remainingLabel(entry)].filter(Boolean).join(' · ')}
+      </p>
+
+      <button
+        type="button"
+        className="continue-remove"
+        aria-label={`Remove ${title} from Continue watching`}
+        onClick={onRemove}
+      >
+        <TrashIcon size={14} />
+        <span>Remove</span>
+      </button>
+    </article>
   );
 }

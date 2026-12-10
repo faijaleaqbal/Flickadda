@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
+import { resolveTitleCard, resolveTitleDetail } from '@/lib/movieCatalogue.server';
 import type { MediaType } from '@/types/nextmax';
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ type: string; id: string }> }
 ) {
   const { type, id } = await context.params;
@@ -16,7 +16,9 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid title id' }, { status: 400 });
   }
 
-  const detail = await resolveTitleDetail(type as MediaType, numericId);
+  const resolve = request.nextUrl.searchParams.get('view') === 'card'
+    ? resolveTitleCard : resolveTitleDetail;
+  const detail = await resolve(type as MediaType, numericId);
   if (!detail) {
     return NextResponse.json({ error: 'Title not found' }, { status: 404 });
   }

@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { getTitleDetail } from '@/data/catalog';
+import { getMediaItem, getTitleDetail } from '@/data/catalog';
 import type { MediaType } from '@/types/nextmax';
 import { normalizeLiveMovie, normalizeLiveMovieDetail, normalizeLiveMoviePage, parseMovieFeedPage, type LiveMoviePage } from './liveMovies';
 
@@ -36,6 +36,11 @@ async function loadCard(type: MediaType, id: number) {
   const row = await fetchInfo(type, id);
   const item = normalizeLiveMovie(row, type);
   return row?.status_code === 200 && row.type === type && item?.id === id ? item : null;
+}
+
+export async function resolveTitleCard(type: MediaType, id: number) {
+  if (!Number.isSafeInteger(id) || id < 1 || id > 100_000_000) return null;
+  return getMediaItem(type, id) ?? await loadCard(type, id);
 }
 
 export async function loadLatestLibrary(type: MediaType, page: number) {

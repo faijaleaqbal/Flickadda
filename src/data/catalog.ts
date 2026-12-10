@@ -1204,6 +1204,22 @@ const BASE_CATALOG: RawSeedItem[] = [
 
   // === POPULAR TV SHOWS ===
   {
+    id: 101352,
+    type: 'tv',
+    title: 'Panchayat',
+    overview: 'An engineering graduate takes a job as a village council secretary in rural Uttar Pradesh.',
+    year: 2020,
+    releaseDate: '2020-03-05',
+    rating: 9.0,
+    certification: '',
+    runtime: null,
+    genres: ['Comedy', 'Drama'],
+    originalLanguage: 'hi',
+    poster: 'https://images.metahub.space/poster/small/tt12004706/img',
+    shelves: [],
+  },
+
+  {
     id: 2734,
     type: 'tv',
     title: 'Law & Order: Special Victims Unit',
