@@ -80,6 +80,14 @@ export const RUNTIME_BUCKETS = [
   { value: 'long', label: 'Over 150 min', min: 150, max: Number.MAX_SAFE_INTEGER },
 ] as const;
 
+export const TV_RUNTIME_BUCKETS = [
+  { value: 'under-30', label: 'Under 30 min', min: 0, max: 29 },
+  { value: '30-60', label: '30–60 min', min: 30, max: 60 },
+  { value: 'over-60', label: 'Over 60 min', min: 61, max: Number.MAX_SAFE_INTEGER },
+] as const;
+
+const ALL_RUNTIME_BUCKETS = [...RUNTIME_BUCKETS, ...TV_RUNTIME_BUCKETS] as const;
+
 export const RELEASE_OPTIONS = [
   { value: 'released', label: 'Released' },
   { value: 'upcoming', label: 'Upcoming' },
@@ -165,12 +173,16 @@ export function matchesFilters(
   }
 
   if (filters.runtime) {
-    const bucket = RUNTIME_BUCKETS.find((entry) => entry.value === filters.runtime);
+    const bucket = ALL_RUNTIME_BUCKETS.find((entry) => entry.value === filters.runtime);
     if (!bucket) return false;
+    if (isUpcomingItem(item, today)) return false;
     if (item.runtime === null || item.runtime <= 0) return false;
     if (bucket.value === 'short' && item.runtime > 90) return false;
     if (bucket.value === 'standard' && (item.runtime < 90 || item.runtime > 150)) return false;
     if (bucket.value === 'long' && item.runtime <= 150) return false;
+    if (bucket.value === 'under-30' && item.runtime >= 30) return false;
+    if (bucket.value === '30-60' && (item.runtime < 30 || item.runtime > 60)) return false;
+    if (bucket.value === 'over-60' && item.runtime <= 60) return false;
   }
 
   if (filters.release) {

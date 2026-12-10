@@ -291,8 +291,8 @@ export function SearchClient({
         })}
       </div>
 
-      {trimmedQuery && profileReady && (
-        <p className="page-intro">Searching the catalogue.</p>
+      {trimmedQuery && waitingForResults && (
+        <p className="page-intro" role="status">Searching the catalogue.</p>
       )}
 
       {trimmedQuery && result.didYouMean && (

@@ -7,7 +7,9 @@ import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
 import { getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
 import { syncProfileCookies } from '@/lib/profileStorage';
+import { weightedRating } from '@/lib/ranking';
 import {
+  TV_RUNTIME_BUCKETS,
   buildCatalogueHref,
   type CatalogueFilterState,
   type FilterOptions,
@@ -47,19 +49,19 @@ const CATEGORY_META: Record<
   }
 > = {
   movie: {
-    heading: 'MOVIES',
+    heading: 'Movies',
     intro: 'Browse films across the catalogue.',
     basePath: '/movies',
     badge: 'FILM',
   },
   tv: {
-    heading: 'SHOWS',
+    heading: 'Shows',
     intro: 'Browse series across the catalogue.',
     basePath: '/shows',
     badge: 'SERIES',
   },
   anime: {
-    heading: 'ANIME',
+    heading: 'Anime',
     intro: 'Browse anime films and series across the catalogue.',
     basePath: '/anime',
     badge: 'ANIME',
@@ -77,17 +79,26 @@ function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
 export function PosterGridCard({
   item,
   badgeLabel,
+  showWeighted = false,
 }: {
   item: MediaItem;
   badgeLabel?: string;
+  showWeighted?: boolean;
 }) {
   const badge = getBadgeLabel(item, badgeLabel);
   const displayRating = getDisplayRating(item);
+  const weighted = showWeighted && displayRating !== null ? weightedRating(item) : null;
   const dateLabel = getCardDateLabel(item);
+  const ratingText =
+    weighted !== null
+      ? `Weighted ${weighted.toFixed(1)} (${displayRating!.toFixed(1)})`
+      : displayRating !== null
+        ? displayRating.toFixed(1)
+        : null;
   const subParts = [
     badge,
     dateLabel || null,
-    displayRating !== null ? displayRating.toFixed(1) : null,
+    ratingText,
   ].filter(Boolean);
 
   return (
@@ -115,7 +126,15 @@ export function PosterGridCard({
   );
 }
 
-function LatestPoster({ item, badgeLabel }: { item: MediaItem; badgeLabel: string }) {
+function LatestPoster({
+  item,
+  badgeLabel,
+  showWeighted,
+}: {
+  item: MediaItem;
+  badgeLabel: string;
+  showWeighted?: boolean;
+}) {
   const hasMetadata = Boolean(item.posterPath && item.rating !== null && item.year > 0);
   const card = useSavedTitle(item.type, item.id, hasMetadata);
   const matches = card && card.title.toLowerCase() === item.title.toLowerCase();
@@ -127,8 +146,16 @@ function LatestPoster({ item, badgeLabel }: { item: MediaItem; badgeLabel: strin
         year: card.year || item.year,
       }
     : item;
-  return <PosterGridCard item={enriched} badgeLabel={badgeLabel} />;
+  return <PosterGridCard item={enriched} badgeLabel={badgeLabel} showWeighted={showWeighted} />;
 }
+
+const SORT_LABELS: Record<ListingSort, string> = {
+  library: 'Full library',
+  latest: 'Latest additions',
+  popular: 'Popular',
+  trending: 'Trending',
+  top: 'Top rated',
+};
 
 const SORT_INTROS: Record<ListingSort, string> = {
   library: 'Browse the VidSrc title index, updated daily.',
@@ -209,7 +236,7 @@ export function CatalogueGridClient({
       <div className="page-head">
         <div>
           <p className="eyebrow">CATALOGUE</p>
-          <h1>{activeSort === 'latest' ? 'Latest additions' : meta.heading}</h1>
+          <h1>{meta.heading}</h1>
         </div>
 
         <div className="sorts" role="navigation" aria-label="Sort titles">
@@ -231,6 +258,7 @@ export function CatalogueGridClient({
       </div>
 
       <p className="page-intro">
+        <strong>{SORT_LABELS[activeSort]}</strong> —{' '}
         {!providerView && (activeSort === 'library' || activeSort === 'latest')
           ? meta.intro
           : SORT_INTROS[activeSort]}
@@ -242,6 +270,7 @@ export function CatalogueGridClient({
           filters={filters}
           options={options}
           resultCount={paged.totalItems ?? paged.items.length}
+          runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
           preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
         />
       )}
@@ -263,6 +292,7 @@ export function CatalogueGridClient({
               key={`${item.type}-${item.id}`}
               item={item}
               badgeLabel={meta.badge}
+              showWeighted={activeSort === 'top'}
             />
           ))}
         </div>
@@ -301,7 +331,7 @@ export function KidsCatalogueClient({
       <div className="page-head">
         <div>
           <p className="eyebrow">FLICKADDA · KIDS</p>
-          <h1>KIDS</h1>
+          <h1>Kids</h1>
         </div>
 
         <Link href="/profiles" className="sort-pill">

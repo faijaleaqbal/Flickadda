@@ -228,7 +228,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       {!slide.upcoming && slide.rating !== null && slide.rating > 0 && (
                         <span>★ {slide.rating.toFixed(1)}</span>
                       )}
-                      {slide.upcoming && (
+                      {slide.upcoming && slide.eyebrow.trim().toUpperCase() !== 'UPCOMING' && (
                         <span className="availability-badge availability-badge-upcoming">
                           Upcoming
                         </span>
