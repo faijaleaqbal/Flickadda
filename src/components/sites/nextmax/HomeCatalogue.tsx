@@ -147,7 +147,7 @@ export function HomeCatalogue() {
           </details>
           <details>
             <summary>Where are my profiles and watchlists saved?</summary>
-            <p>In this browser. They don’t automatically sync to other devices.</p>
+            <p>In your FlickAdda profile, accessible when you sign in on another device.</p>
           </details>
           <details>
             <summary>What can Kids profiles open?</summary>

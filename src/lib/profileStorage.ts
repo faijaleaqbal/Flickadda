@@ -1,3 +1,4 @@
+import { accountRead, accountWrite, selectionKey } from './accountClient';
 import type {
   MediaType,
   UserProfile,
@@ -32,20 +33,13 @@ function isBrowser(): boolean {
 
 function safeReadLocal(key: string): string | null {
   if (!isBrowser()) return null;
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  if (key !== ACTIVE_PROFILE_KEY) return accountRead(key);
+  try { return sessionStorage.getItem(selectionKey()); } catch { return null; }
 }
-
-function safeWriteLocal(key: string, value: string): void {
+function safeWriteLocal(key: string, value: string) {
   if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Ignore storage quota / privacy mode failures
-  }
+  if (key !== ACTIVE_PROFILE_KEY) return accountWrite(key,value);
+  try { sessionStorage.setItem(selectionKey(),value); } catch { /* Storage disabled */ }
 }
 
 export function getCookie(name: string): string | null {
@@ -79,33 +73,8 @@ export function hasProfileSession(): boolean {
 
 export type ProfileChoice = 'profile' | 'guest' | 'none';
 
-/** The visitor explicitly skipped profile selection ("continue as guest"). */
-export function hasSkippedProfile(): boolean {
-  return safeReadLocal(PROFILE_SKIP_KEY) === '1';
-}
-
-export function markProfileSkipped(): void {
-  safeWriteLocal(PROFILE_SKIP_KEY, '1');
-  syncProfileCookies(DEFAULT_PROFILE);
-}
-
-export function clearProfileSkip(): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.removeItem(PROFILE_SKIP_KEY);
-  } catch {
-    // Ignore storage failures
-  }
-}
-
-/**
- * Whether this browser has already answered "who's watching?". A stored
- * profile list means a profile was committed; the skip flag means the visitor
- * chose guest mode. Nothing stored means we have never asked.
- */
 export function getProfileChoice(): ProfileChoice {
-  if (hasSkippedProfile()) return 'guest';
-  return safeReadLocal(PROFILES_STORAGE_KEY) ? 'profile' : 'none';
+  return safeReadLocal(ACTIVE_PROFILE_KEY) ? 'profile' : 'none';
 }
 
 export function markProfileSession(active = true): void {
@@ -181,7 +150,6 @@ export function commitProfileSelection(profile: UserProfile, allProfiles?: UserP
   setActiveProfileId(profile.id);
   syncProfileCookies(profile);
   markProfileSession(true);
-  clearProfileSkip();
   return nextProfiles;
 }
 
@@ -192,7 +160,7 @@ export function createNewProfile(input: {
   avatarSeed?: string;
   locale?: string;
 }): UserProfile {
-  const cleanName = input.name.trim() || 'Guest';
+  const cleanName = input.name.trim().slice(0,64) || 'Guest';
   const slug = cleanName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

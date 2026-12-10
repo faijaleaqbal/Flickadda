@@ -23,7 +23,6 @@ import {
   getWatchlists,
   getProfileChoice,
   isItemInWatchlist,
-  markProfileSkipped,
   removeWatchProgress,
   saveStoredProfiles,
   saveWatchProgress,
@@ -124,7 +123,6 @@ interface ProfileContextValue {
   }) => UserProfile;
   setLocale: (locale: string) => void;
   continueSession: (profileId?: string) => void;
-  skipProfile: () => void;
   isLiked: (id: number, type: MediaType) => boolean;
   getTitleListCount: (id: number, type: MediaType) => number;
   toggleLike: (item: Omit<WatchlistItem, 'addedAt'>) => void;
@@ -232,6 +230,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
         locale: snapshot.locale,
       });
       const current = getStoredProfiles();
+      if (current.length >= 3) return current[0];
       saveStoredProfiles([...current, created]);
       setActiveProfileId(created.id);
       syncProfileCookies(created);
@@ -265,12 +264,6 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
     },
     [activeProfile, snapshot.locale, snapshot.profiles]
   );
-
-  /** Guest mode: the visitor skipped profile selection, remembered locally. */
-  const skipProfile = useCallback(() => {
-    markProfileSkipped();
-    emitStoreChange();
-  }, []);
 
   const isLiked = useCallback(
     (id: number, type: MediaType) =>
@@ -370,7 +363,6 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       addProfile,
       setLocale,
       continueSession,
-      skipProfile,
       isLiked,
       getTitleListCount,
       toggleLike,
@@ -393,7 +385,6 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       addProfile,
       setLocale,
       continueSession,
-      skipProfile,
       isLiked,
       getTitleListCount,
       toggleLike,

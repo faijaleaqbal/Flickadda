@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { getMediaItem } from '@/data/catalog';
 import { titlePath } from '@/lib/slug';
 import type { Watchlist, WatchlistItem } from '@/types/nextmax';
+import { WatchHistory } from './WatchHistory';
 import { ContinueWatching } from '@/components/sites/nextmax/ContinueWatching';
 import { EmptyState } from '@/components/sites/nextmax/EmptyState';
 import { MediaImage } from '@/components/sites/nextmax/MediaImage';
@@ -145,11 +146,12 @@ export function MyListClient() {
 
       <p className="page-intro">
         {totalSaved === 0
-          ? 'Titles you save and anything you start watching stay in this browser.'
-          : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved in this browser only.`}
+          ? 'Titles you save and anything you start watching are saved to this profile.'
+          : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved to this profile.`}
       </p>
 
-      <ContinueWatching heading="Continue watching" showEmpty />
+      <div id="history"><WatchHistory key={activeProfile.id} profile={activeProfile.id} /></div>
+      <ContinueWatching />
 
       {watchlists.map((list) => (
         <WatchlistSection

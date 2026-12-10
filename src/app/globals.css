@@ -4490,3 +4490,11 @@ main {
     flex: 0 0 min(43vw, 176px);
   }
 }
+
+.login-panel { max-width: 34rem; display: grid; justify-items: center; gap: 1.25rem; text-align: center; }
+.login-panel h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; }
+.login-panel p, .watch-history small { color: var(--text-muted, #acacbf); }
+.watch-history { margin-block: 2rem; }
+.watch-history ul { padding: 0; list-style: none; }
+.watch-history li { display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid #ffffff24; }
+.profile-entry-add:disabled, .profile-menu-add-btn:disabled { opacity: .55; cursor: default; }
