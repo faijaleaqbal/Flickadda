@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (rateLimited('password:' + (ip || 'shared'), ip ? 15 : 120)) {
     return NextResponse.json({ error: 'Too many attempts. Try again in a minute.' }, { status: 429, headers: { 'Retry-After': '60' } });
   }
-  let body: { mode?: unknown; username?: unknown; password?: unknown };
+  let body: { mode?: unknown; email?: unknown; username?: unknown; password?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -27,12 +27,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
   const mode = body.mode === 'register' ? 'register' : 'login';
-  const username = typeof body.username === 'string' ? body.username : '';
+  const email = typeof body.email === 'string'
+    ? body.email
+    : typeof body.username === 'string'
+      ? body.username
+      : '';
   const password = typeof body.password === 'string' ? body.password : '';
 
   const result = mode === 'register'
-    ? registerPasswordUser(username, password)
-    : authenticatePasswordUser(username, password);
+    ? await registerPasswordUser(email, password)
+    : authenticatePasswordUser(email, password);
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Eye, EyeOff, UserRound, UserRoundCheck, UserRoundPlus } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Mail, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import styles from './login.module.css';
 import { GoogleLogin } from './GoogleLogin';
 
@@ -15,7 +15,7 @@ interface LoginOptionsProps {
 
 export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<'password' | 'guest' | null>(null);
   const [error, setError] = useState('');
@@ -43,7 +43,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
           'Content-Type': 'application/json',
           'X-FlickAdda-Login': '1',
         },
-        body: JSON.stringify({ mode, username, password }),
+        body: JSON.stringify({ mode, email, password }),
       });
       if (response.ok) {
         // The auth endpoint sets a session cookie. Reload the document to discard the signed-out router cache.
@@ -55,7 +55,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
       setError(
         typeof data?.error === 'string' && data.error
           ? data.error
-          : 'Sign-in failed. Check your username and password.'
+          : 'Sign-in failed. Check your email and password.'
       );
     } catch {
       setError('Connection failed. Please try again.');
@@ -118,22 +118,20 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
             </button>
           </p>
         <label className="login-field">
-          <span>Username</span>
+          <span>Email</span>
           <span className={styles.control}>
           <input
-            type="text"
-            name="username"
-            autoComplete="username"
+            type="email"
+            name="email"
+            autoComplete="email"
             required
-            minLength={3}
-            maxLength={32}
-            pattern="[a-zA-Z0-9._\-]{3,32}"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="e.g. alex.stream"
+            maxLength={254}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="e.g. alex@example.com"
             disabled={busy !== null}
           />
-          <UserRound size={17} aria-hidden="true" />
+          <Mail size={17} aria-hidden="true" />
           </span>
         </label>
 
