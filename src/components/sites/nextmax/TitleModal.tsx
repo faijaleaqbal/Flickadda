@@ -70,6 +70,7 @@ function TitleModalDialog({
   onSelectTitle: (nextTarget: TitleModalTarget) => void;
 }) {
   const {
+    isGuestAccount,
     watchlists,
     toggleListMembership,
     addWatchlist,
@@ -267,20 +268,22 @@ function TitleModalDialog({
                 </Link>
               )}
 
-              <div className="watchlist-wrap">
-                <button
-                  type="button"
-                  className="dialog-pill"
-                  aria-expanded={watchlistOpen}
-                  onClick={() => setWatchlistOpen((prev) => !prev)}
-                >
-                  <span>
-                    {savedListCount > 0
-                      ? `+ ${savedListCount} · Watchlist`
-                      : 'Save for later'}
-                  </span>
-                </button>
-              </div>
+              {!isGuestAccount && (
+                <div className="watchlist-wrap">
+                  <button
+                    type="button"
+                    className="dialog-pill"
+                    aria-expanded={watchlistOpen}
+                    onClick={() => setWatchlistOpen((prev) => !prev)}
+                  >
+                    <span>
+                      {savedListCount > 0
+                        ? `+ ${savedListCount} · Watchlist`
+                        : 'Save for later'}
+                    </span>
+                  </button>
+                </div>
+              )}
 
               {current.trailerKey && (
                 <a
@@ -305,7 +308,7 @@ function TitleModalDialog({
               </Link>
             </div>
 
-            {watchlistOpen && (
+            {!isGuestAccount && watchlistOpen && (
               <div className="watchlist-panel">
                 <p className="watchlist-panel-title">Save to a list</p>
 

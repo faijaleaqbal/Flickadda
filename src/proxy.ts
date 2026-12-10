@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION, appOrigin, sessionAccount, rateLimited } from '@/lib/account.server';
 
+const PUBLIC_PATHS = new Set([
+  '/login',
+  '/api/auth/google',
+  '/api/auth/password',
+  '/api/auth/guest',
+  '/api/auth/logout',
+  '/privacy',
+  '/terms',
+  '/robots.txt',
+]);
+
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (['/login','/api/auth/google','/api/auth/logout','/privacy','/terms','/robots.txt'].includes(path)) return NextResponse.next();
+  if (PUBLIC_PATHS.has(path)) return NextResponse.next();
   const account = sessionAccount(request.cookies.get(SESSION)?.value);
   if (!account) {
     if (path.startsWith('/api/')) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });

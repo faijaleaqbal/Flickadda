@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { appOrigin, db, SESSION, sessionAccount } from '@/lib/account.server';
+import { appOrigin, db, SESSION, sessionInfo } from '@/lib/account.server';
 import { DEFAULT_PROFILE, PROFILES_STORAGE_KEY, PROGRESS_STORAGE_PREFIX, WATCHLISTS_STORAGE_PREFIX } from '@/lib/profileStorage';
 import type { UserProfile, Watchlist } from '@/types/nextmax';
 
@@ -22,8 +22,10 @@ function validLists(value: unknown): value is Watchlist[] {
         item && Number.isSafeInteger(item.id) && ['movie','tv'].includes(item.type) && typeof item.title === 'string'));
 }
 export async function POST(request: NextRequest) {
-  const account = sessionAccount(request.cookies.get(SESSION)?.value);
-  if (!account) return new Response(null, {status:401});
+  const session = sessionInfo(request.cookies.get(SESSION)?.value);
+  if (!session) return new Response(null, { status: 401 });
+  if (session.isGuest) return new Response(null, { status: 403 });
+  const account = session.account;
   if (request.headers.get('origin') !== appOrigin(request) || request.headers.get('x-account') !== account) return new Response(null,{status:403});
   const raw = await request.text();
   if (raw.length > 1024 * 1024) return new Response(null,{status:413});
@@ -52,8 +54,10 @@ export async function POST(request: NextRequest) {
   } catch { return new Response(null,{status:400}); }
 }
 export function GET(request: NextRequest) {
-  const account = sessionAccount(request.cookies.get(SESSION)?.value);
-  if (!account) return new Response(null,{status:401});
+  const session = sessionInfo(request.cookies.get(SESSION)?.value);
+  if (!session) return new Response(null, { status: 401 });
+  if (session.isGuest) return Response.json([], { headers: { 'Cache-Control': 'no-store' } });
+  const account = session.account;
   const profile = request.nextUrl.searchParams.get('profile') || 'default';
   const rows = db().prepare('SELECT item,title,opened FROM history WHERE account=? AND profile=? ORDER BY opened DESC LIMIT 200').all(account, profile);
   return Response.json(rows, {headers:{'Cache-Control':'no-store'}});

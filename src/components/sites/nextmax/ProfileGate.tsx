@@ -31,6 +31,7 @@ function sanitizeNextPath(raw: string | undefined): string {
 export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
   const router = useRouter();
   const {
+    isGuestAccount,
     profiles,
     activeProfile,
     locale,
@@ -167,21 +168,23 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
             );
           })}
 
-          <button
-            type="button"
-            className="profile-entry-add"
-            disabled={profiles.length >= 3}
-            aria-expanded={showCreate}
-            onClick={() => setShowCreate((prev) => !prev)}
-          >
-            <span className="profile-entry-add-icon" aria-hidden="true">
-              <AddIcon size={20} />
-            </span>
-            <span>{profiles.length >= 3 ? '3 of 3 profiles' : 'Add profile'}</span>
-          </button>
+          {!isGuestAccount && (
+            <button
+              type="button"
+              className="profile-entry-add"
+              disabled={profiles.length >= 3}
+              aria-expanded={showCreate}
+              onClick={() => setShowCreate((prev) => !prev)}
+            >
+              <span className="profile-entry-add-icon" aria-hidden="true">
+                <AddIcon size={20} />
+              </span>
+              <span>{profiles.length >= 3 ? '3 of 3 profiles' : 'Add profile'}</span>
+            </button>
+          )}
         </div>
 
-        {showCreate && profiles.length < 3 && (
+        {!isGuestAccount && showCreate && profiles.length < 3 && (
           <form className="profile-entry-create" onSubmit={handleCreateSubmit}>
             <div className="profile-entry-create-row">
               <div className="profile-entry-field">
@@ -219,24 +222,26 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
         )}
 
         <div className="profile-entry-actions">
-          <button
-            type="button"
-            className="profile-entry-avatar-action"
-            aria-expanded={showGallery}
-            onClick={() => setShowGallery((prev) => !prev)}
-          >
-            <img
-              src={buildAvatarUrl(
-                activeProfile.avatarSeed,
-                activeProfile.avatarStyle
-              )}
-              alt=""
-              width={30}
-              height={30}
-            />
-            <span>Choose an avatar</span>
-            <ChevronDownIcon size={18} />
-          </button>
+          {!isGuestAccount && (
+            <button
+              type="button"
+              className="profile-entry-avatar-action"
+              aria-expanded={showGallery}
+              onClick={() => setShowGallery((prev) => !prev)}
+            >
+              <img
+                src={buildAvatarUrl(
+                  activeProfile.avatarSeed,
+                  activeProfile.avatarStyle
+                )}
+                alt=""
+                width={30}
+                height={30}
+              />
+              <span>Choose an avatar</span>
+              <ChevronDownIcon size={18} />
+            </button>
+          )}
 
           <button
             type="button"
@@ -247,10 +252,23 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
             <ArrowForwardIcon size={18} />
           </button>
 
-          <form method="post" action="/api/auth/logout"><button className="btn btn-ghost">Sign out</button></form>
+          <form
+            method="post"
+            action="/api/auth/logout"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              try {
+                await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+              } finally {
+                location.assign('/login');
+              }
+            }}
+          >
+            <button type="submit" className="btn btn-ghost">Sign out</button>
+          </form>
         </div>
 
-        {showGallery && (
+        {!isGuestAccount && showGallery && (
           <div className="avatar-gallery" aria-label="Avatar style gallery">
             <div className="avatar-gallery-controls">
               <input

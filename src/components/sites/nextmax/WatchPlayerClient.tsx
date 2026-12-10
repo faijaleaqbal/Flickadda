@@ -101,7 +101,7 @@ function WatchSession({
   isKids,
   profileReady,
 }: WatchPlayerClientProps & { isKids: boolean; profileReady: boolean }) {
-  const { setAmbientColor, activeProfile } = useProfile();
+  const { setAmbientColor, activeProfile, isGuestAccount } = useProfile();
 
   const [providerId, setProviderId] =
     useState<(typeof STREAM_PROVIDERS)[number]['id']>(DEFAULT_STREAM_PROVIDER.id);
@@ -109,10 +109,10 @@ function WatchSession({
   const isUpcoming = isUpcomingMovie(detail);
 
   useEffect(() => {
-    if (profileReady && !isKids && !isUpcoming) {
+    if (!isGuestAccount && profileReady && !isKids && !isUpcoming) {
       recordOpening(activeProfile.id, buildProgressKey(detail.type,detail.id,season,episode),detail.title);
     }
-  }, [profileReady,isKids,isUpcoming,activeProfile.id,detail.type,detail.id,detail.title,season,episode]);
+  }, [isGuestAccount,profileReady,isKids,isUpcoming,activeProfile.id,detail.type,detail.id,detail.title,season,episode]);
 
   const selectedProvider = STREAM_PROVIDERS.find(({ id }) => id === providerId) ?? DEFAULT_STREAM_PROVIDER;
   function tryAnotherProvider() {

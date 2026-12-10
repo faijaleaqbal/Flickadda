@@ -57,6 +57,7 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
 
 export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const {
+    isGuestAccount,
     setAmbientColor,
     watchlists,
     toggleListMembership,
@@ -240,28 +241,32 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 </Link>
               )}
 
-              <div className="watchlist-wrap">
-                <button
-                  type="button"
-                  className="dialog-pill"
-                  aria-expanded={watchlistOpen}
-                  onClick={() => setWatchlistOpen((prev) => !prev)}
-                >
-                  <span>
-                    {savedListCount > 0 ? `+ ${savedListCount} · Watchlist` : 'Save for later'}
-                  </span>
-                </button>
-              </div>
+              {!isGuestAccount && (
+                <>
+                  <div className="watchlist-wrap">
+                    <button
+                      type="button"
+                      className="dialog-pill"
+                      aria-expanded={watchlistOpen}
+                      onClick={() => setWatchlistOpen((prev) => !prev)}
+                    >
+                      <span>
+                        {savedListCount > 0 ? `+ ${savedListCount} · Watchlist` : 'Save for later'}
+                      </span>
+                    </button>
+                  </div>
 
-              <button
-                type="button"
-                className="dialog-pill hero-like"
-                aria-pressed={liked}
-                onClick={() => toggleLike(watchlistPayload)}
-              >
-                <FavoriteIcon filled={liked} size={18} />
-                <span>{liked ? 'Liked' : 'Like'}</span>
-              </button>
+                  <button
+                    type="button"
+                    className="dialog-pill hero-like"
+                    aria-pressed={liked}
+                    onClick={() => toggleLike(watchlistPayload)}
+                  >
+                    <FavoriteIcon filled={liked} size={18} />
+                    <span>{liked ? 'Liked' : 'Like'}</span>
+                  </button>
+                </>
+              )}
 
               {detail.trailerKey && (
                 <a
@@ -280,7 +285,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </Link>
             </div>
 
-            {watchlistOpen && (
+            {!isGuestAccount && watchlistOpen && (
               <div className="watchlist-panel">
                 <p className="watchlist-panel-title">Save to a list</p>
 

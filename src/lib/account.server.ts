@@ -1,7 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { NextResponse } from 'next/server';
 
 let connection: DatabaseSync | undefined;
 export function db() {
@@ -12,33 +13,138 @@ export function db() {
   database.exec(`
     PRAGMA busy_timeout=5000;
     PRAGMA journal_mode=WAL;
-    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, account TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, account TEXT NOT NULL, expires INTEGER NOT NULL, is_guest INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS settings(account TEXT, key TEXT, value TEXT NOT NULL, PRIMARY KEY(account,key));
     CREATE TABLE IF NOT EXISTS history(account TEXT, profile TEXT, item TEXT, title TEXT, opened INTEGER, PRIMARY KEY(account,profile,item));
+    CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
   `);
-  return connection = database;
+  try {
+    database.exec('ALTER TABLE sessions ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0');
+  } catch { /* Column already exists */ }
+  return (connection = database);
 }
+
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export const SESSION = 'flickadda_session';
 export const SESSION_SECONDS = 30 * 86400;
-export function createSession(sub: string) {
+export const GUEST_SESSION_SECONDS = 24 * 3600;
+
+export function createSession(sub: string, isGuest = false) {
   const token = randomBytes(32).toString('hex');
+  const ttlSeconds = isGuest ? GUEST_SESSION_SECONDS : SESSION_SECONDS;
   db().prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now());
-  db().prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token), hash(sub), Date.now() + SESSION_SECONDS * 1000);
+  db().prepare('INSERT INTO sessions(token, account, expires, is_guest) VALUES(?,?,?,?)').run(
+    hash(token),
+    hash(sub),
+    Date.now() + ttlSeconds * 1000,
+    isGuest ? 1 : 0
+  );
   return token;
 }
-export function sessionAccount(token?: string) {
+
+export function sessionInfo(token?: string): { account: string; isGuest: boolean } | null {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  return db().prepare('SELECT account FROM sessions WHERE token=? AND expires>?').get(hash(token), Date.now())?.account as string | undefined;
+  const row = db()
+    .prepare('SELECT account, is_guest FROM sessions WHERE token=? AND expires>?')
+    .get(hash(token), Date.now()) as { account?: unknown; is_guest?: unknown } | undefined;
+  if (!row?.account) return null;
+  return { account: String(row.account), isGuest: Boolean(row.is_guest) };
 }
+
+export function sessionAccount(token?: string) {
+  return sessionInfo(token)?.account ?? null;
+}
+
 export function revokeSession(token: string) {
   db().prepare('DELETE FROM sessions WHERE token=?').run(hash(token));
 }
+
 export function accountValues(account: string) {
-  return Object.fromEntries(db().prepare('SELECT key,value FROM settings WHERE account=?').all(account).map(row => [String(row.key), String(row.value)])) as Record<string,string>;
+  return Object.fromEntries(db().prepare('SELECT key,value FROM settings WHERE account=?').all(account).map(row => [String(row.key), String(row.value)])) as Record<string, string>;
 }
+
 export function appOrigin(request: Request) {
   return process.env.FLICKADDA_ORIGIN || new URL(request.url).origin;
+}
+
+export function isSameOriginPost(request: Request) {
+  const origin = request.headers.get('origin');
+  const expected = appOrigin(request);
+  if (origin === expected) return true;
+  const fetchSite = request.headers.get('sec-fetch-site');
+  if (fetchSite === 'same-origin' && (!origin || origin === 'null')) return true;
+  return false;
+}
+
+export function setSessionCookies(response: NextResponse, subject: string, secure: boolean, isGuest = false) {
+  const maxAge = isGuest ? GUEST_SESSION_SECONDS : SESSION_SECONDS;
+  response.cookies.set(SESSION, createSession(subject, isGuest), {
+    httpOnly: true,
+    secure,
+    sameSite: 'lax',
+    path: '/',
+    maxAge,
+  });
+  response.cookies.delete('flickadda_profile_mode');
+  response.cookies.delete('flickadda_locale');
+}
+
+export function sanitizeAuthNext(raw: string | undefined): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
+  const base = 'https://flickadda.invalid';
+  const target = new URL(raw, base);
+  if (target.origin !== base || target.pathname === '/login') return '/';
+  return target.pathname + target.search + target.hash;
+}
+
+function hashPassword(password: string, salt = randomBytes(16).toString('hex')): string {
+  const derived = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPasswordHash(password: string, stored: string): boolean {
+  const [salt, expectedHex] = stored.split(':');
+  if (!salt || !expectedHex) return false;
+  const actual = scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export function normalizeUsername(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function validUsername(username: string): boolean {
+  return /^[a-z0-9._-]{3,32}$/.test(username);
+}
+
+export function registerPasswordUser(rawUsername: string, password: string): { ok: true; subject: string } | { ok: false; status: number; error: string } {
+  const username = normalizeUsername(rawUsername);
+  if (!validUsername(username)) {
+    return { ok: false, status: 400, error: 'Username must be 3–32 characters (letters, numbers, ., _, -).' };
+  }
+  if (password.length < 6 || password.length > 128) {
+    return { ok: false, status: 400, error: 'Password must be 6–128 characters.' };
+  }
+  const existing = db().prepare('SELECT username FROM users WHERE username=?').get(username);
+  if (existing) {
+    return { ok: false, status: 409, error: 'That username is already registered. Try signing in.' };
+  }
+  db().prepare('INSERT INTO users(username, password_hash, created_at) VALUES(?,?,?)').run(username, hashPassword(password), Date.now());
+  return { ok: true, subject: `user:${username}` };
+}
+
+export function authenticatePasswordUser(rawUsername: string, password: string): { ok: true; subject: string } | { ok: false; status: number; error: string } {
+  const username = normalizeUsername(rawUsername);
+  if (!validUsername(username) || !password || password.length > 128) {
+    return { ok: false, status: 401, error: 'Invalid username or password.' };
+  }
+  const row = db().prepare('SELECT password_hash FROM users WHERE username=?').get(username) as { password_hash?: string } | undefined;
+  if (!row?.password_hash || !verifyPasswordHash(password, row.password_hash)) {
+    return { ok: false, status: 401, error: 'Invalid username or password.' };
+  }
+  return { ok: true, subject: `user:${username}` };
 }
 
 const counters = new Map<string, { count: number; until: number }>();
@@ -47,7 +153,7 @@ export function rateLimited(key: string, limit: number) {
   const window = counters.get(key);
   if (window && window.until > now) return ++window.count > limit;
   if (counters.size >= 10000) {
-    for (const [k,v] of counters) if (v.until <= now) counters.delete(k);
+    for (const [k, v] of counters) if (v.until <= now) counters.delete(k);
     if (counters.size >= 10000) return true;
   }
   counters.set(key, { count: 1, until: now + 60000 });

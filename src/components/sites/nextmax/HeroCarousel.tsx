@@ -95,7 +95,7 @@ function HeroTitle({
 }
 
 export function HeroCarousel({ slides }: HeroCarouselProps) {
-  const { setAmbientColor, openTitleModal, isLiked, toggleLike } = useProfile();
+  const { isGuestAccount, setAmbientColor, openTitleModal, isLiked, toggleLike } = useProfile();
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -259,27 +259,29 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                         <span>More info</span>
                       </button>
 
-                      <button
-                        type="button"
-                        className="hero-more-info hero-like"
-                        aria-label={liked ? 'Unlike ' + slide.title : 'Like ' + slide.title}
-                        title={liked ? 'Unlike' : 'Like'}
-                        aria-pressed={liked}
-                        tabIndex={isHidden ? -1 : 0}
-                        onClick={() =>
-                          toggleLike({
-                            id: slide.id,
-                            type: slide.type,
-                            title: slide.title,
-                            posterPath: slide.posterPath,
-                            backdropPath: slide.backdropPath,
-                            year: slide.year,
-                            rating: slide.rating,
-                          })
-                        }
-                      >
-                        <FavoriteIcon filled={liked} size={20} />
-                      </button>
+                      {!isGuestAccount && (
+                        <button
+                          type="button"
+                          className="hero-more-info hero-like"
+                          aria-label={liked ? 'Unlike ' + slide.title : 'Like ' + slide.title}
+                          title={liked ? 'Unlike' : 'Like'}
+                          aria-pressed={liked}
+                          tabIndex={isHidden ? -1 : 0}
+                          onClick={() =>
+                            toggleLike({
+                              id: slide.id,
+                              type: slide.type,
+                              title: slide.title,
+                              posterPath: slide.posterPath,
+                              backdropPath: slide.backdropPath,
+                              year: slide.year,
+                              rating: slide.rating,
+                            })
+                          }
+                        >
+                          <FavoriteIcon filled={liked} size={20} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

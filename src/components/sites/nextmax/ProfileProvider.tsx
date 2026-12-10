@@ -104,6 +104,7 @@ function subscribeStore(listener: () => void): () => void {
 }
 
 interface ProfileContextValue {
+  isGuestAccount: boolean;
   profiles: UserProfile[];
   activeProfile: UserProfile;
   locale: string;
@@ -153,7 +154,15 @@ interface ProfileContextValue {
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
-export function ProfileProvider({ children, initialKids }: { children: React.ReactNode; initialKids: boolean }) {
+export function ProfileProvider({
+  children,
+  initialKids,
+  isGuestAccount = false,
+}: {
+  children: React.ReactNode;
+  initialKids: boolean;
+  isGuestAccount?: boolean;
+}) {
   const serverSnapshot = useMemo(() => initialKids
     ? { ...SERVER_SNAPSHOT, profiles: [{ ...DEFAULT_PROFILE, isKids: true }] }
     : SERVER_SNAPSHOT, [initialKids]);
@@ -199,6 +208,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
 
   const updateProfileAvatar = useCallback(
     (profileId: string, style: string, seed?: string) => {
+      if (isGuestAccount) return;
       const current = getStoredProfiles();
       const next = current.map((profile) =>
         profile.id === profileId
@@ -212,7 +222,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       saveStoredProfiles(next);
       emitStoreChange();
     },
-    []
+    [isGuestAccount]
   );
 
   const addProfile = useCallback(
@@ -222,6 +232,8 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       avatarStyle?: string;
       avatarSeed?: string;
     }) => {
+      const current = getStoredProfiles();
+      if (isGuestAccount || current.length >= 3) return current[0];
       const created = createNewProfile({
         name: input.name,
         isKids: input.isKids,
@@ -229,21 +241,20 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
         avatarSeed: input.avatarSeed,
         locale: snapshot.locale,
       });
-      const current = getStoredProfiles();
-      if (current.length >= 3) return current[0];
       saveStoredProfiles([...current, created]);
       setActiveProfileId(created.id);
       syncProfileCookies(created);
       emitStoreChange();
       return created;
     },
-    [snapshot.locale]
+    [isGuestAccount, snapshot.locale]
   );
 
   const setLocale = useCallback((nextLocale: string) => {
+    if (isGuestAccount) return;
     setStoredLocale(nextLocale);
     emitStoreChange();
-  }, []);
+  }, [isGuestAccount]);
 
   const continueSession = useCallback(
     (profileId?: string) => {
@@ -279,41 +290,46 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
 
   const toggleLike = useCallback(
     (item: Omit<WatchlistItem, 'addedAt'>) => {
+      if (isGuestAccount) return;
       togglePrimaryWatchlistItem(item, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id]
+    [activeProfile.id, isGuestAccount]
   );
 
   const toggleListMembership = useCallback(
     (listId: string, item: Omit<WatchlistItem, 'addedAt'>) => {
+      if (isGuestAccount) return;
       toggleItemInWatchlist(listId, item, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id]
+    [activeProfile.id, isGuestAccount]
   );
 
   const addWatchlist = useCallback(
     (name: string) => {
+      if (isGuestAccount) return;
       createWatchlist(name, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id]
+    [activeProfile.id, isGuestAccount]
   );
 
   const removeWatchlist = useCallback(
     (listId: string) => {
+      if (isGuestAccount) return;
       deleteWatchlist(listId, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id]
+    [activeProfile.id, isGuestAccount]
   );
 
   const getProgressForTitle = useCallback(
     (type: MediaType, id: number, season?: number, episode?: number) => {
+      if (isGuestAccount) return null;
       return getWatchProgress(type, id, season, episode, activeProfile.id);
     },
-    [activeProfile.id]
+    [activeProfile.id, isGuestAccount]
   );
 
   const recordProgress = useCallback(
@@ -325,18 +341,20 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       positionSeconds: number;
       durationSeconds: number;
     }) => {
+      if (isGuestAccount) return;
       saveWatchProgress(input, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id]
+    [activeProfile.id, isGuestAccount]
   );
 
   const removeProgress = useCallback(
     (key: string) => {
+      if (isGuestAccount) return;
       removeWatchProgress(key, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id]
+    [activeProfile.id, isGuestAccount]
   );
 
   const openTitleModal = useCallback((target: TitleModalTarget) => {
@@ -349,6 +367,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
 
   const value = useMemo<ProfileContextValue>(
     () => ({
+      isGuestAccount,
       profiles: snapshot.profiles,
       activeProfile,
       locale: snapshot.locale,
@@ -376,6 +395,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       closeTitleModal,
     }),
     [
+      isGuestAccount,
       snapshot,
       activeProfile,
       ambientColor,

@@ -1,30 +1,39 @@
 let account = '';
+let guest = false;
 const listeners = new Set<() => void>();
 export function subscribeAccount(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
 export function currentAccount() { return account; }
-let values: Record<string,string> = {};
+export function isGuestAccount() { return guest; }
+let values: Record<string, string> = {};
 let writes = Promise.resolve();
 let failed = false;
 
-export function initializeAccount(id: string, initial: Record<string,string>) {
+export function initializeAccount(id: string, initial: Record<string, string>, isGuest = false) {
   account = id;
-  values = { ...initial };
+  guest = isGuest;
+  values = isGuest ? {} : { ...initial };
   failed = false;
   for (const listener of listeners) listener();
 }
 export function accountRead(key: string) {
-  if (!account) return null;
+  if (!account || guest) return null;
   return values[key] ?? null;
 }
 export function selectionKey() { return 'flickadda:selection:' + account; }
 function enqueue(body: object) {
+  if (guest) return;
   const owner = account;
   writes = writes.then(async () => {
-    if (failed || !owner || account !== owner) return;
-    const result = await fetch('/api/account', { method: 'POST', headers: {'Content-Type':'application/json','X-Account':owner}, body: JSON.stringify(body), keepalive: JSON.stringify(body).length < 32000 });
+    if (failed || !owner || account !== owner || guest) return;
+    const result = await fetch('/api/account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Account': owner },
+      body: JSON.stringify(body),
+      keepalive: JSON.stringify(body).length < 32000,
+    });
     if (!result.ok) throw Error();
   }).catch(() => {
     failed = true;
@@ -32,13 +41,14 @@ function enqueue(body: object) {
   });
 }
 export function accountWrite(key: string, value: string) {
-  if (!account) return;
+  if (!account || guest) return;
   const previous = values[key] ?? null;
   if (previous === value) return;
   values[key] = value;
-  enqueue({key,value,previous});
+  enqueue({ key, value, previous });
 }
 export function recordOpening(profile: string, item: string, title: string) {
-  enqueue({key:'history', profile, item, title});
+  if (!account || guest) return;
+  enqueue({ key: 'history', profile, item, title });
 }
 export function pendingWrites() { return writes; }

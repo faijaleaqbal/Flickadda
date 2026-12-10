@@ -107,6 +107,7 @@ function WatchlistSection({
 
 export function MyListClient() {
   const {
+    isGuestAccount,
     hydrated,
     profileChoice,
     activeProfile,
@@ -119,6 +120,27 @@ export function MyListClient() {
 
   if (!hydrated) {
     return <GridSkeleton cards={6} />;
+  }
+
+  if (isGuestAccount) {
+    return (
+      <>
+        <div className="page-head">
+          <div>
+            <p className="eyebrow">GUEST SESSION · 24H</p>
+            <h1>MY LIST</h1>
+          </div>
+          <div className="my-list-actions">
+            <Link href="/login" className="btn btn-primary">
+              Sign in
+            </Link>
+          </div>
+        </div>
+        <p className="page-intro">
+          Guest sessions expire after 24 hours and do not save watchlists, watch history, or additional profiles. Sign in with a username or Google account to save your lists and history.
+        </p>
+      </>
+    );
   }
 
   // Profile-specific feature: this is the only place we ask "who's watching?"

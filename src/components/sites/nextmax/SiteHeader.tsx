@@ -20,6 +20,7 @@ const NAV_ITEMS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const {
+    isGuestAccount,
     profiles,
     activeProfile,
     selectProfile,
@@ -118,132 +119,165 @@ export function SiteHeader() {
 
           <div className="profile-menu-panel">
             <div className="profile-menu-head">
-              <h3>Who’s watching?</h3>
-              <Link
-                href="/profiles"
-                className="profile-menu-manage"
-                onClick={() => {
-                  if (detailsRef.current) detailsRef.current.open = false;
-                }}
-              >
-                Manage profiles, language and Kids mode
-              </Link>
+              <h3>{isGuestAccount ? 'Guest session' : 'Who’s watching?'}</h3>
+              {isGuestAccount ? (
+                <Link
+                  href="/login"
+                  className="profile-menu-manage"
+                  onClick={() => {
+                    if (detailsRef.current) detailsRef.current.open = false;
+                  }}
+                >
+                  24h session · data is not saved · Sign in
+                </Link>
+              ) : (
+                <Link
+                  href="/profiles"
+                  className="profile-menu-manage"
+                  onClick={() => {
+                    if (detailsRef.current) detailsRef.current.open = false;
+                  }}
+                >
+                  Manage profiles, language and Kids mode
+                </Link>
+              )}
             </div>
 
-            <div className="profile-card-grid">
-              {profiles.map((profile) => {
-                const isSelected = profile.id === activeProfile.id;
-                return (
-                  <button
-                    key={profile.id}
-                    type="button"
-                    className="profile-mini-card"
-                    aria-pressed={isSelected}
-                    onClick={() => selectProfile(profile.id)}
-                  >
-                    <span className="profile-mini-avatar-wrap">
-                      <img
-                        src={buildAvatarUrl(
-                          profile.avatarSeed,
-                          profile.avatarStyle
+            {!isGuestAccount && (
+              <div className="profile-card-grid">
+                {profiles.map((profile) => {
+                  const isSelected = profile.id === activeProfile.id;
+                  return (
+                    <button
+                      key={profile.id}
+                      type="button"
+                      className="profile-mini-card"
+                      aria-pressed={isSelected}
+                      onClick={() => selectProfile(profile.id)}
+                    >
+                      <span className="profile-mini-avatar-wrap">
+                        <img
+                          src={buildAvatarUrl(
+                            profile.avatarSeed,
+                            profile.avatarStyle
+                          )}
+                          alt={profile.name}
+                          width={68}
+                          height={68}
+                        />
+                        {isSelected && (
+                          <span className="profile-mini-badge" aria-hidden="true">
+                            <CheckIcon size={14} />
+                          </span>
                         )}
-                        alt={profile.name}
-                        width={68}
-                        height={68}
-                      />
-                      {isSelected && (
-                        <span className="profile-mini-badge" aria-hidden="true">
-                          <CheckIcon size={14} />
-                        </span>
+                      </span>
+                      <span className="profile-mini-name">{profile.name}</span>
+                      {profile.isKids && (
+                        <span className="profile-kids-tag">Kids</span>
                       )}
-                    </span>
-                    <span className="profile-mini-name">{profile.name}</span>
-                    {profile.isKids && (
-                      <span className="profile-kids-tag">Kids</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <Link href="/my-list#history" className="profile-menu-manage">Watch history</Link>
-            <form method="post" action="/api/auth/logout"><button className="profile-menu-secondary-btn">Sign out</button></form>
-
-            <button
-              type="button"
-              className="profile-menu-secondary-btn"
-              aria-expanded={showAvatars}
-              onClick={() => setShowAvatars((prev) => !prev)}
-            >
-              Change avatar
-            </button>
-
-            {showAvatars && (
-              <div className="profile-avatar-choices">
-                {quickAvatars.map((style) => (
-                  <button
-                    key={style.id}
-                    type="button"
-                    className="profile-avatar-choice"
-                    aria-pressed={activeProfile.avatarStyle === style.id}
-                    onClick={() =>
-                      updateProfileAvatar(
-                        activeProfile.id,
-                        style.id,
-                        activeProfile.avatarSeed === 'flickadda-default'
-                          ? style.id
-                          : activeProfile.avatarSeed
-                      )
-                    }
-                  >
-                    <img
-                      src={buildAvatarUrl(
-                        activeProfile.avatarSeed === 'flickadda-default'
-                          ? style.id
-                          : activeProfile.avatarSeed,
-                        style.id
-                      )}
-                      alt={style.name}
-                      width={44}
-                      height={44}
-                    />
-                    <span>{style.name}</span>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
-            <button
-              type="button"
-              className="profile-menu-add-btn" disabled={profiles.length >= 3}
-              aria-expanded={showAddForm}
-              onClick={() => setShowAddForm((prev) => !prev)}
+            {!isGuestAccount && (
+              <Link href="/my-list#history" className="profile-menu-manage">Watch history</Link>
+            )}
+            <form
+              method="post"
+              action="/api/auth/logout"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                try {
+                  await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+                } finally {
+                  location.assign('/login');
+                }
+              }}
             >
-              <AddIcon size={18} />
-              <span>{profiles.length >= 3 ? '3 of 3 profiles' : 'Add profile'}</span>
-            </button>
+              <button type="submit" className="profile-menu-secondary-btn">Sign out</button>
+            </form>
 
-            {showAddForm && profiles.length < 3 && (
-              <form className="profile-add-form" onSubmit={handleCreateProfile}>
-                <input
-                  type="text"
-                  maxLength={64} value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Profile name"
-                  aria-label="Profile name"
-                />
-                <label className="profile-kids-toggle">
-                  <input
-                    type="checkbox"
-                    checked={newKids}
-                    onChange={(e) => setNewKids(e.target.checked)}
-                  />
-                  <span>Kids profile (G/PG &amp; TV-Y–TV-PG)</span>
-                </label>
-                <button type="submit" className="btn btn-primary">
-                  Create profile
+            {!isGuestAccount && (
+              <>
+                <button
+                  type="button"
+                  className="profile-menu-secondary-btn"
+                  aria-expanded={showAvatars}
+                  onClick={() => setShowAvatars((prev) => !prev)}
+                >
+                  Change avatar
                 </button>
-              </form>
+
+                {showAvatars && (
+                  <div className="profile-avatar-choices">
+                    {quickAvatars.map((style) => (
+                      <button
+                        key={style.id}
+                        type="button"
+                        className="profile-avatar-choice"
+                        aria-pressed={activeProfile.avatarStyle === style.id}
+                        onClick={() =>
+                          updateProfileAvatar(
+                            activeProfile.id,
+                            style.id,
+                            activeProfile.avatarSeed === 'flickadda-default'
+                              ? style.id
+                              : activeProfile.avatarSeed
+                          )
+                        }
+                      >
+                        <img
+                          src={buildAvatarUrl(
+                            activeProfile.avatarSeed === 'flickadda-default'
+                              ? style.id
+                              : activeProfile.avatarSeed,
+                            style.id
+                          )}
+                          alt={style.name}
+                          width={44}
+                          height={44}
+                        />
+                        <span>{style.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="profile-menu-add-btn" disabled={profiles.length >= 3}
+                  aria-expanded={showAddForm}
+                  onClick={() => setShowAddForm((prev) => !prev)}
+                >
+                  <AddIcon size={18} />
+                  <span>{profiles.length >= 3 ? '3 of 3 profiles' : 'Add profile'}</span>
+                </button>
+
+                {showAddForm && profiles.length < 3 && (
+                  <form className="profile-add-form" onSubmit={handleCreateProfile}>
+                    <input
+                      type="text"
+                      maxLength={64} value={newName}
+                      onChange={(e) => setNewName(e.target.value)}
+                      placeholder="Profile name"
+                      aria-label="Profile name"
+                    />
+                    <label className="profile-kids-toggle">
+                      <input
+                        type="checkbox"
+                        checked={newKids}
+                        onChange={(e) => setNewKids(e.target.checked)}
+                      />
+                      <span>Kids profile (G/PG &amp; TV-Y–TV-PG)</span>
+                    </label>
+                    <button type="submit" className="btn btn-primary">
+                      Create profile
+                    </button>
+                  </form>
+                )}
+              </>
             )}
           </div>
         </details>

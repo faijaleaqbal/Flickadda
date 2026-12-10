@@ -1,4 +1,4 @@
-import { sessionAccount, SESSION, accountValues } from '@/lib/account.server';
+import { sessionInfo, SESSION, accountValues } from '@/lib/account.server';
 import { AccountBoundary } from '@/components/sites/nextmax/AccountBoundary';
 import { cookies } from 'next/headers';
 import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
@@ -89,18 +89,28 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const jar = await cookies();
-  const account = sessionAccount(jar.get(SESSION)?.value);
-  const initialKids = jar.get(PROFILE_MODE_COOKIE)?.value === "kids";
+  const session = sessionInfo(jar.get(SESSION)?.value);
+  const initialKids = !session?.isGuest && jar.get(PROFILE_MODE_COOKIE)?.value === "kids";
   return (
     <html
       lang="en"
       className={`${syne.variable} ${encodeSans.variable} ${yesevaOne.variable}`}
     >
       <body>
-        {account ? <AccountBoundary key={account} account={account} initial={accountValues(account)} initialKids={initialKids}>
-          {children}
-          <MobileNav />
-        </AccountBoundary> : <ProfileProvider initialKids={false}>{children}</ProfileProvider>}
+        {session ? (
+          <AccountBoundary
+            key={session.account}
+            account={session.account}
+            initial={session.isGuest ? {} : accountValues(session.account)}
+            initialKids={initialKids}
+            isGuest={session.isGuest}
+          >
+            {children}
+            <MobileNav />
+          </AccountBoundary>
+        ) : (
+          <ProfileProvider initialKids={false}>{children}</ProfileProvider>
+        )}
       </body>
     </html>
   );

@@ -4491,9 +4491,23 @@ main {
   }
 }
 
-.login-panel { max-width: 34rem; display: grid; justify-items: center; gap: 1.25rem; text-align: center; }
-.login-panel h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; }
+.login-panel { max-width: 28rem; width: 100%; display: grid; justify-items: center; gap: 1.1rem; text-align: center; }
+.login-panel h1 { font-family: var(--font-display); font-size: clamp(1.75rem, 5vw, 2.4rem); line-height: 1.1; margin: 0; }
 .login-panel p, .watch-history small { color: var(--text-muted, #acacbf); }
+.login-options { width: 100%; display: grid; gap: 0.9rem; text-align: left; }
+.login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
+.login-tab { padding: 8px 12px; border-radius: 8px; border: 0; background: transparent; color: var(--ink-soft); font-weight: 600; font-size: 13px; cursor: pointer; transition: background 0.18s var(--ease), color 0.18s var(--ease); }
+.login-tab.is-active { background: var(--accent); color: #fff; }
+.login-form { display: grid; gap: 0.75rem; }
+.login-field { display: grid; gap: 5px; font-size: 13px; color: var(--ink-soft); font-weight: 500; }
+.login-field input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(6, 7, 12, 0.75); color: #fff; font-size: 14px; }
+.login-field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.login-error { margin: 0; font-size: 13px; color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 8px 12px; }
+.login-submit, .login-guest-btn { width: 100%; justify-content: center; }
+.login-divider { display: flex; align-items: center; gap: 12px; color: var(--ink-faint); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; }
+.login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.login-google-wrap { display: grid; justify-items: center; gap: 4px; }
+.login-google-wrap p { margin: 0; font-size: 13px; }
 .watch-history { margin-block: 2rem; }
 .watch-history ul { padding: 0; list-style: none; }
 .watch-history li { display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid #ffffff24; }
