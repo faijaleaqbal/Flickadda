@@ -61,6 +61,23 @@ function MediaFallback({
       aria-hidden={decorative ? true : undefined}
       data-fallback="true"
     >
+      {ratio === 'poster' && !decorative && (
+        <svg
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          style={{ opacity: 0.45 }}
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4" />
+        </svg>
+      )}
       {(!decorative || label) && (
         <span className="media-fallback-mark" aria-hidden="true">
           {initials(label || alt)}

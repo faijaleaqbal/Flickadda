@@ -651,7 +651,7 @@ const BASE_CATALOG: RawSeedItem[] = [
   {
     id: 1378881,
     type: 'movie',
-    title: 'Batman: Knightfall Part 1: Knightfall',
+    title: 'Batman: Knightfall Part 1',
     overview:
       'As Bane orchestrates a mass breakout at Arkham Asylum, an exhausted Batman is pushed to his absolute physical and psychological limits.',
     year: 2026,
