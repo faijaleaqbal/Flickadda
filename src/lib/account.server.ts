@@ -42,12 +42,23 @@ export function createSession(sub: string, isGuest = false) {
   return token;
 }
 
+export function guestAccessEnabled() {
+  return process.env.FLICKADDA_ALLOW_GUEST === '1';
+}
+
+export function requestBudgetKey(request: Request) {
+  if (process.env.FLICKADDA_TRUST_REAL_IP === '1') {
+    return request.headers.get('x-real-ip') || 'shared';
+  }
+  return 'shared';
+}
+
 export function sessionInfo(token?: string): { account: string; isGuest: boolean } | null {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const row = db()
     .prepare('SELECT account, is_guest FROM sessions WHERE token=? AND expires>?')
     .get(hash(token), Date.now()) as { account?: unknown; is_guest?: unknown } | undefined;
-  if (!row?.account) return null;
+  if (!row?.account || (row.is_guest && !guestAccessEnabled())) return null;
   return { account: String(row.account), isGuest: Boolean(row.is_guest) };
 }
 

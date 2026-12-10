@@ -255,14 +255,6 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
           <form
             method="post"
             action="/api/auth/logout"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              try {
-                await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-              } finally {
-                location.assign('/login');
-              }
-            }}
           >
             <button type="submit" className="btn btn-ghost">Sign out</button>
           </form>

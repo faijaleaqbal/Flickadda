@@ -22,6 +22,10 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      (body.mode !== undefined && body.mode !== 'register' && body.mode !== 'login')) {
+    return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
+  }
   const mode = body.mode === 'register' ? 'register' : 'login';
   const username = typeof body.username === 'string' ? body.username : '';
   const password = typeof body.password === 'string' ? body.password : '';

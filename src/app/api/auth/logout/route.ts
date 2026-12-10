@@ -12,7 +12,3 @@ export function POST(request: NextRequest) {
   revokeSession(request.cookies.get(SESSION)?.value || '');
   return redirectToLogin(request);
 }
-
-export function GET(request: NextRequest) {
-  return redirectToLogin(request);
-}

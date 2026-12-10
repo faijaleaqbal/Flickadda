@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { appOrigin, isSameOriginPost, rateLimited, setSessionCookies } from '@/lib/account.server';
+import { appOrigin, guestAccessEnabled, isSameOriginPost, rateLimited, setSessionCookies } from '@/lib/account.server';
 
 export async function POST(request: Request) {
+  if (!guestAccessEnabled()) return new Response(null, { status: 403 });
   if (!isSameOriginPost(request) || request.headers.get('x-flickadda-login') !== '1') {
     return new Response(null, { status: 403 });
   }

@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { GoogleLogin } from './GoogleLogin';
 
 interface LoginOptionsProps {
+  allowGuest: boolean;
   clientId: string;
   next: string;
 }
 
-export function LoginOptions({ clientId, next }: LoginOptionsProps) {
+export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -155,14 +156,14 @@ export function LoginOptions({ clientId, next }: LoginOptionsProps) {
         <GoogleLogin clientId={clientId} next={next} />
       </div>
 
-      <button
+      {allowGuest && <button
         type="button"
         className="btn btn-ghost login-guest-btn"
         onClick={handleGuestContinue}
         disabled={busy !== null}
       >
         {busy === 'guest' ? 'Opening guest session…' : 'Continue as Guest'}
-      </button>
+      </button>}
     </div>
   );
 }
