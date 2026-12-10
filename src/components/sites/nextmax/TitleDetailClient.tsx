@@ -2,12 +2,19 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { formatRuntime } from '@/data/catalog';
+import { formatRuntime, getMediaItem } from '@/data/catalog';
+import { resolveEpisodeRuntime } from '@/data/catalogDetails';
 import type { RecommendationItem, TitleDetail } from '@/types/nextmax';
-import { getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import {
+  formatReleaseDate,
+  formatVoteCount,
+  getDisplayRating,
+  getReleaseLabel,
+  isUpcomingItem,
+} from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
+import { countryForItem, countryLabel } from '@/lib/countries';
 import { languageLabel } from '@/lib/catalogueFilters';
-import { getMediaItem } from '@/data/catalog';
 import { titlePath } from '@/lib/slug';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
@@ -22,13 +29,7 @@ interface TitleDetailClientProps {
 
 function formatDateLabel(dateStr: string | undefined): string {
   if (!dateStr) return '';
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return formatReleaseDate(dateStr) || dateStr;
 }
 
 function RecommendationRail({ items }: { items: RecommendationItem[] }) {
@@ -86,6 +87,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const runtimeLabel = formatRuntime(detail.runtime);
   const displayRating = getDisplayRating(detail);
   const upcoming = isUpcomingItem(detail);
+  const releaseStatus = getReleaseLabel(detail);
+  const voteCountLabel = formatVoteCount(detail.voteCount);
+  const countryCode = countryForItem(detail);
   const savedListCount = getTitleListCount(detail.id, detail.type);
   const liked = isLiked(detail.id, detail.type);
   const categoryHref = detail.isAnime ? '/anime' : detail.type === 'tv' ? '/shows' : '/movies';
@@ -128,8 +132,8 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     detail.originalLanguage
       ? { term: 'Language', value: languageLabel(detail.originalLanguage) }
       : null,
-    detail.country ? { term: 'Country', value: detail.country.toUpperCase() } : null,
-    detail.status ? { term: 'Status', value: detail.status } : null,
+    countryCode ? { term: 'Country', value: countryLabel(countryCode) } : null,
+    releaseStatus ? { term: 'Status', value: releaseStatus } : null,
     releaseDate ? { term: 'Release date', value: releaseDate } : null,
     runtimeLabel ? { term: 'Runtime', value: runtimeLabel } : null,
     detail.certification ? { term: 'Age rating', value: detail.certification } : null,
@@ -137,8 +141,8 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     displayRating !== null
       ? {
           term: 'Score',
-          value: detail.voteCount > 0
-            ? `${displayRating.toFixed(1)} / 10 · ${detail.voteCount.toLocaleString('en-US')} votes`
+          value: voteCountLabel
+            ? `${displayRating.toFixed(1)} / 10 · ${voteCountLabel}`
             : `${displayRating.toFixed(1)} / 10`,
         }
       : null,
@@ -376,8 +380,8 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                     {displayRating.toFixed(1)} <span>/10</span>
                   </strong>
                   <small>
-                    {detail.voteCount > 0
-                      ? `Catalogue rating · ${detail.voteCount.toLocaleString('en-US')} votes`
+                    {voteCountLabel
+                      ? `Catalogue rating · ${voteCountLabel}`
                       : 'Catalogue rating'}
                   </small>
                 </div>
@@ -453,30 +457,33 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                       Episode metadata for this season is not in the catalogue yet.
                     </p>
                   )}
-                  {currentSeason.episodes.map((ep) => (
-                    <Link
-                      key={ep.id}
-                      href={`/watch/tv/${detail.id}?season=${currentSeason.seasonNumber}&episode=${ep.episodeNumber}`}
-                      className="episode-row"
-                    >
-                      <div className="episode-row-main">
-                        <strong>
-                          {ep.episodeNumber}. {ep.name}
-                        </strong>
-                        {(ep.airDate || ep.runtime || ep.overview) && (
-                          <p>
-                            {[
-                              ep.airDate ? formatDateLabel(ep.airDate) : null,
-                              ep.runtime ? `${ep.runtime} min` : null,
-                              ep.overview || null,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </p>
-                        )}
-                      </div>
-                    </Link>
-                  ))}
+                  {currentSeason.episodes.map((ep) => {
+                    const epRuntime = resolveEpisodeRuntime(detail, ep);
+                    return (
+                      <Link
+                        key={ep.id}
+                        href={`/watch/tv/${detail.id}?season=${currentSeason.seasonNumber}&episode=${ep.episodeNumber}`}
+                        className="episode-row"
+                      >
+                        <div className="episode-row-main">
+                          <strong>
+                            {ep.episodeNumber}. {ep.name}
+                          </strong>
+                          {(ep.airDate || epRuntime || ep.overview) && (
+                            <p>
+                              {[
+                                ep.airDate ? formatDateLabel(ep.airDate) : null,
+                                epRuntime ? `${epRuntime} min` : null,
+                                ep.overview || null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
               </section>
             )}
