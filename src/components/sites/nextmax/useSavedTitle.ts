@@ -24,7 +24,6 @@ function fetchTitle(type: MediaType, id: number): Promise<SavedTitle | null> {
   const key = `${type}:${id}`;
   const cached = resolvedCache.get(key);
   if (cached) return Promise.resolve(cached);
-
   const existing = pending.get(key);
   if (existing) return existing;
 
