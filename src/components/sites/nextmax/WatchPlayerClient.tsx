@@ -13,12 +13,25 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 interface WatchPlayerClientProps {
-  detail: TitleDetail;
+  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor'> & {
+    seasons: Pick<TitleDetail['seasons'][number], 'seasonNumber' | 'episodes'>[];
+  };
   season: number;
   episode: number;
 }
 
 type PlayerStatus = 'loading' | 'opened' | 'slow' | 'error';
+
+const ALLOWED_PROVIDER_HOSTS = new Set<string>(STREAM_PROVIDERS.map((p) => p.host));
+
+function isAllowedProviderUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' && ALLOWED_PROVIDER_HOSTS.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function EmbedPlayer({ url, title, onTryAnother, onReload }: {
   url: string;
@@ -28,19 +41,33 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
 }) {
   const [status, setStatus] = useState<PlayerStatus>('loading');
   const loaded = useRef(false);
+  const safeUrl = isAllowedProviderUrl(url) ? url : '';
 
   useEffect(() => {
+    if (!safeUrl) return;
+    let active = true;
     const timer = window.setTimeout(() => {
-      if (!loaded.current) setStatus('slow');
+      if (active && !loaded.current) setStatus('slow');
     }, 12_000);
-    return () => window.clearTimeout(timer);
-  }, []);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [safeUrl]);
+
+  if (!safeUrl) {
+    return (
+      <div className="watch-unavailable">
+        <p>Could not validate this player URL.</p>
+      </div>
+    );
+  }
 
   return (
     <>
       <div className="player-frame">
         <iframe
-          src={url}
+          src={safeUrl}
           title={title}
           allow="encrypted-media; fullscreen"
           allowFullScreen
@@ -57,17 +84,18 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
         />
       </div>
       <div className="player-controls">
+        <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+          Open player in a new tab
+        </a>
         <span className="player-status" role="status">
           {status === 'loading' ? 'Opening player…'
             : status === 'slow' ? 'This player is taking longer than expected.'
               : status === 'error' ? 'Could not open this player.'
                 : 'Video not starting?'}
         </span>
-        {status !== 'loading' && (
-          <button type="button" className="btn btn-ghost" onClick={onTryAnother}>
+        <button type="button" className="btn btn-ghost" onClick={onTryAnother}>
             Try another player
-          </button>
-        )}
+        </button>
         <button type="button" className="btn btn-ghost" onClick={onReload}>
           Reload player
         </button>
@@ -84,11 +112,11 @@ export function WatchPlayerClient({
   const { activeProfile, hydrated } = useProfile();
   return (
     <WatchSession
-      key={activeProfile.id}
+      key={activeProfile?.id ?? 'default'}
       detail={detail}
       season={season}
       episode={episode}
-      isKids={Boolean(activeProfile.isKids)}
+      isKids={Boolean(activeProfile?.isKids)}
       profileReady={hydrated}
     />
   );
@@ -128,9 +156,10 @@ function WatchSession({
     season,
     episode
   );
+  const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
   const currentSeason =
     detail.type === 'tv'
-      ? detail.seasons.find((s) => s.seasonNumber === season) ?? detail.seasons[0]
+      ? seasons.find((s) => s.seasonNumber === season) ?? seasons[0]
       : undefined;
 
   useEffect(() => {
@@ -180,7 +209,7 @@ function WatchSession({
               </div>
               {profileReady ? (
                 <EmbedPlayer
-                  key={`${selectedProvider.id}:${reloadNonce}`}
+                  key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${reloadNonce}`}
                   url={externalEmbedUrl}
                   title={`${detail.title} · ${selectedProvider.label}`}
                   onTryAnother={tryAnotherProvider}
@@ -191,18 +220,19 @@ function WatchSession({
               )}
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
-                  ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, switch to Nexus or Filix.'
+                  ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, try another player.'
                   : 'Availability varies by title and provider. External players do not sync your watch position.'}
               </p>
             </>
           )}
 
-          {detail.type === 'tv' && detail.seasons.length > 0 && (
+          {detail.type === 'tv' && seasons.length > 0 && (
             <nav className="season-tabs" aria-label="Seasons">
-              {detail.seasons.map((s) => (
+              {seasons.map((s) => (
                 <Link
+                  prefetch={false}
                   key={s.seasonNumber}
-                  href={`/watch/tv/${detail.id}?season=${s.seasonNumber}&episode=1`}
+                  href={`/watch/tv/${detail.id}?season=${s.seasonNumber}&episode=${s.episodes?.[0]?.episodeNumber ?? 1}`}
                   className="season-tab"
                   aria-current={s.seasonNumber === season ? 'page' : undefined}
                   data-active={s.seasonNumber === season ? 'true' : undefined}
@@ -213,7 +243,7 @@ function WatchSession({
             </nav>
           )}
 
-          {detail.type === 'tv' && currentSeason && (
+          {detail.type === 'tv' && currentSeason && Array.isArray(currentSeason.episodes) && (
             <>
               <h2>Episodes</h2>
               <div className="episode-list">
@@ -221,6 +251,7 @@ function WatchSession({
                   const isCurrent = ep.episodeNumber === episode;
                   return (
                     <Link
+                      prefetch={false}
                       key={ep.id}
                       href={`/watch/tv/${detail.id}?season=${season}&episode=${ep.episodeNumber}`}
                       className="episode-row"

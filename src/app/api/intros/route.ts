@@ -1,14 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cachedJsonResponse } from '@/lib/httpCache';
 import type { IntroMarker, MediaType } from '@/types/nextmax';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
-  const typeParam = searchParams.get('type') === 'tv' ? 'tv' : ('movie' as MediaType);
+  const rawType = searchParams.get('type');
+  if (rawType !== null && rawType !== 'movie' && rawType !== 'tv') {
+    return NextResponse.json({ error: 'Invalid media type' }, { status: 400 });
+  }
+  const typeParam: MediaType = rawType === 'tv' ? 'tv' : 'movie';
   const idParam = Number(searchParams.get('id') ?? '0');
   const durationMs = Number(searchParams.get('durationMs') ?? '0');
 
-  if (!Number.isFinite(idParam) || idParam <= 0) {
-    return NextResponse.json<IntroMarker[]>([]);
+  const cacheControl = 'public, max-age=3600, stale-while-revalidate=86400';
+
+  if (!Number.isSafeInteger(idParam) || idParam <= 0) {
+    return cachedJsonResponse(request, [] as IntroMarker[], { cacheControl });
   }
 
   if (typeParam === 'tv' && Number.isFinite(durationMs) && durationMs >= 600_000) {
@@ -20,8 +27,8 @@ export async function GET(request: NextRequest) {
         endMs: Math.min(92_000, Math.floor(durationMs * 0.15)),
       },
     ];
-    return NextResponse.json(markers);
+    return cachedJsonResponse(request, markers, { cacheControl });
   }
 
-  return NextResponse.json<IntroMarker[]>([]);
+  return cachedJsonResponse(request, [] as IntroMarker[], { cacheControl });
 }

@@ -45,9 +45,13 @@ function safeWriteLocal(key: string, value: string) {
 export function getCookie(name: string): string | null {
   if (!isBrowser()) return null;
   try {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = document.cookie.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
-    return match ? decodeURIComponent(match[1]) : null;
+    const prefix = `${name}=`;
+    for (const entry of document.cookie.split('; ')) {
+      if (entry.startsWith(prefix)) {
+        return decodeURIComponent(entry.slice(prefix.length));
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -56,7 +60,8 @@ export function getCookie(name: string): string | null {
 export function setCookie(name: string, value: string, maxAgeSeconds = 60 * 60 * 24 * 365): void {
   if (!isBrowser()) return;
   try {
-    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax`;
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secure}`;
   } catch {
     // Ignore cookie write failures
   }
@@ -216,7 +221,13 @@ export function getWatchlists(profileId = getActiveProfileId()): Watchlist[] {
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return defaultWatchlists();
     }
-    return parsed as Watchlist[];
+    return (parsed as Watchlist[]).map(list => ({
+      ...list,
+      items: list.items.map(item =>
+        item.type === 'movie' && item.id === 1317288 && item.title === 'Godzilla Minus Zero'
+          ? { ...item, id: 1381071 } : item
+      ),
+    }));
   } catch {
     return defaultWatchlists();
   }

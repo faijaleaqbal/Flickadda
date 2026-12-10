@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import {
   ContinueWatching,
   HeroCarousel,
@@ -11,76 +12,46 @@ import {
   useProfile,
 } from '@/components/sites/nextmax';
 import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
-import { buildHomeShelves, getCataloguePool, getMediaItem } from '@/data/catalog';
-import { HERO_SLIDES } from '@/data/heroSlides';
-import { isKidsEligible } from '@/lib/classification';
-import { titleKey } from '@/lib/homeRails';
-import { titlePath } from '@/lib/slug';
-import { getCardDateLabel, getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
-import type { ShelfId } from '@/types/nextmax';
+import { syncProfileCookies } from '@/lib/profileStorage';
+import type { HeroSlide, MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
   'top-rated-shows':
     'Ordered by weighted rating (score and vote count), so rank can differ from display rating.',
 };
 
-export function HomeCatalogue() {
-  const { activeProfile } = useProfile();
-  const kidsMode = Boolean(activeProfile.isKids);
+interface HomeCatalogueProps {
+  initialKidsMode: boolean;
+  slides: Array<HeroSlide & { upcoming: boolean; dateLabel?: string }>;
+  latestItems: MediaItem[];
+  shelves: ShelfSection[];
+}
 
-  const slides = useMemo(() => {
-    return HERO_SLIDES.flatMap((slide) => {
-      const title = getMediaItem(slide.type, slide.id);
-      if (kidsMode && (!title || !isKidsEligible(title))) return [];
-      const upcoming = title ? isUpcomingItem(title) : false;
-      return [{
-        ...slide,
-        rating: title ? getDisplayRating(title) : upcoming ? null : slide.rating,
-        upcoming,
-        dateLabel: title ? getCardDateLabel(title) : undefined,
-        eyebrow: upcoming ? 'UPCOMING' : 'FEATURED',
-        detailHref: titlePath(slide.type, slide.id, title?.title ?? slide.title),
-      }];
-    });
-  }, [kidsMode]);
+export function HomeCatalogue({
+  initialKidsMode,
+  slides,
+  latestItems,
+  shelves,
+}: HomeCatalogueProps) {
+  const router = useRouter();
+  const { activeProfile, hydrated } = useProfile();
+  const kidsMode = hydrated ? Boolean(activeProfile.isKids) : initialKidsMode;
+  const refreshedMode = useRef<boolean | null>(null);
 
-  const heroKeys = useMemo(
-    () => new Set(slides.map((slide) => `${slide.type}:${slide.id}`)),
-    [slides]
-  );
-
-  const latestItems = useMemo(() => {
-    const seen = new Set(heroKeys);
-    const items = [];
-    for (const item of getCataloguePool({ category: 'movie', sort: 'latest', kidsOnly: kidsMode })) {
-      const key = titleKey(item);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      items.push(item);
-      if (items.length === 6) break;
-    }
-    return items;
-  }, [kidsMode, heroKeys]);
-
-  const reservedKeys = useMemo(() => {
-    const keys = new Set(heroKeys);
-    latestItems.forEach((item) => keys.add(titleKey(item)));
-    return keys;
-  }, [heroKeys, latestItems]);
-
-  const shelves = useMemo(() => {
-    return buildHomeShelves({ kidsOnly: kidsMode, reservedKeys }).map((section) => ({
-      ...section,
-      title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
-    }));
-  }, [kidsMode, reservedKeys]);
+  useEffect(() => {
+    if (!hydrated || kidsMode === initialKidsMode) return;
+    if (refreshedMode.current === kidsMode) return;
+    refreshedMode.current = kidsMode;
+    syncProfileCookies(activeProfile);
+    router.refresh();
+  }, [hydrated, kidsMode, initialKidsMode, activeProfile, router]);
 
   return (
     <>
       <SiteHeader />
 
       <main className="home-discovery-page">
-        <HeroCarousel key={String(kidsMode)} slides={slides} />
+        <HeroCarousel key={String(initialKidsMode)} slides={slides} />
 
         <section className="home-discovery" aria-labelledby="find-title">
           <p className="eyebrow">FLICKADDA</p>
@@ -88,9 +59,17 @@ export function HomeCatalogue() {
           <form action="/search" className="home-search">
             <label htmlFor="home-title-search">Search by title</label>
             <div className="home-search-row">
-              <input id="home-title-search" name="q" type="search"
-                placeholder="Movie or series name" maxLength={100} required />
-              <button type="submit" className="btn btn-primary">Search</button>
+              <input
+                id="home-title-search"
+                name="q"
+                type="search"
+                placeholder="Movie or series name"
+                maxLength={100}
+                required
+              />
+              <button type="submit" className="btn btn-primary">
+                Search
+              </button>
             </div>
           </form>
           <div className="home-discovery-links">
@@ -112,11 +91,13 @@ export function HomeCatalogue() {
                 <h2 id="home-latest-title">Latest additions</h2>
                 <p>Newest entries in the catalogue, with available artwork shown first.</p>
               </div>
-              <Link href="/movies" className="sort-pill">View all latest movies</Link>
+              <Link href="/movies" className="sort-pill">
+                View all latest movies
+              </Link>
             </div>
             <div className="grid">
               {latestItems.map((item) => (
-                <PosterGridCard key={item.id} item={item} />
+                <PosterGridCard key={`${item.type}-${item.id}`} item={item} />
               ))}
             </div>
           </section>
@@ -135,11 +116,16 @@ export function HomeCatalogue() {
           <h2 id="home-help-title">Need help watching?</h2>
           <details>
             <summary>Why does a title appear without a working video?</summary>
-            <p>The catalogue and players are separate. A listing does not guarantee playback. Try another player for that title.</p>
+            <p>
+              The catalogue and players are separate. A listing does not guarantee playback. Try
+              another player for that title.
+            </p>
           </details>
           <details>
             <summary>What if a player stays on loading?</summary>
-            <p>Switch players or reload the current one. Leave browser protections on.</p>
+            <p>
+              Switch players or reload the current one. Leave browser protections on.
+            </p>
           </details>
           <details>
             <summary>Does Latest Added mean a new release?</summary>
@@ -147,11 +133,15 @@ export function HomeCatalogue() {
           </details>
           <details>
             <summary>Where are my profiles and watchlists saved?</summary>
-            <p>In your FlickAdda profile, accessible when you sign in on another device.</p>
+            <p>
+              In your FlickAdda profile, accessible when you sign in on another device.
+            </p>
           </details>
           <details>
             <summary>What can Kids profiles open?</summary>
-            <p>Saved, age-filtered titles only. External players are unavailable in Kids profiles.</p>
+            <p>
+              Saved, age-filtered titles only. External players are unavailable in Kids profiles.
+            </p>
           </details>
         </section>
       </main>

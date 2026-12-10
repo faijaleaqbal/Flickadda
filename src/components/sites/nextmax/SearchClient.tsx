@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ALL_MEDIA_ITEMS } from '@/data/catalog';
-import type { CatalogueFilter } from '@/lib/classification';
-import { getSearchSuggestionItems, searchCatalogue } from '@/lib/search';
+import { useEffect, useId, useRef, useState } from 'react';
+import { syncProfileCookies } from '@/lib/profileStorage';
+import type { SearchResult } from '@/lib/search';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
 import { PosterGridCard } from './CatalogueGridClient';
@@ -14,6 +13,12 @@ import { GridSkeleton } from './Skeletons';
 import { useProfile } from './ProfileProvider';
 
 type SearchTab = 'all' | 'movie' | 'tv' | 'anime' | 'kids';
+
+export interface InitialSearchPayload {
+  key: string;
+  kidsOnly: boolean;
+  result: SearchResult;
+}
 
 const SEARCH_TABS: Array<{ value: SearchTab; label: string }> = [
   { value: 'all', label: 'All' },
@@ -24,6 +29,13 @@ const SEARCH_TABS: Array<{ value: SearchTab; label: string }> = [
 ];
 
 const MAX_SUGGESTIONS = 6;
+const EMPTY_RESULT: SearchResult = {
+  items: [],
+  total: 0,
+  query: '',
+  suggestions: [],
+  didYouMean: null,
+};
 
 function buildSearchHref(query: string, tab: SearchTab): string {
   const params = new URLSearchParams();
@@ -42,7 +54,11 @@ function suggestionMeta(item: MediaItem): string {
     .join(' · ');
 }
 
-export function SearchClient() {
+export function SearchClient({
+  initialSearch = null,
+}: {
+  initialSearch?: InitialSearchPayload | null;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { activeProfile, hydrated } = useProfile();
@@ -71,27 +87,88 @@ export function SearchClient() {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const blurTimer = useRef<number | null>(null);
 
-  const result = useMemo(() => {
-    if (!trimmedQuery || !profileReady) {
-      return { items: [] as MediaItem[], total: 0, query: '', suggestions: [], didYouMean: null };
-    }
-    return searchCatalogue(ALL_MEDIA_ITEMS, trimmedQuery, {
-      type: activeType as CatalogueFilter,
-      kidsOnly,
-      limit: 60,
-    });
-  }, [trimmedQuery, profileReady, activeType, kidsOnly]);
+  const queryKey = trimmedQuery
+    ? new URLSearchParams({ q: trimmedQuery, type: activeType }).toString()
+    : '';
+  const resultStateKey = queryKey ? `${queryKey}:${kidsOnly ? '1' : '0'}` : '';
 
-  const suggestions = useMemo(() => {
-    if (!profileReady || draft.trim().length < 2) return [] as MediaItem[];
-    if (draft.trim() === trimmedQuery) return [] as MediaItem[];
-    return getSearchSuggestionItems(ALL_MEDIA_ITEMS, draft, {
-      type: activeType as CatalogueFilter,
-      kidsOnly,
-      limit: MAX_SUGGESTIONS,
-    });
-  }, [draft, trimmedQuery, profileReady, activeType, kidsOnly]);
+  const hasMatchingInitial = Boolean(
+    initialSearch &&
+      queryKey &&
+      initialSearch.key === queryKey &&
+      initialSearch.kidsOnly === kidsOnly
+  );
 
+  const [remote, setRemote] = useState<{ stateKey: string; result: SearchResult } | null>(null);
+
+  const shouldFetchResults = Boolean(
+    profileReady &&
+      queryKey &&
+      ((trimmedQuery.length >= 2 && !kidsOnly) || !hasMatchingInitial)
+  );
+
+  useEffect(() => {
+    if (!shouldFetchResults || !queryKey || !resultStateKey) return;
+    syncProfileCookies(activeProfile);
+    const controller = new AbortController();
+    fetch(`/api/search?${queryKey}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data: SearchResult = await response.json();
+        if (!controller.signal.aborted && data && Array.isArray(data.items)) {
+          setRemote({ stateKey: resultStateKey, result: data });
+        }
+      })
+      .catch(() => {
+        // Fallback to SSR initial results if available
+      });
+    return () => controller.abort();
+  }, [shouldFetchResults, queryKey, resultStateKey, activeProfile]);
+
+  const remoteMatch = remote?.stateKey === resultStateKey ? remote.result : null;
+  const result = remoteMatch ?? (hasMatchingInitial && initialSearch ? initialSearch.result : EMPTY_RESULT);
+
+  const draftTrimmed = draft.trim();
+  const suggestionKey =
+    profileReady && focused && draftTrimmed.length >= 2 && draftTrimmed !== trimmedQuery
+      ? `${new URLSearchParams({ q: draftTrimmed, type: activeType }).toString()}:${kidsOnly ? '1' : '0'}`
+      : '';
+
+  const [suggestionState, setSuggestionState] = useState<{
+    key: string;
+    items: MediaItem[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!suggestionKey) return;
+    syncProfileCookies(activeProfile);
+    const controller = new AbortController();
+    const qs = new URLSearchParams({ q: draftTrimmed, type: activeType }).toString();
+    const timer = window.setTimeout(() => {
+      fetch(`/api/search?${qs}`, { signal: controller.signal })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const data: SearchResult = await response.json();
+          if (!controller.signal.aborted && data && Array.isArray(data.items)) {
+            setSuggestionState({
+              key: suggestionKey,
+              items: data.items.slice(0, MAX_SUGGESTIONS),
+            });
+          }
+        })
+        .catch(() => {
+          // Ignore aborted or failed autocomplete lookups
+        });
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [suggestionKey, draftTrimmed, activeType, activeProfile]);
+
+  const suggestions =
+    suggestionKey && suggestionState?.key === suggestionKey ? suggestionState.items : [];
   const showSuggestions = focused && suggestions.length > 0;
 
   useEffect(() => {
@@ -127,7 +204,8 @@ export function SearchClient() {
     }
   };
 
-  const waitingForResults = !profileReady;
+  const waitingForResults =
+    !profileReady || (Boolean(trimmedQuery) && !hasMatchingInitial && !remoteMatch);
 
   return (
     <>
@@ -233,7 +311,11 @@ export function SearchClient() {
           <p>Search across every film, series and anime in the catalogue.</p>
           <div className="search-idle-links">
             {SEARCH_TABS.filter((tab) => tab.value !== 'all').map((tab) => (
-              <Link key={tab.value} href={`/${tab.value === 'kids' ? 'kids' : tab.value === 'tv' ? 'shows' : tab.value === 'movie' ? 'movies' : 'anime'}`} className="sort-pill">
+              <Link
+                key={tab.value}
+                href={`/${tab.value === 'kids' ? 'kids' : tab.value === 'tv' ? 'shows' : tab.value === 'movie' ? 'movies' : 'anime'}`}
+                className="sort-pill"
+              >
                 Browse {tab.label}
               </Link>
             ))}

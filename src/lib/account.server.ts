@@ -17,6 +17,8 @@ export function db() {
     CREATE TABLE IF NOT EXISTS settings(account TEXT, key TEXT, value TEXT NOT NULL, PRIMARY KEY(account,key));
     CREATE TABLE IF NOT EXISTS history(account TEXT, profile TEXT, item TEXT, title TEXT, opened INTEGER, PRIMARY KEY(account,profile,item));
     CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires);
+    CREATE INDEX IF NOT EXISTS idx_history_lookup ON history(account, profile, opened DESC);
   `);
   try {
     database.exec('ALTER TABLE sessions ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0');
@@ -67,6 +69,7 @@ export function sessionAccount(token?: string) {
 }
 
 export function revokeSession(token: string) {
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
   db().prepare('DELETE FROM sessions WHERE token=?').run(hash(token));
 }
 
@@ -74,8 +77,37 @@ export function accountValues(account: string) {
   return Object.fromEntries(db().prepare('SELECT key,value FROM settings WHERE account=?').all(account).map(row => [String(row.key), String(row.value)])) as Record<string, string>;
 }
 
+function isValidForwardedHost(value: string): boolean {
+  if (!value || value.length > 253 || /[^a-z0-9.:-]/i.test(value)) return false;
+  try {
+    const parsed = new URL(`http://${value}`);
+    return parsed.host === value.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 export function appOrigin(request: Request) {
-  return process.env.FLICKADDA_ORIGIN || new URL(request.url).origin;
+  if (process.env.FLICKADDA_ORIGIN) {
+    return process.env.FLICKADDA_ORIGIN.replace(/\/+$/, '');
+  }
+  const parsed = new URL(request.url);
+  if (process.env.FLICKADDA_TRUST_REAL_IP === '1') {
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    if (forwardedHost && isValidForwardedHost(forwardedHost)) {
+      const proto = forwardedProto === 'https' || forwardedProto === 'http'
+        ? forwardedProto
+        : parsed.protocol.replace(/:$/, '');
+      return `${proto}://${forwardedHost}`;
+    }
+  }
+  return parsed.origin;
+}
+
+export function isHttpsRequest(request: Request): boolean {
+  if (appOrigin(request).startsWith('https:')) return true;
+  return request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase() === 'https';
 }
 
 export function isSameOriginPost(request: Request) {
@@ -101,12 +133,16 @@ export function setSessionCookies(response: NextResponse, subject: string, secur
 }
 
 export function sanitizeAuthNext(raw: string | undefined): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
   if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
   const base = 'https://flickadda.invalid';
-  const target = new URL(raw, base);
-  if (target.origin !== base || target.pathname === '/login') return '/';
-  return target.pathname + target.search + target.hash;
+  try {
+    const target = new URL(raw, base);
+    if (target.origin !== base || /^\/{2,}/.test(target.pathname) || target.pathname === '/login') return '/';
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return '/';
+  }
 }
 
 function hashPassword(password: string, salt = randomBytes(16).toString('hex')): string {
@@ -116,7 +152,9 @@ function hashPassword(password: string, salt = randomBytes(16).toString('hex')):
 
 function verifyPasswordHash(password: string, stored: string): boolean {
   const [salt, expectedHex] = stored.split(':');
-  if (!salt || !expectedHex) return false;
+  if (!salt || !expectedHex || !/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{128}$/.test(expectedHex)) {
+    return false;
+  }
   const actual = scryptSync(password, salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
   return actual.length === expected.length && timingSafeEqual(actual, expected);
@@ -163,9 +201,14 @@ export function rateLimited(key: string, limit: number) {
   const now = Date.now();
   const window = counters.get(key);
   if (window && window.until > now) return ++window.count > limit;
+  if (window) counters.delete(key);
   if (counters.size >= 10000) {
     for (const [k, v] of counters) if (v.until <= now) counters.delete(k);
-    if (counters.size >= 10000) return true;
+    while (counters.size >= 10000) {
+      const oldest = counters.keys().next().value;
+      if (oldest === undefined) break;
+      counters.delete(oldest);
+    }
   }
   counters.set(key, { count: 1, until: now + 60000 });
   return false;

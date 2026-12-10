@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { getMediaItem } from '@/data/catalog';
+import { useSavedTitle } from './useSavedTitle';
 import { titlePath } from '@/lib/slug';
 import type { Watchlist, WatchlistItem } from '@/types/nextmax';
 import { WatchHistory } from './WatchHistory';
@@ -23,8 +23,8 @@ function WatchlistTile({
   item: WatchlistItem;
   onRemove: () => void;
 }) {
-  const catalogueItem = getMediaItem(item.type, item.id);
-  const title = catalogueItem?.title ?? item.title;
+  const catalogueItem = useSavedTitle(item.type, item.id, Boolean(item.posterPath && item.title && !/^Title \d+$/i.test(item.title)));
+  const title = catalogueItem?.title ?? (item.title && !/^Title \d+$/i.test(item.title) ? item.title : 'Unavailable title');
   const href = titlePath(item.type, item.id, title);
 
   return (
@@ -32,7 +32,7 @@ function WatchlistTile({
       <Link href={href} className="poster my-list-poster" title={title}>
         <div className="poster-media">
           <MediaImage
-            src={item.posterPath ?? catalogueItem?.posterPath}
+            src={catalogueItem?.posterPath ?? item.posterPath}
             alt={title}
             label={title}
             width={200}

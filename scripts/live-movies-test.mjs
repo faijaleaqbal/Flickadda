@@ -33,3 +33,29 @@ test('details require a matching confirmed ID and only allow TMDB image URLs', (
   assert.equal(normalizeLiveMovieDetail({ ...metadata, poster: 'https://image.tmdb.org/t/p/w500/movie.jpg' }, 603).posterPath, 'https://image.tmdb.org/t/p/w500/movie.jpg');
   assert.equal(normalizeLiveMovieDetail(metadata, 603).rating, 8.7);
 });
+
+test('live series retain provider season and episode numbers', () => {
+  const row = { type: 'tv', status_code: 200, tmdb_id: 1396, title: 'Breaking Bad',
+    seasons: [{ season: 2, first_episode: 3, last_episode: 5, episodes: 3 }] };
+  assert.equal(normalizeLiveMovieDetail(row, 1396, 'movie'), null);
+  const detail = normalizeLiveMovieDetail(row, 1396, 'tv');
+  assert.equal(detail.type, 'tv');
+  assert.deepEqual(detail.seasons[0].episodes.map(ep => [ep.seasonNumber, ep.episodeNumber]),
+    [[2, 3], [2, 4], [2, 5]]);
+});
+
+test('latest listings and watch pages load without waiting for enrichment', async (t) => {
+  const { loadLatestLibrary, resolveTitleDetail } = await import('../src/lib/movieCatalogue.server.ts');
+  const calls = [];
+  const movie = { type: 'movie', tmdb_id: 98765000, imdb_id: 'tt98765000', title: 'Fixture', status_code: 200 };
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url);
+    return Response.json(url.includes('/latest/') ? { result: [movie], pages: 1 } : movie);
+  });
+  assert.equal((await loadLatestLibrary('movie', 1)).items[0].title, 'Fixture');
+  assert.equal((await resolveTitleDetail('movie', movie.tmdb_id, false)).title, 'Fixture');
+  assert.deepEqual(calls, [
+    'https://vidsrc.sh/movies/latest/page-1.json',
+    'https://vidsrc.sh/info/movie/98765000.json',
+  ]);
+});

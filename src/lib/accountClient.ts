@@ -28,11 +28,12 @@ function enqueue(body: object) {
   const owner = account;
   writes = writes.then(async () => {
     if (failed || !owner || account !== owner || guest) return;
+    const payload = JSON.stringify(body);
     const result = await fetch('/api/account', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Account': owner },
-      body: JSON.stringify(body),
-      keepalive: JSON.stringify(body).length < 32000,
+      body: payload,
+      keepalive: payload.length < 32000,
     });
     if (!result.ok) throw Error();
   }).catch(() => {

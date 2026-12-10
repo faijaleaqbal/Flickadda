@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HeroSlide } from '@/types/nextmax';
 import { FavoriteIcon, InfoIcon, PlayArrowIcon } from './icons';
-import { MediaImage } from './MediaImage';
+import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 
 interface HeroCarouselProps {
@@ -32,8 +32,9 @@ function HeroTitle({
   isActive: boolean;
   eager: boolean;
 }) {
+  const safeLogoUrl = isSafeImageUrl(logoPath) ? logoPath : null;
   const [logoStatus, setLogoStatus] = useState<'loading' | 'ready' | 'error'>(
-    logoPath ? 'loading' : 'error'
+    safeLogoUrl ? 'loading' : 'error'
   );
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -46,7 +47,7 @@ function HeroTitle({
     syncLogoComplete(imgRef.current);
   }, [syncLogoComplete]);
 
-  const showLogoImg = Boolean(logoPath) && logoStatus !== 'error';
+  const showLogoImg = Boolean(safeLogoUrl) && logoStatus !== 'error';
   const logoReady = showLogoImg && logoStatus === 'ready';
 
   /*
@@ -56,16 +57,17 @@ function HeroTitle({
    */
   const titleInner = (
     <>
-      {showLogoImg && (
+      {showLogoImg && safeLogoUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           ref={imgRef}
-          src={logoPath ?? undefined}
+          src={safeLogoUrl}
           alt=""
           aria-hidden="true"
           className={`home-hero-logo${logoReady ? '' : ' home-hero-logo-loading'}`}
           loading={eager ? 'eager' : 'lazy'}
           fetchPriority={eager ? 'high' : undefined}
+          decoding="async"
           onLoad={(event) =>
             setLogoStatus(event.currentTarget.naturalWidth > 0 ? 'ready' : 'error')
           }
@@ -99,17 +101,21 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
-  const safeSlides = slides.length > 0 ? slides : [];
-  const currentSlide = safeSlides[activeIndex];
+  const safeSlides = Array.isArray(slides) ? slides : [];
+  const safeIndex = safeSlides.length > 0 ? Math.min(activeIndex, safeSlides.length - 1) : 0;
+  const currentSlide = safeSlides[safeIndex];
 
   useEffect(() => {
     if (currentSlide?.ambientColor) {
       setAmbientColor(currentSlide.ambientColor);
     }
+  }, [currentSlide?.ambientColor, setAmbientColor]);
+
+  useEffect(() => {
     return () => {
       setAmbientColor('#7c3aed');
     };
-  }, [currentSlide?.ambientColor, setAmbientColor]);
+  }, [setAmbientColor]);
 
   useEffect(() => {
     if (safeSlides.length <= 1 || paused) return;
@@ -119,7 +125,9 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
     if (prefersReduced) return;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % safeSlides.length);
+      if (document.visibilityState === 'visible') {
+        setActiveIndex((prev) => (prev + 1) % safeSlides.length);
+      }
     }, 6000);
 
     return () => window.clearInterval(timer);
@@ -161,10 +169,10 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
       <div className="hero-viewport">
         <div
           className="hero-track"
-          style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
+          style={{ transform: `translate3d(-${safeIndex * 100}%, 0, 0)` }}
         >
           {safeSlides.map((slide, index) => {
-            const isHidden = index !== activeIndex;
+            const isHidden = index !== safeIndex;
             const eager = index === 0 || !isHidden;
             const runtimeLabel = formatRuntime(slide.runtime);
             const liked = isLiked(slide.id, slide.type);
@@ -300,14 +308,14 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 type="button"
                 role="tab"
                 className="hero-dot"
-                aria-selected={index === activeIndex}
+                aria-selected={index === safeIndex}
                 aria-label={`Slide ${index + 1}: ${slide.title}`}
                 onClick={() => setActiveIndex(index)}
               />
             ))}
           </div>
           <span className="hero-counter">
-            {activeIndex + 1} / {safeSlides.length}
+            {safeIndex + 1} / {safeSlides.length}
           </span>
         </div>
       )}

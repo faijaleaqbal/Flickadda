@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
 import {
-  appOrigin,
   authenticatePasswordUser,
+  isHttpsRequest,
   isSameOriginPost,
+  normalizeUsername,
   rateLimited,
   registerPasswordUser,
   setSessionCookies,
+  validUsername,
 } from '@/lib/account.server';
+import { readBoundedText } from '@/lib/httpCache';
 
 export async function POST(request: Request) {
   if (!isSameOriginPost(request) || request.headers.get('x-flickadda-login') !== '1') {
@@ -16,9 +19,13 @@ export async function POST(request: Request) {
   if (rateLimited('password:' + (ip || 'shared'), ip ? 15 : 120)) {
     return NextResponse.json({ error: 'Too many attempts. Try again in a minute.' }, { status: 429, headers: { 'Retry-After': '60' } });
   }
+  const bounded = await readBoundedText(request, 8192);
+  if (!bounded.ok) {
+    return NextResponse.json({ error: 'Request too large.' }, { status: 413 });
+  }
   let body: { mode?: unknown; username?: unknown; password?: unknown };
   try {
-    body = await request.json();
+    body = JSON.parse(bounded.text);
   } catch {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
@@ -30,6 +37,11 @@ export async function POST(request: Request) {
   const username = typeof body.username === 'string' ? body.username : '';
   const password = typeof body.password === 'string' ? body.password : '';
 
+  const normalized = normalizeUsername(username);
+  if (validUsername(normalized) && rateLimited('password-user:' + normalized, 15)) {
+    return NextResponse.json({ error: 'Too many attempts. Try again in a minute.' }, { status: 429, headers: { 'Retry-After': '60' } });
+  }
+
   const result = mode === 'register'
     ? registerPasswordUser(username, password)
     : authenticatePasswordUser(username, password);
@@ -39,6 +51,6 @@ export async function POST(request: Request) {
   }
 
   const response = NextResponse.json({ ok: true });
-  setSessionCookies(response, result.subject, appOrigin(request).startsWith('https:'));
+  setSessionCookies(response, result.subject, isHttpsRequest(request));
   return response;
 }

@@ -66,7 +66,7 @@ export interface ContactNoticeRecord extends ValidatedContactSubmission {
 }
 
 const VALID_CATEGORIES = new Set<ContactCategory>(['general', 'catalogue', 'privacy', 'dmca']);
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
 const env = (value: string | undefined): string => value?.trim() ?? '';
 

@@ -1,13 +1,42 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
+import { getMediaItem } from '@/data/catalog';
+import { resolveEpisodeRuntime } from '@/data/catalogDetails';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
 import { parseTitleSegment, slugForTitle, titlePath } from '@/lib/slug';
-import type { MediaType } from '@/types/nextmax';
+import type { MediaType, RecommendationItem, TitleDetail } from '@/types/nextmax';
 import { TitleDetailClient } from './TitleDetailClient';
 
 function fallbackDescription(title: string): string {
   return `Explore ${title} on FlickAdda: cast, release details, genres and related titles.`;
+}
+
+function enrichRecommendationPosters(items: RecommendationItem[]): RecommendationItem[] {
+  return items.map((rec) => ({
+    ...rec,
+    posterPath: rec.posterPath ?? getMediaItem(rec.type, rec.id)?.posterPath ?? null,
+  }));
+}
+
+function prepareDetailForClient(detail: TitleDetail): TitleDetail {
+  return {
+    ...detail,
+    recommendations: enrichRecommendationPosters(detail.recommendations),
+    collection: detail.collection
+      ? {
+          ...detail.collection,
+          items: enrichRecommendationPosters(detail.collection.items),
+        }
+      : undefined,
+    seasons: detail.seasons.map((season) => ({
+      ...season,
+      episodes: season.episodes.map((ep) => ({
+        ...ep,
+        runtime: resolveEpisodeRuntime(detail, ep),
+      })),
+    })),
+  };
 }
 
 export async function titleRouteMetadata(type: MediaType, segment: string): Promise<Metadata> {
@@ -56,7 +85,7 @@ export async function TitleRoutePage({
           ...(detail.posterPath && { image: new URL(detail.posterPath, SITE_ORIGIN).href }),
         }}
       />
-      <TitleDetailClient detail={detail} />
+      <TitleDetailClient detail={prepareDetailForClient(detail)} />
     </>
   );
 }

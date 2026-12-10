@@ -26,11 +26,6 @@ function normalize(value: string): string {
     .trim();
 }
 
-function tokens(value: string): string[] {
-  const normalized = normalize(value);
-  return normalized ? normalized.split(' ') : [];
-}
-
 function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -60,14 +55,45 @@ export function similarity(a: string, b: string): number {
   return Math.max(0, 1 - levenshtein(left, right) / longest);
 }
 
-function bestTokenSimilarity(query: string, title: string): number {
-  const queryTokens = tokens(query);
-  const titleTokens = tokens(title);
+interface NormalizedItemIndex {
+  rawTitle: string;
+  titleNorm: string;
+  titleTokens: string[];
+  secondaryNorm: string;
+}
+
+const itemIndexCache = new WeakMap<MediaItem, NormalizedItemIndex>();
+
+function getNormalizedItem(item: MediaItem): NormalizedItemIndex {
+  const cached = itemIndexCache.get(item);
+  if (cached && cached.rawTitle === item.title) {
+    return cached;
+  }
+  const titleNorm = normalize(item.title);
+  const entry: NormalizedItemIndex = {
+    rawTitle: item.title,
+    titleNorm,
+    titleTokens: titleNorm ? titleNorm.split(' ') : [],
+    secondaryNorm: normalize(
+      [item.tagline, item.genres.join(' '), String(item.year)].filter(Boolean).join(' ')
+    ),
+  };
+  itemIndexCache.set(item, entry);
+  return entry;
+}
+
+function bestTokenSimilarityFromTokens(queryTokens: string[], titleTokens: string[]): number {
   if (queryTokens.length === 0 || titleTokens.length === 0) return 0;
   let best = 0;
   for (const qt of queryTokens) {
     for (const tt of titleTokens) {
-      const whole = similarity(qt, tt);
+      let whole = 0;
+      if (qt === tt) {
+        whole = 1;
+      } else {
+        const longest = Math.max(qt.length, tt.length);
+        whole = longest > 0 ? Math.max(0, 1 - levenshtein(qt, tt) / longest) : 0;
+      }
       const prefix = tt.startsWith(qt) || qt.startsWith(tt)
         ? Math.min(qt.length, tt.length) / Math.max(qt.length, tt.length)
         : 0;
@@ -77,30 +103,30 @@ function bestTokenSimilarity(query: string, title: string): number {
   return best;
 }
 
-function scoreItem(item: MediaItem, query: string): number {
-  const normalizedQuery = normalize(query);
+function scoreItemPrepared(
+  item: MediaItem,
+  normalizedQuery: string,
+  queryTokens: string[]
+): number {
   if (!normalizedQuery) return 0;
 
-  const title = normalize(item.title);
+  const indexed = getNormalizedItem(item);
+  const title = indexed.titleNorm;
   if (title === normalizedQuery) return 1000;
   if (title.startsWith(normalizedQuery)) {
     return 850 + Math.min(80, (normalizedQuery.length / Math.max(1, title.length)) * 80);
   }
   if (title.includes(normalizedQuery)) return 700;
 
-  const queryTokens = tokens(query);
-  const titleTokens = tokens(item.title);
+  const titleTokens = indexed.titleTokens;
   if (queryTokens.length > 0 && queryTokens.every((qt) => titleTokens.some((tt) => tt.startsWith(qt)))) {
     return 600;
   }
 
-  const fuzzy = bestTokenSimilarity(query, item.title);
+  const fuzzy = bestTokenSimilarityFromTokens(queryTokens, titleTokens);
   if (fuzzy >= 0.72) return 300 + fuzzy * 150;
 
-  const secondary = normalize(
-    [item.tagline, item.genres.join(' '), String(item.year)].filter(Boolean).join(' ')
-  );
-  if (secondary.includes(normalizedQuery)) return 120;
+  if (indexed.secondaryNorm.includes(normalizedQuery)) return 120;
 
   return 0;
 }
@@ -131,9 +157,23 @@ function filterItems(items: MediaItem[], options: SearchOptions): MediaItem[] {
 }
 
 function closestTitle(items: MediaItem[], query: string): string | null {
+  const normalizedQuery = normalize(query);
+  if (!normalizedQuery) return null;
+  const queryTokens = normalizedQuery.split(' ');
   let best: { title: string; score: number } | null = null;
   for (const item of items) {
-    const score = Math.max(similarity(query, item.title), bestTokenSimilarity(query, item.title));
+    const indexed = getNormalizedItem(item);
+    const titleNorm = indexed.titleNorm;
+    let whole = 0;
+    if (titleNorm) {
+      if (normalizedQuery === titleNorm) {
+        whole = 1;
+      } else {
+        const longest = Math.max(normalizedQuery.length, titleNorm.length);
+        whole = Math.max(0, 1 - levenshtein(normalizedQuery, titleNorm) / longest);
+      }
+    }
+    const score = Math.max(whole, bestTokenSimilarityFromTokens(queryTokens, indexed.titleTokens));
     if (score >= 0.62 && (!best || score > best.score)) {
       best = { title: item.title, score };
     }
@@ -143,10 +183,17 @@ function closestTitle(items: MediaItem[], query: string): string | null {
 
 function rankedHits(items: MediaItem[], query: string, options: SearchOptions) {
   const pool = filterItems(items, options);
-  const hits = pool
-    .map((item) => ({ item, score: scoreItem(item, query) }))
-    .filter(({ score }) => score > 0)
-    .sort(compareHits);
+  const normalizedQuery = normalize(query);
+  if (!normalizedQuery) {
+    return { pool, hits: [] as Array<{ item: MediaItem; score: number }>, strong: [] as Array<{ item: MediaItem; score: number }> };
+  }
+  const queryTokens = normalizedQuery.split(' ');
+  const hits: Array<{ item: MediaItem; score: number }> = [];
+  for (const item of pool) {
+    const score = scoreItemPrepared(item, normalizedQuery, queryTokens);
+    if (score > 0) hits.push({ item, score });
+  }
+  hits.sort(compareHits);
   const strong = hits.filter(({ score }) => score >= 600);
   return { pool, hits, strong };
 }
@@ -184,18 +231,20 @@ export function searchCatalogue(
     return { items: [], total: 0, query: trimmed, suggestions: [], didYouMean: null };
   }
 
-  const { hits, strong } = rankedHits(items, trimmed, options);
+  const { pool, hits, strong } = rankedHits(items, trimmed, options);
   const chosen = strong.length > 0 ? strong : hits;
   const total = chosen.length;
   const limit = options.limit ?? 60;
   const resultItems = chosen.slice(0, limit).map(({ item }) => item);
   const hasStrong = strong.length > 0;
+  const suggestionSource = hasStrong ? strong : hits.filter(({ score }) => score >= 300);
+  const suggestions = suggestionSource.slice(0, options.limit ?? 8).map(({ item }) => item.title);
 
   return {
     items: resultItems,
     total,
     query: trimmed,
-    suggestions: getSearchSuggestions(items, trimmed, options),
-    didYouMean: hasStrong ? null : closestTitle(filterItems(items, options), trimmed),
+    suggestions,
+    didYouMean: hasStrong ? null : closestTitle(pool, trimmed),
   };
 }

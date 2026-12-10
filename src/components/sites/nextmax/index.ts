@@ -11,5 +11,5 @@ export { ProfileGate } from './ProfileGate';
 export { ProfileProvider, useProfile } from './ProfileProvider';
 export { SiteFooter } from './SiteFooter';
 export { SiteHeader } from './SiteHeader';
-export { TitleModal, type TitleModalTarget } from './TitleModal';
+export type { TitleModalTarget } from './TitleModal';
 export { WatchShelf } from './WatchShelf';

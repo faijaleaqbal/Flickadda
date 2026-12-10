@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AVATAR_STYLES, UI_LOCALES, buildAvatarUrl } from '@/data/avatars';
@@ -20,12 +21,18 @@ interface ProfileGateProps {
 type GalleryFilter = 'All' | AvatarStyleCategory;
 
 function sanitizeNextPath(raw: string | undefined): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
   if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
   const base = 'https://flickadda.invalid';
-  const target = new URL(raw, base);
-  if (target.origin !== base || target.pathname === '/profiles') return '/';
-  return target.pathname + target.search + target.hash;
+  try {
+    const target = new URL(raw, base);
+    if (target.origin !== base || /^\/{2,}/.test(target.pathname) || target.pathname === '/profiles') {
+      return '/';
+    }
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return '/';
+  }
 }
 
 export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
@@ -109,7 +116,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
       >
         <div className="profile-entry-top">
           <span className="profile-entry-brand">
-            <img
+            <Image
               src="/assets/brand/flickadda-mark.svg"
               alt="FlickAdda"
               width={42}
@@ -148,7 +155,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
                 onClick={() => selectProfile(profile.id)}
               >
                 <span className="profile-entry-avatar">
-                  <img
+                  <Image
                     src={buildAvatarUrl(profile.avatarSeed, profile.avatarStyle)}
                     alt={profile.name}
                     width={92}
@@ -229,7 +236,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
               aria-expanded={showGallery}
               onClick={() => setShowGallery((prev) => !prev)}
             >
-              <img
+              <Image
                 src={buildAvatarUrl(
                   activeProfile.avatarSeed,
                   activeProfile.avatarStyle
@@ -315,7 +322,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
                       )
                     }
                   >
-                    <img
+                    <Image
                       src={buildAvatarUrl(previewSeed, style.id)}
                       alt={style.name}
                       width={56}

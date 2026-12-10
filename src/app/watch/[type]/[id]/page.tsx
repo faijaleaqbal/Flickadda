@@ -23,7 +23,7 @@ export async function generateMetadata({
   const parsed = parseWatchParams(type, id);
   if (!parsed) return { title: 'Player Not Found' };
 
-  const detail = await resolveTitleDetail(parsed.type, parsed.id);
+  const detail = await resolveTitleDetail(parsed.type, parsed.id, false);
   if (!detail) return { title: 'Player Not Found' };
 
   return {
@@ -43,7 +43,7 @@ export default async function WatchPage({
   const parsed = parseWatchParams(type, id);
   if (!parsed) notFound();
 
-  const detail = await resolveTitleDetail(parsed.type, parsed.id);
+  const detail = await resolveTitleDetail(parsed.type, parsed.id, false);
   if (!detail) notFound();
 
   let season = 1;
@@ -63,10 +63,26 @@ export default async function WatchPage({
     episode = matchedEpisode.episodeNumber;
   }
 
+  if (detail.type === 'tv' && !detail.seasons.length) {
+    const requestedSeason = resolvedSearch.season ?? '1';
+    const requestedEpisode = resolvedSearch.episode ?? '1';
+    if (typeof requestedSeason !== 'string' || typeof requestedEpisode !== 'string' ||
+      !/^[1-9]\d{0,4}$/.test(requestedSeason) || !/^[1-9]\d{0,4}$/.test(requestedEpisode)) notFound();
+    season = Number(requestedSeason);
+    episode = Number(requestedEpisode);
+  }
+
   return (
     <WatchPlayerClient
       key={`${detail.type}:${detail.id}:${season}:${episode}`}
-      detail={detail}
+      detail={{
+        type: detail.type, id: detail.id, title: detail.title, releaseDate: detail.releaseDate,
+        status: detail.status, ambientColor: detail.ambientColor,
+        seasons: detail.seasons.map(s => ({
+          seasonNumber: s.seasonNumber,
+          episodes: s.seasonNumber === season ? s.episodes : s.episodes.slice(0, 1),
+        })),
+      }}
       season={season}
       episode={episode}
     />

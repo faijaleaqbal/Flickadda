@@ -1,4 +1,4 @@
-import type { MediaItem, TitleDetail } from '../types/nextmax';
+import type { MediaItem, MediaType, SeasonData, TitleDetail } from '../types/nextmax';
 
 export const LIVE_MOVIE_STATUS = 'Catalogue listing';
 export const MOVIE_REFRESH_INTERVAL = 300_000;
@@ -37,7 +37,7 @@ function posterUrl(input: unknown): string | null {
     ? input : null;
 }
 
-export function normalizeLiveMovie(input: unknown): MediaItem | null {
+export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): MediaItem | null {
   const row = record(input);
   if (!row) return null;
   const id = positiveInt(row.tmdb_id, 100_000_000);
@@ -51,7 +51,7 @@ export function normalizeLiveMovie(input: unknown): MediaItem | null {
     ? Number(row.imdb_rating) : NaN;
   return {
     id,
-    type: 'movie',
+    type,
     title: !row.year && suffix ? title.slice(0, suffix.index).trim() || title : title,
     overview: '',
     tagline: '',
@@ -64,7 +64,8 @@ export function normalizeLiveMovie(input: unknown): MediaItem | null {
     genres: [],
     status: LIVE_MOVIE_STATUS,
     originalLanguage: '',
-    posterPath: posterUrl(row.poster),
+    posterPath: posterUrl(row.poster) ?? (!row.poster && typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)
+      ? `https://images.metahub.space/poster/medium/${row.imdb_id}/img` : null),
     backdropPath: null,
     logoPath: null,
     ambientColor: '#7c3aed',
@@ -75,14 +76,14 @@ export function normalizeLiveMovie(input: unknown): MediaItem | null {
   };
 }
 
-export function normalizeLiveMoviePage(input: unknown, page: number, now = new Date()): LiveMoviePage | null {
+export function normalizeLiveMoviePage(input: unknown, page: number, now = new Date(), type: MediaType = 'movie'): LiveMoviePage | null {
   const data = record(input);
   if (!data || !Array.isArray(data.result)) return null;
   const totalPages = positiveInt(data.pages, Number.MAX_SAFE_INTEGER);
   if (!totalPages) return null;
   const byId = new Map<number, MediaItem>();
   for (const row of data.result.slice(0, 50)) {
-    const entry = normalizeLiveMovie(row);
+    const entry = normalizeLiveMovie(row, type);
     if (entry && !byId.has(entry.id)) byId.set(entry.id, entry);
   }
   return {
@@ -94,9 +95,28 @@ export function normalizeLiveMoviePage(input: unknown, page: number, now = new D
   };
 }
 
-export function normalizeLiveMovieDetail(input: unknown, id: number): TitleDetail | null {
+export function normalizeLiveMovieDetail(input: unknown, id: number, type: MediaType = 'movie'): TitleDetail | null {
   const row = record(input);
-  const item = normalizeLiveMovie(input);
-  if (!row || row.status_code !== 200 || row.type !== 'movie' || !item || item.id !== id) return null;
-  return { ...item, cast: [], directors: [], creators: [], recommendations: [], seasons: [], collection: null };
+  const item = normalizeLiveMovie(input, type);
+  if (!row || row.status_code !== 200 || row.type !== type || !item || item.id !== id) return null;
+  const seasons: SeasonData[] = [];
+  if (type === 'tv' && Array.isArray(row.seasons)) {
+    for (const raw of row.seasons.slice(0, 200)) {
+      const season = record(raw);
+      const number = positiveInt(season?.season, 1000);
+      const first = positiveInt(season?.first_episode, 100_000);
+      const last = positiveInt(season?.last_episode, 100_000);
+      const count = positiveInt(season?.episodes, 10000);
+      if (!number || !first || !last || !count || last < first) continue;
+      // A sparse range only establishes the two endpoints.
+      const numbers = last - first + 1 === count
+        ? Array.from({ length: count }, (_, i) => first + i)
+        : [...new Set([first, last])];
+      seasons.push({ seasonNumber: number, name: `Season ${number}`, episodeCount: count, airDate: '',
+        episodes: numbers.map(n => ({ id: n, seasonNumber: number, episodeNumber: n,
+          name: `Episode ${n}`, overview: '', airDate: '', runtime: null, stillPath: null })),
+      });
+    }
+  }
+  return { ...item, cast: [], directors: [], creators: [], recommendations: [], seasons, collection: null };
 }

@@ -13,7 +13,21 @@ interface LoginOptionsProps {
   next: string;
 }
 
+function sanitizeNextPath(raw: string | undefined): string {
+  if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
+  if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
+  const base = 'https://flickadda.invalid';
+  try {
+    const target = new URL(raw, base);
+    if (target.origin !== base || /^\/{2,}/.test(target.pathname)) return '/';
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return '/';
+  }
+}
+
 export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) {
+  const safeNext = sanitizeNextPath(next);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -48,7 +62,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
       if (response.ok) {
         // The auth endpoint sets a session cookie. Reload the document to discard the signed-out router cache.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        location.assign('/profiles?next=' + encodeURIComponent(next));
+        location.assign('/profiles?next=' + encodeURIComponent(safeNext));
         return;
       }
       const data = await response.json().catch(() => null);
@@ -74,7 +88,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
         headers: { 'X-FlickAdda-Login': '1' },
       });
       if (response.ok) {
-        location.assign(next || '/');
+        location.assign(safeNext);
         return;
       }
       setError('Could not start guest session. Please try again.');
@@ -181,7 +195,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
       </div>}
 
       {clientId && <div className="login-google-wrap">
-        <GoogleLogin clientId={clientId} next={next} />
+        <GoogleLogin clientId={clientId} next={safeNext} />
       </div>}
 
       {allowGuest && <button

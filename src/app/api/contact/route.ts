@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { NextRequest, NextResponse } from 'next/server';
+import { readBoundedBuffer } from '@/lib/httpCache';
 import {
   buildNoticeRecord,
   formatNoticeEmail,
@@ -18,34 +19,50 @@ import {
 
 export const runtime = 'nodejs';
 
+const MAX_CONTACT_BODY_BYTES = 65_536;
+
 const DELIVERY_ERROR_MESSAGE =
   'Unable to deliver your message right now. Please try again or email us directly.';
 
 type RawInput = Record<string, unknown>;
 
-async function readRawInput(request: NextRequest): Promise<RawInput> {
-  const contentType = request.headers.get('content-type') ?? '';
+async function readRawInput(request: NextRequest): Promise<{ ok: true; data: RawInput } | { ok: false; status: 413 }> {
+  const bounded = await readBoundedBuffer(request, MAX_CONTACT_BODY_BYTES);
+  if (!bounded.ok) return bounded;
+
+  const contentType = (request.headers.get('content-type') ?? '').toLowerCase();
   if (contentType.includes('application/json')) {
-    const body: unknown = await request.json().catch(() => null);
-    if (body && typeof body === 'object' && !Array.isArray(body)) {
-      return body as RawInput;
+    try {
+      const body: unknown = JSON.parse(new TextDecoder().decode(bounded.buffer));
+      if (body && typeof body === 'object' && !Array.isArray(body)) {
+        return { ok: true, data: body as RawInput };
+      }
+    } catch {
+      return { ok: true, data: {} };
     }
-    return {};
+    return { ok: true, data: {} };
   }
 
-  const form = await request.formData().catch(() => null);
-  if (!form) return {};
+  const form = await new Response(bounded.buffer, {
+    headers: contentType ? { 'content-type': contentType } : undefined,
+  })
+    .formData()
+    .catch(() => null);
+  if (!form) return { ok: true, data: {} };
 
   return {
-    name: form.get('name'),
-    email: form.get('email'),
-    category: form.get('category'),
-    topic: form.get('topic'),
-    subject: form.get('subject'),
-    title: form.get('title'),
-    url: form.get('url'),
-    referenceUrl: form.get('referenceUrl'),
-    message: form.get('message'),
+    ok: true,
+    data: {
+      name: form.get('name'),
+      email: form.get('email'),
+      category: form.get('category'),
+      topic: form.get('topic'),
+      subject: form.get('subject'),
+      title: form.get('title'),
+      url: form.get('url'),
+      referenceUrl: form.get('referenceUrl'),
+      message: form.get('message'),
+    },
   };
 }
 
@@ -75,6 +92,7 @@ async function deliverWebhook(endpoint: string, notice: ContactNoticeRecord): Pr
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(notice),
+    redirect: 'error',
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
@@ -162,6 +180,10 @@ async function sendSmtpCommand(
 }
 
 async function deliverSmtp(smtp: SmtpConfig, notice: ContactNoticeRecord): Promise<void> {
+  if (/[<>\r\n\0]/.test(smtp.from) || /[<>\r\n\0]/.test(smtp.to)) {
+    throw new Error('Invalid SMTP envelope address');
+  }
+
   const connectPlain = () =>
     new Promise<net.Socket>((resolve, reject) => {
       const sock = net.connect({ host: smtp.host, port: smtp.port }, () => resolve(sock));
@@ -179,9 +201,9 @@ async function deliverSmtp(smtp: SmtpConfig, notice: ContactNoticeRecord): Promi
     });
 
   let socket: net.Socket | tls.TLSSocket = smtp.secure ? await connectTls() : await connectPlain();
+  let reader = createSmtpReader(socket);
 
   try {
-    let reader = createSmtpReader(socket);
     const greeting = await reader.readResponse();
     if (greeting.code !== 220) {
       throw new Error(`SMTP greeting status ${greeting.code}`);
@@ -211,6 +233,7 @@ async function deliverSmtp(smtp: SmtpConfig, notice: ContactNoticeRecord): Promi
     await sendSmtpCommand(socket, reader, `${rawMessage}\r\n.`, [250]);
     await sendSmtpCommand(socket, reader, 'QUIT', [221]).catch(() => undefined);
   } finally {
+    reader.detach();
     socket.destroy();
   }
 }
@@ -233,7 +256,14 @@ export async function POST(request: NextRequest) {
     accept.includes('text/html') &&
     !accept.includes('application/json');
 
-  const raw = await readRawInput(request);
+  const input = await readRawInput(request);
+  if (!input.ok) {
+    if (expectsHtmlRedirect) {
+      return redirectToContact({ error: 'missing', category: 'general' });
+    }
+    return NextResponse.json({ ok: false, error: 'Request payload is too large.' }, { status: 413 });
+  }
+  const raw = input.data;
   const validation = validateContactSubmission(raw);
 
   if (!validation.ok) {
@@ -270,12 +300,10 @@ export async function POST(request: NextRequest) {
   const smtp = getSmtpConfig();
 
   try {
-    if (endpoint) {
-      await deliverWebhook(endpoint, notice);
-    }
-    if (smtp.configured) {
-      await deliverSmtp(smtp, notice);
-    }
+    const tasks: Promise<void>[] = [];
+    if (endpoint) tasks.push(deliverWebhook(endpoint, notice));
+    if (smtp.configured) tasks.push(deliverSmtp(smtp, notice));
+    if (tasks.length > 0) await Promise.all(tasks);
   } catch (error) {
     console.error('[contact] external delivery failed', error);
     if (expectsHtmlRedirect) {

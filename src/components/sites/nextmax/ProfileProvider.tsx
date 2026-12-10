@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import {
   createContext,
   useCallback,
@@ -8,8 +9,10 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { subscribeAccount } from '@/lib/accountClient';
 import {
   DEFAULT_PROFILE,
+  buildProgressKey,
   commitProfileSelection,
   countListsContainingItem,
   createNewProfile,
@@ -19,7 +22,6 @@ import {
   getAllWatchProgress,
   getStoredLocale,
   getStoredProfiles,
-  getWatchProgress,
   getWatchlists,
   getProfileChoice,
   isItemInWatchlist,
@@ -40,7 +42,12 @@ import type {
   WatchlistItem,
 } from '@/types/nextmax';
 import type { ProfileChoice } from '@/lib/profileStorage';
-import { TitleModal, type TitleModalTarget } from './TitleModal';
+import type { TitleModalTarget } from './TitleModal';
+
+const DynamicTitleModal = dynamic(
+  () => import('./TitleModal').then((mod) => mod.TitleModal),
+  { ssr: false }
+);
 
 interface StoreSnapshot {
   hydrated: boolean;
@@ -64,6 +71,7 @@ const SERVER_SNAPSHOT: StoreSnapshot = {
 
 let cachedClientSnapshot: StoreSnapshot | null = null;
 const storeListeners = new Set<() => void>();
+let unsubscribeAccountListener: (() => void) | null = null;
 
 function readClientSnapshot(): StoreSnapshot {
   if (typeof window === 'undefined') return SERVER_SNAPSHOT;
@@ -90,15 +98,22 @@ function emitStoreChange(): void {
 }
 
 function subscribeStore(listener: () => void): () => void {
+  const wasEmpty = storeListeners.size === 0;
   storeListeners.add(listener);
-  const onStorage = () => emitStoreChange();
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', onStorage);
+  if (wasEmpty) {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', emitStoreChange);
+    }
+    unsubscribeAccountListener = subscribeAccount(emitStoreChange);
   }
   return () => {
     storeListeners.delete(listener);
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('storage', onStorage);
+    if (storeListeners.size === 0) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', emitStoreChange);
+      }
+      unsubscribeAccountListener?.();
+      unsubscribeAccountListener = null;
     }
   };
 }
@@ -233,7 +248,7 @@ export function ProfileProvider({
       avatarSeed?: string;
     }) => {
       const current = getStoredProfiles();
-      if (isGuestAccount || current.length >= 3) return current[0];
+      if (isGuestAccount || current.length >= 3) return current[0] ?? DEFAULT_PROFILE;
       const created = createNewProfile({
         name: input.name,
         isKids: input.isKids,
@@ -327,9 +342,19 @@ export function ProfileProvider({
   const getProgressForTitle = useCallback(
     (type: MediaType, id: number, season?: number, episode?: number) => {
       if (isGuestAccount) return null;
-      return getWatchProgress(type, id, season, episode, activeProfile.id);
+      const all = snapshot.watchProgress;
+      const exactKey = buildProgressKey(type, id, season, episode);
+      if (all[exactKey]) return all[exactKey];
+      if (type === 'tv') {
+        const prefix = `tv:${id}:`;
+        const latest = Object.values(all)
+          .filter((entry) => entry && typeof entry.key === 'string' && entry.key.startsWith(prefix))
+          .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        return latest ?? null;
+      }
+      return null;
     },
-    [activeProfile.id, isGuestAccount]
+    [snapshot.watchProgress, isGuestAccount]
   );
 
   const recordProgress = useCallback(
@@ -422,11 +447,12 @@ export function ProfileProvider({
   return (
     <ProfileContext.Provider value={value}>
       {children}
-      <TitleModal
-        target={modalTarget}
-        onClose={closeTitleModal}
-        onSelectTitle={(nextTarget) => setModalTarget(nextTarget)}
-      />
+      {modalTarget ? (
+        <DynamicTitleModal
+          target={modalTarget}
+          onClose={closeTitleModal}
+        />
+      ) : null}
     </ProfileContext.Provider>
   );
 }

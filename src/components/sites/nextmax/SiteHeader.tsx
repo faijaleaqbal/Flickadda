@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -50,8 +51,18 @@ export function SiteHeader() {
         el.open = false;
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const el = detailsRef.current;
+      if (event.key === 'Escape' && el && el.open) {
+        el.open = false;
+      }
+    };
     document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleCreateProfile = (event: React.FormEvent) => {
@@ -64,14 +75,14 @@ export function SiteHeader() {
   };
 
   const quickAvatars = AVATAR_STYLES.slice(20, 32);
-  const displayName = activeProfile.name;
+  const displayName = activeProfile?.name || 'Profile';
 
   return (
     <header className="site-header" data-solid={isSolid ? 'true' : 'false'}>
       <div className="header-inner">
         <Link href="/" className="brand brand-logo-only" aria-label="Home">
           <span className="brand-mark">
-            <img
+            <Image
               src="/assets/brand/flickadda-mark.svg"
               alt="FlickAdda"
               width={40}
@@ -103,7 +114,7 @@ export function SiteHeader() {
             className="profile-menu-trigger"
             aria-label={`Profile menu for ${displayName}`}
           >
-            <img
+            <Image
               src={buildAvatarUrl(
                 activeProfile.avatarSeed,
                 activeProfile.avatarStyle
@@ -156,7 +167,7 @@ export function SiteHeader() {
                       onClick={() => selectProfile(profile.id)}
                     >
                       <span className="profile-mini-avatar-wrap">
-                        <img
+                        <Image
                           src={buildAvatarUrl(
                             profile.avatarSeed,
                             profile.avatarStyle
@@ -182,7 +193,15 @@ export function SiteHeader() {
             )}
 
             {!isGuestAccount && (
-              <Link href="/my-list#history" className="profile-menu-manage">Watch history</Link>
+              <Link
+                href="/my-list#history"
+                className="profile-menu-manage"
+                onClick={() => {
+                  if (detailsRef.current) detailsRef.current.open = false;
+                }}
+              >
+                Watch history
+              </Link>
             )}
             <form
               method="post"
@@ -220,7 +239,7 @@ export function SiteHeader() {
                           )
                         }
                       >
-                        <img
+                        <Image
                           src={buildAvatarUrl(
                             activeProfile.avatarSeed === 'flickadda-default'
                               ? style.id

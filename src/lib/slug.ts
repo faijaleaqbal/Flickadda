@@ -30,9 +30,12 @@ export interface ParsedTitleSegment {
 }
 
 export function parseTitleSegment(segment: string): ParsedTitleSegment | null {
-  const match = /^([1-9]\d*)(?:-(.+))?$/.exec(segment);
-  if (!match) return null;
-  const id = Number(match[1]);
+  const dash = segment.indexOf('-');
+  const rawId = dash === -1 ? segment : segment.slice(0, dash);
+  const slug = dash === -1 ? '' : segment.slice(dash + 1);
+  if (dash !== -1 && slug.length === 0) return null;
+  if (!/^[1-9]\d*$/.test(rawId)) return null;
+  const id = Number(rawId);
   if (!Number.isSafeInteger(id)) return null;
-  return { id, slug: match[2] ?? '', isCanonical: Boolean(match[2]) };
+  return { id, slug, isCanonical: slug.length > 0 };
 }

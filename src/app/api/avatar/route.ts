@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AVATAR_STYLES } from '@/data/avatars';
+import { BoundedTtlCache, computeEtag, etagMatches } from '@/lib/serverCache';
+
+const STYLE_CATEGORY_MAP = new Map(AVATAR_STYLES.map((item) => [item.id, item.category]));
+const avatarCache = new BoundedTtlCache<{ svg: string; etag: string }>({
+  maxSize: 256,
+  defaultTtlMs: 24 * 3600_000,
+});
 
 function hashSeed(input: string): number {
   let hash = 2166136261;
@@ -190,28 +197,44 @@ function renderCharacterSvg(style: string, rng: () => number, palette: readonly 
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
-  const seed = searchParams.get('seed')?.trim() || 'flickadda-default';
-  const style = searchParams.get('style')?.trim() || 'lorelei';
+  const seed = (searchParams.get('seed')?.trim() || 'flickadda-default').slice(0, 100);
+  const style = (searchParams.get('style')?.trim() || 'lorelei').slice(0, 64);
+  const cacheKey = `${style}\0${seed}`;
 
-  const rng = createRng(`${style}:${seed}`);
-  const palette = PALETTES[Math.floor(rng() * PALETTES.length)] ?? PALETTES[0];
-  const styleMeta = AVATAR_STYLES.find((item) => item.id === style);
-  const category = styleMeta?.category ?? 'Characters';
+  let entry = avatarCache.get(cacheKey);
+  if (!entry) {
+    const rng = createRng(`${style}:${seed}`);
+    const palette = PALETTES[Math.floor(rng() * PALETTES.length)] ?? PALETTES[0];
+    const category = STYLE_CATEGORY_MAP.get(style) ?? 'Characters';
 
-  let svg: string;
-  if (category === 'Minimalist') {
-    svg = renderMinimalistSvg(seed, style, rng, palette);
-  } else if (category === 'Scenes') {
-    svg = renderScenesSvg(style, rng, palette);
-  } else {
-    svg = renderCharacterSvg(style, rng, palette);
+    let svg: string;
+    if (category === 'Minimalist') {
+      svg = renderMinimalistSvg(seed, style, rng, palette);
+    } else if (category === 'Scenes') {
+      svg = renderScenesSvg(style, rng, palette);
+    } else {
+      svg = renderCharacterSvg(style, rng, palette);
+    }
+    entry = { svg, etag: computeEtag(svg) };
+    avatarCache.set(cacheKey, entry);
   }
 
-  return new NextResponse(svg, {
+  const headers: Record<string, string> = {
+    'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800, immutable',
+    ETag: entry.etag,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  };
+
+  if (etagMatches(request.headers.get('if-none-match'), entry.etag)) {
+    return new NextResponse(null, { status: 304, headers });
+  }
+
+  return new NextResponse(entry.svg, {
     status: 200,
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=86400',
+      ...headers,
     },
   });
 }

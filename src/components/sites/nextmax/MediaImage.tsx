@@ -18,6 +18,24 @@ type MediaImageProps = {
 
 type LoadStatus = 'loading' | 'loaded' | 'failed';
 
+const DEFAULT_DIMENSIONS: Record<NonNullable<MediaImageProps['ratio']>, { width: number; height: number }> = {
+  poster: { width: 200, height: 300 },
+  backdrop: { width: 640, height: 360 },
+  wide: { width: 640, height: 360 },
+  square: { width: 64, height: 64 },
+};
+
+export function isSafeImageUrl(raw: string | null | undefined): raw is string {
+  if (!raw) return false;
+  if (raw.startsWith('/') && !raw.startsWith('//')) return true;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function initials(value: string): string {
   const parts = value
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
@@ -92,6 +110,10 @@ function MediaImageContent({
     );
   }
 
+  const fallbackDims = DEFAULT_DIMENSIONS[ratio];
+  const imgWidth = width ?? fallbackDims.width;
+  const imgHeight = height ?? fallbackDims.height;
+
   return (
     <span
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
@@ -105,8 +127,8 @@ function MediaImageContent({
         ref={imgRef}
         src={src}
         alt={decorative ? '' : alt}
-        width={width}
-        height={height}
+        width={imgWidth}
+        height={imgHeight}
         loading={loading}
         fetchPriority={loading === 'eager' ? 'high' : undefined}
         decoding="async"
@@ -125,7 +147,7 @@ function MediaImageContent({
  * first paint and a branded fallback tile if the artwork is missing or blocked.
  */
 export function MediaImage(props: MediaImageProps) {
-  if (!props.src) {
+  if (!isSafeImageUrl(props.src)) {
     return (
       <MediaFallback
         alt={props.alt}

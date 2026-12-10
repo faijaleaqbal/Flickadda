@@ -2,8 +2,6 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { formatRuntime, getMediaItem } from '@/data/catalog';
-import { resolveEpisodeRuntime } from '@/data/catalogDetails';
 import type { RecommendationItem, TitleDetail } from '@/types/nextmax';
 import {
   formatReleaseDate,
@@ -18,13 +16,21 @@ import { languageLabel } from '@/lib/catalogueFilters';
 import { titlePath } from '@/lib/slug';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
-import { MediaImage } from './MediaImage';
+import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 interface TitleDetailClientProps {
   detail: TitleDetail;
+}
+
+function formatRuntime(minutes: number | null | undefined): string | null {
+  if (!minutes || minutes <= 0) return null;
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hrs === 0) return `${mins}m`;
+  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
 }
 
 function formatDateLabel(dateStr: string | undefined): string {
@@ -42,7 +48,7 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
           className="rec-card"
         >
           <MediaImage
-            src={rec.posterPath ?? getMediaItem(rec.type, rec.id)?.posterPath}
+            src={rec.posterPath}
             alt={rec.title}
             label={rec.title}
             width={118}
@@ -96,7 +102,8 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const categoryHref = detail.isAnime ? '/anime' : detail.type === 'tv' ? '/shows' : '/movies';
   const categoryLabel = detail.isAnime ? 'Anime' : detail.type === 'tv' ? 'Shows' : 'Movies';
   const mediaKindLabel = detail.isAnime ? 'Anime' : detail.type === 'tv' ? 'Series' : 'Film';
-  const showLogo = Boolean(detail.logoPath) && !logoBroken;
+  const showLogo = isSafeImageUrl(detail.logoPath) && !logoBroken;
+  const safeLogoUrl = showLogo ? detail.logoPath ?? undefined : undefined;
   const showLogoReady = showLogo && logoReady;
 
   const episodeCount =
@@ -186,12 +193,13 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 logo is missing or 404s the text is what renders.
               */}
               <h1 data-has-logo={showLogoReady ? 'true' : 'false'}>
-                {showLogo && (
+                {showLogo && safeLogoUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={detail.logoPath ?? undefined}
+                    src={safeLogoUrl}
                     alt=""
                     aria-hidden="true"
+                    decoding="async"
                     className="home-hero-logo"
                     style={{ visibility: showLogoReady ? 'visible' : 'hidden' }}
                     onLoad={() => setLogoReady(true)}
@@ -268,7 +276,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 </>
               )}
 
-              {detail.trailerKey && (
+              {detail.trailerKey && /^[A-Za-z0-9_-]{4,32}$/.test(detail.trailerKey) && (
                 <a
                   href={`https://www.youtube.com/watch?v=${encodeURIComponent(detail.trailerKey)}`}
                   target="_blank"
@@ -412,6 +420,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                         <div className="cast-placeholder" aria-hidden="true">
                           {member.name
                             .split(' ')
+                            .filter(Boolean)
                             .slice(0, 2)
                             .map((part) => part[0] ?? '')
                             .join('')
@@ -463,7 +472,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                     </p>
                   )}
                   {currentSeason.episodes.map((ep) => {
-                    const epRuntime = resolveEpisodeRuntime(detail, ep);
+                    const epRuntime = ep.runtime ?? detail.runtime ?? null;
                     return (
                       <Link
                         key={ep.id}

@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
 import { TitleCardLink } from './TitleCardLink';
 import { CloseIcon, PlayArrowIcon } from './icons';
-import { MediaImage } from './MediaImage';
+import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 
 export interface TitleModalTarget {
@@ -26,7 +26,6 @@ export interface TitleModalTarget {
 interface TitleModalProps {
   target: TitleModalTarget | null;
   onClose: () => void;
-  onSelectTitle: (nextTarget: TitleModalTarget) => void;
 }
 
 type ModalTab = 'overview' | 'cast' | 'more' | 'details';
@@ -47,7 +46,6 @@ function formatDateLabel(dateStr: string | undefined): string {
 export function TitleModal({
   target,
   onClose,
-  onSelectTitle,
 }: TitleModalProps) {
   if (!target) return null;
   return (
@@ -55,7 +53,6 @@ export function TitleModal({
       key={`${target.type}-${target.id}`}
       target={target}
       onClose={onClose}
-      onSelectTitle={onSelectTitle}
     />
   );
 }
@@ -63,11 +60,9 @@ export function TitleModal({
 function TitleModalDialog({
   target,
   onClose,
-  onSelectTitle,
 }: {
   target: TitleModalTarget;
   onClose: () => void;
-  onSelectTitle: (nextTarget: TitleModalTarget) => void;
 }) {
   const {
     isGuestAccount,
@@ -94,7 +89,13 @@ function TitleModalDialog({
     })
       .then((res) => (res.ok ? (res.json() as Promise<TitleDetail>) : null))
       .then((data) => {
-        if (data && !controller.signal.aborted) {
+        if (
+          data &&
+          typeof data === 'object' &&
+          typeof data.id === 'number' &&
+          typeof data.title === 'string' &&
+          !controller.signal.aborted
+        ) {
           setDetail(data);
         }
       })
@@ -154,7 +155,8 @@ function TitleModalDialog({
   const upcoming = isUpcomingItem(current);
   const releaseStatus = getReleaseLabel(current);
   const voteCountLabel = formatVoteCount(current.voteCount);
-  const showLogo = Boolean(current.logoPath) && !logoBroken;
+  const showLogo = isSafeImageUrl(current.logoPath) && !logoBroken;
+  const safeLogoUrl = showLogo ? current.logoPath : undefined;
   const showLogoReady = showLogo && logoReady;
   const savedListCount = getTitleListCount(current.id, current.type);
   const heroBg = current.backdropPath || current.posterPath;
@@ -214,12 +216,13 @@ function TitleModalDialog({
 
           <div className="title-dialog-head">
             <h1 data-has-logo={showLogoReady ? 'true' : 'false'}>
-              {showLogo && (
+              {showLogo && safeLogoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={current.logoPath ?? undefined}
+                  src={safeLogoUrl}
                   alt=""
                   aria-hidden="true"
+                  decoding="async"
                   className="title-dialog-logo"
                   style={{ visibility: showLogoReady ? 'visible' : 'hidden' }}
                   onLoad={() => setLogoReady(true)}
@@ -285,7 +288,7 @@ function TitleModalDialog({
                 </div>
               )}
 
-              {current.trailerKey && (
+              {current.trailerKey && /^[A-Za-z0-9_-]{4,32}$/.test(current.trailerKey) && (
                 <a
                   href={`https://www.youtube.com/watch?v=${encodeURIComponent(
                     current.trailerKey
@@ -472,6 +475,7 @@ function TitleModalDialog({
                         <div className="cast-placeholder" aria-hidden="true">
                           {member.name
                             .split(' ')
+                            .filter(Boolean)
                             .slice(0, 2)
                             .map((part) => part[0] ?? '')
                             .join('')

@@ -188,7 +188,8 @@ export function filterItems(
   today?: string
 ): MediaItem[] {
   if (!hasActiveFilters(filters)) return items;
-  return items.filter((item) => matchesFilters(item, filters, today));
+  const resolvedToday = filters.release ? (today ?? new Date().toISOString().slice(0, 10)) : today;
+  return items.filter((item) => matchesFilters(item, filters, resolvedToday));
 }
 
 export interface PaginatedItems<T> {

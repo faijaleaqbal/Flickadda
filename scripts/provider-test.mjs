@@ -9,9 +9,9 @@ const paths = [
   ['videasy.xyz', '/embed/movie/969681', '/embed/tv/2734/2/3'],
 ];
 
-test('registry contains only the four requested providers and defaults to Nexus', () => {
+test('registry contains only the four requested providers and defaults to Filix', () => {
   assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc', 'videasy']);
-  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'nexus');
+  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'filix');
 });
 
 for (const [index, [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}]] of paths.entries()) {
@@ -27,3 +27,14 @@ for (const [index, [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}]] of 
     }
   });
 }
+
+test('Godzilla Minus Zero opens its own TMDB movie on all four players', async () => {
+  const { getMediaItem } = await import('../src/data/catalog.ts');
+  const item = getMediaItem('movie', 1381071);
+  assert.equal(item.title, 'Godzilla Minus Zero');
+  assert.notEqual(getMediaItem('movie', 1317288)?.title, item.title);
+  for (const provider of STREAM_PROVIDERS) {
+    const url = new URL(buildProviderEmbedUrl(provider, item.type, item.id));
+    assert.ok(url.pathname.endsWith('/movie/1381071'));
+  }
+});

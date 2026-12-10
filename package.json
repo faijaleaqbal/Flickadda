@@ -55,6 +55,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
+    "eslint-plugin-security": "^4.2.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

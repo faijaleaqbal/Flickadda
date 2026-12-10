@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { loadLatestMovies } from '@/lib/movieCatalogue.server';
+import { cachedJsonResponse, toCompactMediaCard } from '@/lib/httpCache';
 import { parseMovieFeedPage } from '@/lib/liveMovies';
+import { loadLatestMovies } from '@/lib/movieCatalogue.server';
 
 export async function GET(request: NextRequest) {
   const values = request.nextUrl.searchParams.getAll('page');
@@ -8,5 +9,9 @@ export async function GET(request: NextRequest) {
   if (page === null) return NextResponse.json({ error: 'Invalid page' }, { status: 400 });
   const result = await loadLatestMovies(page);
   if (!result) return NextResponse.json({ error: 'Live catalogue unavailable' }, { status: 503 });
-  return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
+  return cachedJsonResponse(
+    request,
+    { ...result, items: result.items.map(toCompactMediaCard) },
+    { cacheControl: 'public, max-age=120, stale-while-revalidate=300' }
+  );
 }

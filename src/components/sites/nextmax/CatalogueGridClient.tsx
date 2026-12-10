@@ -1,16 +1,18 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { getCataloguePool, getKidsCatalogue } from '@/data/catalog';
+import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
 import { getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
+import { syncProfileCookies } from '@/lib/profileStorage';
 import {
   buildCatalogueHref,
-  collectFilterOptions,
-  filterItems,
-  paginate,
   type CatalogueFilterState,
+  type FilterOptions,
 } from '@/lib/catalogueFilters';
+import { useSavedTitle } from './useSavedTitle';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { EmptyState } from './EmptyState';
 import { FilterBar } from './FilterBar';
@@ -21,21 +23,27 @@ import { useProfile } from './ProfileProvider';
 
 export type CatalogueCategory = 'movie' | 'tv' | 'anime';
 
-type ListingSort = CatalogueSort;
+export type ListingSort = CatalogueSort | 'library';
 
-interface SortOption {
+export interface SortOption {
   value: ListingSort;
   label: string;
 }
 
-const CATEGORY_CONFIG: Record<
+export interface PagedItems {
+  items: MediaItem[];
+  page: number;
+  totalPages: number;
+  totalItems: number | null;
+}
+
+const CATEGORY_META: Record<
   CatalogueCategory,
   {
     heading: string;
     intro: string;
     basePath: string;
     badge: string;
-    sorts: SortOption[];
   }
 > = {
   movie: {
@@ -43,33 +51,18 @@ const CATEGORY_CONFIG: Record<
     intro: 'Browse films across the catalogue.',
     basePath: '/movies',
     badge: 'FILM',
-    sorts: [
-      { value: 'latest', label: 'LATEST ADDED' },
-      { value: 'popular', label: 'POPULAR' },
-      { value: 'trending', label: 'TRENDING' },
-      { value: 'top', label: 'TOP RATED' },
-    ],
   },
   tv: {
     heading: 'SHOWS',
     intro: 'Browse series across the catalogue.',
     basePath: '/shows',
     badge: 'SERIES',
-    sorts: [
-      { value: 'popular', label: 'POPULAR' },
-      { value: 'trending', label: 'TRENDING' },
-      { value: 'top', label: 'TOP RATED' },
-    ],
   },
   anime: {
     heading: 'ANIME',
     intro: 'Browse anime films and series across the catalogue.',
     basePath: '/anime',
     badge: 'ANIME',
-    sorts: [
-      { value: 'popular', label: 'POPULAR' },
-      { value: 'top', label: 'TOP RATED' },
-    ],
   },
 };
 
@@ -122,8 +115,24 @@ export function PosterGridCard({
   );
 }
 
+function LatestPoster({ item, badgeLabel }: { item: MediaItem; badgeLabel: string }) {
+  const hasMetadata = Boolean(item.posterPath && item.rating !== null && item.year > 0);
+  const card = useSavedTitle(item.type, item.id, hasMetadata);
+  const matches = card && card.title.toLowerCase() === item.title.toLowerCase();
+  const enriched = matches
+    ? {
+        ...item,
+        posterPath: card.posterPath ?? item.posterPath,
+        rating: card.rating ?? item.rating,
+        year: card.year || item.year,
+      }
+    : item;
+  return <PosterGridCard item={enriched} badgeLabel={badgeLabel} />;
+}
+
 const SORT_INTROS: Record<ListingSort, string> = {
-  latest: 'Newest catalogue additions, with titles that have real artwork and audience data shown first.',
+  library: 'Browse the VidSrc title index, updated daily.',
+  latest: 'Recent additions to the VidSrc catalogue.',
   popular: 'Popular titles across the catalogue.',
   trending: 'Trending titles, ranked deterministically from catalogue data.',
   top: 'Top rated titles ranked by a weighted rating with a vote-count threshold.',
@@ -131,36 +140,76 @@ const SORT_INTROS: Record<ListingSort, string> = {
 
 export function CatalogueGridClient({
   category,
-  rawSort,
-  requestedPage,
+  sorts,
+  activeSort,
+  defaultSort,
+  providerView,
+  hasLive,
+  paged,
+  options,
   filters,
+  initialKidsMode,
 }: {
   category: CatalogueCategory;
-  rawSort?: string;
-  requestedPage: number;
+  sorts: SortOption[];
+  activeSort: ListingSort;
+  defaultSort: ListingSort;
+  providerView: boolean;
+  hasLive: boolean;
+  paged: PagedItems;
+  options: FilterOptions;
   filters: CatalogueFilterState;
+  initialKidsMode: boolean;
 }) {
-  const { activeProfile } = useProfile();
-  const kidsOnly = Boolean(activeProfile.isKids);
-  const config = CATEGORY_CONFIG[category];
-  const sorts = kidsOnly ? config.sorts.filter(({ value }) => value !== 'latest') : config.sorts;
-  const defaultSort: ListingSort = category === 'movie' && !kidsOnly ? 'latest' : 'popular';
-  const activeSort = sorts.find(({ value }) => value === rawSort)?.value ?? defaultSort;
+  const { activeProfile, hydrated } = useProfile();
+  const kidsOnly = hydrated ? Boolean(activeProfile.isKids) : initialKidsMode;
+  const meta = CATEGORY_META[category];
+  const router = useRouter();
+  const lastRefreshAt = useRef(0);
+  const refreshedMode = useRef<boolean | null>(null);
 
-  const basePool = getCataloguePool({ category, sort: 'popular', kidsOnly });
-  const options = collectFilterOptions(basePool);
-  const filteredPool = filterItems(getCataloguePool({ category, sort: activeSort, kidsOnly }), filters);
-  const paged = paginate(filteredPool, requestedPage, PAGE_SIZE);
+  useEffect(() => {
+    if (!hydrated || kidsOnly === initialKidsMode) return;
+    if (refreshedMode.current === kidsOnly) return;
+    refreshedMode.current = kidsOnly;
+    syncProfileCookies(activeProfile);
+    router.refresh();
+  }, [hydrated, kidsOnly, initialKidsMode, activeProfile, router]);
+
+  useEffect(() => {
+    if (!providerView) return;
+    lastRefreshAt.current = Date.now();
+    const refreshIfDue = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastRefreshAt.current < Math.min(MOVIE_REFRESH_INTERVAL, 60_000)) return;
+      lastRefreshAt.current = now;
+      router.refresh();
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        lastRefreshAt.current = Date.now();
+        router.refresh();
+      }
+    }, MOVIE_REFRESH_INTERVAL);
+    document.addEventListener('visibilitychange', refreshIfDue);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfDue);
+    };
+  }, [providerView, router]);
+
+  const GridCard = providerView && activeSort === 'latest' ? LatestPoster : PosterGridCard;
 
   const buildSortHref = (sort: ListingSort) =>
-    buildCatalogueHref(config.basePath, filters, 1, 1, sort !== defaultSort ? { sort } : {});
+    buildCatalogueHref(meta.basePath, filters, 1, 1, sort !== defaultSort ? { sort } : {});
 
   return (
     <>
       <div className="page-head">
         <div>
           <p className="eyebrow">CATALOGUE</p>
-          <h1>{activeSort === 'latest' ? 'Latest additions' : config.heading}</h1>
+          <h1>{activeSort === 'latest' ? 'Latest additions' : meta.heading}</h1>
         </div>
 
         <div className="sorts" role="navigation" aria-label="Sort titles">
@@ -181,60 +230,69 @@ export function CatalogueGridClient({
         </div>
       </div>
 
-      <p className="page-intro">{SORT_INTROS[activeSort] ?? config.intro}</p>
+      <p className="page-intro">
+        {!providerView && (activeSort === 'library' || activeSort === 'latest')
+          ? meta.intro
+          : SORT_INTROS[activeSort]}
+      </p>
 
-      <FilterBar
-        basePath={config.basePath}
-        filters={filters}
-        options={options}
-        resultCount={paged.totalItems}
-        preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
-      />
+      {!providerView && (
+        <FilterBar
+          basePath={meta.basePath}
+          filters={filters}
+          options={options}
+          resultCount={paged.totalItems ?? paged.items.length}
+          preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
+        />
+      )}
 
       {paged.items.length === 0 ? (
         <EmptyState
-          title="No titles match these filters"
-          description="Try a different genre, year or language — or clear the filters to see the full catalogue."
-          action={{ href: config.basePath, label: 'Clear filters' }}
+          title={providerView ? 'Provider library unavailable' : 'No titles match these filters'}
+          description={
+            providerView
+              ? 'Please try again shortly.'
+              : 'Try a different genre, year or language — or clear the filters to see the full catalogue.'
+          }
+          action={providerView ? undefined : { href: meta.basePath, label: 'Clear filters' }}
         />
       ) : (
         <div className="grid">
           {paged.items.map((item) => (
-            <PosterGridCard
+            <GridCard
               key={`${item.type}-${item.id}`}
               item={item}
-              badgeLabel={config.badge}
+              badgeLabel={meta.badge}
             />
           ))}
         </div>
       )}
 
-      <Pagination
-        basePath={config.basePath}
-        filters={filters}
-        page={paged.page}
-        totalPages={paged.totalPages}
-        totalItems={paged.totalItems}
-        pageSize={PAGE_SIZE}
-        extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
-      />
+      {(!providerView || hasLive) && (
+        <Pagination
+          basePath={meta.basePath}
+          filters={filters}
+          page={paged.page}
+          totalPages={paged.totalPages}
+          totalItems={paged.totalItems}
+          pageSize={PAGE_SIZE}
+          extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
+        />
+      )}
     </>
   );
 }
 
 export function KidsCatalogueClient({
-  page,
+  paged,
+  options,
   filters,
 }: {
-  page: number;
+  paged: PagedItems;
+  options: FilterOptions;
   filters: CatalogueFilterState;
 }) {
-  const catalogue = getKidsCatalogue();
   const basePath = '/kids';
-  const basePool = [...catalogue.movies, ...catalogue.shows];
-  const options = collectFilterOptions(basePool);
-  const pool = filterItems(basePool, filters);
-  const paged = paginate(pool, page, PAGE_SIZE);
   const movies = paged.items.filter((item) => item.type === 'movie');
   const shows = paged.items.filter((item) => item.type === 'tv');
 
@@ -261,7 +319,7 @@ export function KidsCatalogueClient({
         basePath={basePath}
         filters={filters}
         options={options}
-        resultCount={paged.totalItems}
+        resultCount={paged.totalItems ?? paged.items.length}
       />
 
       {paged.items.length === 0 && (
