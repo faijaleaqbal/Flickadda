@@ -30,9 +30,6 @@ try {
     page.on('pageerror', (error) => pageErrors.push(error.message));
     const movieId = 693134;
     await page.goto(base + '/watch/movie/' + movieId);
-    await page.getByRole('button', { name: /^continue(?: as guest)?$/i }).waitFor();
-    assert.equal(external.length, 0, 'no third-party frame before profile continuation');
-    await page.getByRole('button', { name: /^continue(?: as guest)?$/i }).click();
     const group = page.getByRole('group', { name: 'Stream providers' });
     await group.waitFor();
     const frame = page.locator('main iframe');

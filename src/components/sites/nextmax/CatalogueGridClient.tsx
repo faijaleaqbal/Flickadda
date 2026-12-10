@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { getCataloguePage, getKidsCatalogue, getMediaItem } from '@/data/catalog';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
-import { MOVIE_REFRESH_INTERVAL, parseMovieFeedPage, type LiveMoviePage } from '@/lib/liveMovies';
+import { MOVIE_REFRESH_INTERVAL, type LiveMoviePage } from '@/lib/liveMovies';
+import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
 
 export type CatalogueCategory = 'movie' | 'tv' | 'anime';
@@ -85,11 +85,11 @@ export function PosterGridCard({
   ].filter(Boolean);
 
   return (
-    <button
-      type="button"
+    <TitleCardLink
+      item={item}
       className="poster"
       style={{ textAlign: 'left', cursor: 'pointer' }}
-      onClick={() =>
+      onOpen={() =>
         openTitleModal({
           id: item.id,
           type: item.type,
@@ -109,7 +109,7 @@ export function PosterGridCard({
       </div>
       <h2 className="poster-title">{item.title}</h2>
       <p className="poster-sub">{subParts.join(' · ')}</p>
-    </button>
+    </TitleCardLink>
   );
 }
 
@@ -160,22 +160,22 @@ export function useLatestMovies(enabled: boolean, page: number) {
 }
 
 export function CatalogueGridClient({
-  category,
+  category, rawSort, requestedPage, initialLive,
 }: {
   category: CatalogueCategory;
+  rawSort?: string;
+  requestedPage: number;
+  initialLive: LiveMoviePage | null;
 }) {
-  const searchParams = useSearchParams();
-  const { activeProfile, hydrated, sessionActive } = useProfile();
-  const kidsOnly = hydrated && Boolean(activeProfile.isKids);
-  const profileReady = hydrated && sessionActive;
+  const { activeProfile, hydrated } = useProfile();
+  const kidsOnly = Boolean(activeProfile.isKids);
   const config = CATEGORY_CONFIG[category];
   const sorts = kidsOnly ? config.sorts.filter(({ value }) => value !== 'latest') : config.sorts;
   const defaultSort = category === 'movie' && !kidsOnly ? 'latest' : 'popular';
-  const rawSort = searchParams.get('sort');
   const activeSort = sorts.find(({ value }) => value === rawSort)?.value ?? defaultSort;
-  const requestedPage = parseMovieFeedPage(searchParams.get('page') ?? '1') ?? 1;
-  const useLive = activeSort === 'latest' && profileReady && !kidsOnly;
-  const { result: live, failed } = useLatestMovies(useLive, requestedPage);
+  const useLive = activeSort === 'latest' && hydrated && !kidsOnly;
+  const { result: refreshed, failed } = useLatestMovies(useLive, requestedPage);
+  const live = activeSort === 'latest' ? refreshed ?? initialLive : null;
   const fallback = getCataloguePage({
     category,
     sort: activeSort === 'latest' ? 'popular' : activeSort,
@@ -184,7 +184,6 @@ export function CatalogueGridClient({
     kidsOnly,
   });
   const result = live ?? fallback;
-  const waiting = activeSort === 'latest' && (!profileReady || (!live && !failed));
 
   const buildHref = (sort: ListingSort, pageNum: number) => {
     const params = new URLSearchParams();
@@ -223,21 +222,20 @@ export function CatalogueGridClient({
       <p className="page-intro">{config.intro}</p>
       {activeSort === 'latest' && (
         <p className="page-meta" role="status">
-          {waiting ? 'Checking for recently added movies…' :
-            live ? (failed ? 'Showing the last successful live listing.' : 'Latest added · VidSrc catalogue · checks every 5 minutes while visible.') :
+          {live ? (failed ? 'Showing the last successful live listing.' : 'Latest added · VidSrc catalogue · checks every 5 minutes while visible.') :
               'Live catalogue unavailable. Showing saved movies.'}
           {live && <span>Listings do not guarantee playback.</span>}
         </p>
       )}
 
-      {!waiting && <div className="page-meta">
+      <div className="page-meta">
         <span>
           PAGE {result.page} OF {result.totalPages}
         </span>
         <span>{result.items.length} TITLES ON THIS PAGE</span>
-      </div>}
+      </div>
 
-      {waiting ? null : result.items.length === 0 ? (
+      {result.items.length === 0 ? (
         <div className="state-note">
           No titles found on this page.
         </div>
@@ -253,7 +251,7 @@ export function CatalogueGridClient({
         </div>
       )}
 
-      {!waiting && <nav className="pager" aria-label="Pagination">
+      <nav className="pager" aria-label="Pagination">
         <span>
           Page {result.page} of {result.totalPages}
         </span>
@@ -275,13 +273,18 @@ export function CatalogueGridClient({
             </Link>
           )}
         </div>
-      </nav>}
+      </nav>
     </>
   );
 }
 
-export function KidsCatalogueClient() {
-  const { movies, shows } = getKidsCatalogue();
+export function KidsCatalogueClient({ page }: { page: number }) {
+  const catalogue = getKidsCatalogue();
+  const all = [...catalogue.movies, ...catalogue.shows];
+  const totalPages = Math.ceil(all.length / 20);
+  const items = all.slice((page - 1) * 20, page * 20);
+  const movies = items.filter(item => item.type === 'movie');
+  const shows = items.filter(item => item.type === 'tv');
 
   return (
     <>
@@ -302,7 +305,7 @@ export function KidsCatalogueClient() {
         suitability.
       </p>
 
-      <section aria-labelledby="kids-movies-heading" style={{ marginTop: 36 }}>
+      {movies.length > 0 && <section aria-labelledby="kids-movies-heading" style={{ marginTop: 36 }}>
         <h2
           id="kids-movies-heading"
           style={{
@@ -324,9 +327,9 @@ export function KidsCatalogueClient() {
             />
           ))}
         </div>
-      </section>
+      </section>}
 
-      <section aria-labelledby="kids-shows-heading" style={{ marginTop: 48 }}>
+      {shows.length > 0 && <section aria-labelledby="kids-shows-heading" style={{ marginTop: 48 }}>
         <h2
           id="kids-shows-heading"
           style={{
@@ -348,7 +351,12 @@ export function KidsCatalogueClient() {
             />
           ))}
         </div>
-      </section>
+      </section>}
+      <nav className="pager" aria-label="Pagination">
+        <span>Page {page} of {totalPages}</span>
+        {page > 1 && <Link className="sort-pill" href={page === 2 ? '/kids' : `/kids?page=${page - 1}`}>PREV</Link>}
+        {page < totalPages && <Link className="sort-pill" href={`/kids?page=${page + 1}`}>NEXT</Link>}
+      </nav>
     </>
   );
 }

@@ -1,11 +1,9 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -23,7 +21,6 @@ import {
   getStoredProfiles,
   getWatchProgress,
   getWatchlists,
-  hasProfileSession,
   isItemInWatchlist,
   saveStoredProfiles,
   saveWatchProgress,
@@ -42,14 +39,11 @@ import type {
 } from '@/types/nextmax';
 import { TitleModal, type TitleModalTarget } from './TitleModal';
 
-const PUBLIC_NO_GATE_PREFIXES = ['/profiles', '/credits', '/privacy', '/terms', '/dmca'];
-
 interface StoreSnapshot {
   hydrated: boolean;
   profiles: UserProfile[];
   activeProfileId: string;
   locale: string;
-  sessionActive: boolean;
   watchlists: Watchlist[];
   watchProgress: Record<string, WatchProgress>;
 }
@@ -59,7 +53,6 @@ const SERVER_SNAPSHOT: StoreSnapshot = {
   profiles: [DEFAULT_PROFILE],
   activeProfileId: DEFAULT_PROFILE.id,
   locale: 'en-US',
-  sessionActive: true,
   watchlists: [],
   watchProgress: {},
 };
@@ -77,7 +70,6 @@ function readClientSnapshot(): StoreSnapshot {
     profiles,
     activeProfileId: active.id,
     locale: getStoredLocale(),
-    sessionActive: hasProfileSession(),
     watchlists: getWatchlists(active.id),
     watchProgress: getAllWatchProgress(active.id),
   };
@@ -109,7 +101,6 @@ interface ProfileContextValue {
   profiles: UserProfile[];
   activeProfile: UserProfile;
   locale: string;
-  sessionActive: boolean;
   hydrated: boolean;
   watchlists: Watchlist[];
   watchProgress: Record<string, WatchProgress>;
@@ -154,31 +145,19 @@ interface ProfileContextValue {
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
-export function ProfileProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
+export function ProfileProvider({ children, initialKids }: { children: React.ReactNode; initialKids: boolean }) {
+  const serverSnapshot = useMemo(() => initialKids
+    ? { ...SERVER_SNAPSHOT, profiles: [{ ...DEFAULT_PROFILE, isKids: true }] }
+    : SERVER_SNAPSHOT, [initialKids]);
 
   const snapshot = useSyncExternalStore(
     subscribeStore,
     readClientSnapshot,
-    () => SERVER_SNAPSHOT
+    () => serverSnapshot
   );
 
   const [ambientColor, setAmbientColorState] = useState<string>('#7c3aed');
   const [modalTarget, setModalTarget] = useState<TitleModalTarget | null>(null);
-
-  useEffect(() => {
-    if (!snapshot.hydrated) return;
-    const bypassGate = PUBLIC_NO_GATE_PREFIXES.some((prefix) =>
-      pathname.startsWith(prefix)
-    );
-    if (!snapshot.sessionActive && !bypassGate) {
-      const search =
-        typeof window !== 'undefined' ? window.location.search : '';
-      const nextUrl = `${pathname}${search}`;
-      router.replace(`/profiles?next=${encodeURIComponent(nextUrl || '/')}`);
-    }
-  }, [pathname, router, snapshot.hydrated, snapshot.sessionActive]);
 
   const setAmbientColor = useCallback((color: string) => {
     const nextColor = color || '#7c3aed';
@@ -356,7 +335,6 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       profiles: snapshot.profiles,
       activeProfile,
       locale: snapshot.locale,
-      sessionActive: snapshot.sessionActive,
       hydrated: snapshot.hydrated,
       watchlists: snapshot.watchlists,
       watchProgress: snapshot.watchProgress,

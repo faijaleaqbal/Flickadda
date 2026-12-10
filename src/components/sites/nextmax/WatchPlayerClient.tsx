@@ -78,7 +78,7 @@ export function WatchPlayerClient({
   season,
   episode,
 }: WatchPlayerClientProps) {
-  const { activeProfile, hydrated, sessionActive } = useProfile();
+  const { activeProfile, hydrated } = useProfile();
   return (
     <WatchSession
       key={activeProfile.id}
@@ -86,7 +86,7 @@ export function WatchPlayerClient({
       season={season}
       episode={episode}
       isKids={Boolean(activeProfile.isKids)}
-      profileReady={hydrated && sessionActive}
+      profileReady={hydrated}
     />
   );
 }

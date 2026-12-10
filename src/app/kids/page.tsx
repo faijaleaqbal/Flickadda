@@ -1,19 +1,7 @@
-import type { Metadata } from 'next';
-import { SiteFooter, SiteHeader } from '@/components/sites/nextmax';
-import { KidsCatalogueClient } from '@/components/sites/nextmax/CatalogueGridClient';
+import { CategoryPage, categoryMetadata, type CategoryProps } from '@/components/sites/nextmax/CategoryPage';
 
-export const metadata: Metadata = {
-  title: 'Kids',
-};
+export const generateMetadata = (props: CategoryProps) => categoryMetadata('kids', props);
 
-export default function KidsPage() {
-  return (
-    <>
-      <SiteHeader />
-      <main className="page page-body">
-        <KidsCatalogueClient />
-      </main>
-      <SiteFooter />
-    </>
-  );
+export default function Page(props: CategoryProps) {
+  return <CategoryPage category="kids" {...props} />;
 }

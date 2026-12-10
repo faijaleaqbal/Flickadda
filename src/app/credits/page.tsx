@@ -8,6 +8,7 @@ const page = LEGAL_PAGES.credits;
 export const metadata: Metadata = {
   title: 'Credits',
   description: page.lead,
+  alternates: { canonical: '/credits' },
 };
 
 export default function CreditsPage() {

@@ -8,6 +8,7 @@ const page = LEGAL_PAGES.privacy;
 export const metadata: Metadata = {
   title: 'Privacy',
   description: page.lead,
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPage() {

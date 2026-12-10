@@ -59,9 +59,9 @@ try {
     status: 503, json: { error: 'Live catalogue unavailable' },
   }));
   await savedPage.goto(base + '/movies');
-  await savedPage.getByText('Live catalogue unavailable. Showing saved movies.').waitFor();
+  await savedPage.getByText(/Live catalogue unavailable. Showing saved movies.|Showing the last successful live listing./).waitFor();
   assert.ok(await savedPage.locator('.grid .poster').count() > 0);
-  console.log('Feed outage falls back to the saved movie list');
+  console.log('Refresh outage retains a usable movie list');
   await offline.close();
 
   const kidsContext = await browser.newContext();

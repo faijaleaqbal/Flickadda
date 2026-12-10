@@ -27,7 +27,7 @@ function buildSearchHref(query: string, tab: SearchTab): string {
 export function SearchClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { activeProfile, hydrated, sessionActive } = useProfile();
+  const { activeProfile, hydrated } = useProfile();
 
   const urlQuery = (searchParams.get('q') ?? '').slice(0, 100);
   const trimmedQuery = urlQuery.trim();
@@ -36,7 +36,7 @@ export function SearchClient() {
     rawType === 'movie' || rawType === 'tv' ? rawType : 'all';
 
   const kidsOnly = hydrated && Boolean(activeProfile.isKids);
-  const profileReady = hydrated && sessionActive;
+  const profileReady = hydrated;
   const shouldSearchLatest = profileReady && !kidsOnly && activeType !== 'tv' && Boolean(trimmedQuery);
   const { result: latest, failed } = useLatestMovies(shouldSearchLatest, 1);
 

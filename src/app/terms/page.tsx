@@ -8,6 +8,7 @@ const page = LEGAL_PAGES.terms;
 export const metadata: Metadata = {
   title: 'Terms of Use',
   description: page.lead,
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsPage() {

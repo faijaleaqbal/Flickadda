@@ -1,6 +1,7 @@
 'use client';
 
 import type { MediaItem } from '@/types/nextmax';
+import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
 
 interface PosterCardProps {
@@ -62,11 +63,11 @@ export function PosterCard({
         </span>
       )}
 
-      <button
-        type="button"
+      <TitleCardLink
+        item={item}
         className="watch-poster"
         aria-label={`Open ${item.title}`}
-        onClick={handleOpen}
+        onOpen={handleOpen}
       >
         <img
           src={item.posterPath || '/assets/brand/flickadda-mark.svg'}
@@ -83,7 +84,7 @@ export function PosterCard({
             />
           </span>
         )}
-      </button>
+      </TitleCardLink>
 
       <h3 className="watch-name">{item.title}</h3>
       <p className="watch-meta">{metaParts.join(' · ')}</p>

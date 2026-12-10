@@ -5,6 +5,7 @@ import { isUpcomingMovie } from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { useEffect, useState } from 'react';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
+import { TitleCardLink } from './TitleCardLink';
 import { CloseIcon, PlayArrowIcon } from './icons';
 import { useProfile } from './ProfileProvider';
 
@@ -464,11 +465,11 @@ function TitleModalDialog({
               ) : (
                 <div className="rec-rail">
                   {current.recommendations.map((rec) => (
-                    <button
+                    <TitleCardLink
                       key={`${rec.type}-${rec.id}`}
-                      type="button"
+                      item={rec}
                       className="rec-card"
-                      onClick={() =>
+                      onOpen={() =>
                         onSelectTitle({
                           id: rec.id,
                           type: rec.type,
@@ -505,7 +506,7 @@ function TitleModalDialog({
                         />
                       )}
                       <span>{rec.title}</span>
-                    </button>
+                    </TitleCardLink>
                   ))}
                 </div>
               )}

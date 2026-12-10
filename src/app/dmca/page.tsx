@@ -8,6 +8,7 @@ const page = LEGAL_PAGES.dmca;
 export const metadata: Metadata = {
   title: 'DMCA',
   description: page.lead,
+  alternates: { canonical: '/dmca' },
 };
 
 export default function DmcaPage() {

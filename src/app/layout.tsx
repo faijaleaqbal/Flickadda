@@ -1,3 +1,6 @@
+import { cookies } from 'next/headers';
+import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
+import { SITE_ORIGIN } from '@/lib/seo';
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ProfileProvider } from "@/components/sites/nextmax/ProfileProvider";
@@ -61,6 +64,7 @@ const yesevaOne = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_ORIGIN),
   title: {
     default: "FlickAdda",
     template: "%s — FlickAdda",
@@ -76,18 +80,19 @@ export const viewport: Viewport = {
   themeColor: "#06070c",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialKids = (await cookies()).get(PROFILE_MODE_COOKIE)?.value === "kids";
   return (
     <html
       lang="en"
       className={`${syne.variable} ${encodeSans.variable} ${yesevaOne.variable}`}
     >
       <body>
-        <ProfileProvider>{children}</ProfileProvider>
+        <ProfileProvider initialKids={initialKids}>{children}</ProfileProvider>
       </body>
     </html>
   );

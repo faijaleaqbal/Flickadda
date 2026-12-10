@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { ProfileGate } from '@/components/sites/nextmax/ProfileGate';
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: 'Profiles',
 };
 

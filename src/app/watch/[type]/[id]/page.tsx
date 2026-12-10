@@ -27,6 +27,7 @@ export async function generateMetadata({
   if (!detail) return { title: 'Player Not Found' };
 
   return {
+    robots: { index: false, follow: true },
     title: `Watch ${detail.title}`,
     description: detail.overview,
   };

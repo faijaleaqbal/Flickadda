@@ -32,8 +32,7 @@ try {
       return route.abort();
     });
     await page.goto(base + '/');
-    await page.getByRole('button', { name: 'Continue as guest' }).click();
-    await page.getByRole('heading', { name: 'Find your next movie or show' }).waitFor();
+    await page.getByRole('heading', { name: 'Explore movies, TV shows and anime' }).waitFor();
     const search = page.getByLabel('Search by title');
     const searchBox = await search.boundingBox();
     assert.ok(searchBox && searchBox.y > 0 && searchBox.y + searchBox.height < 420);
@@ -45,7 +44,7 @@ try {
     await search.fill('Aurora Catalogue Fixture');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page.getByText('Searching saved titles and the newest catalogue page.').waitFor();
-    await page.getByRole('button', { name: /Aurora Catalogue Fixture/ }).waitFor();
+    await page.getByRole('link', { name: /Aurora Catalogue Fixture/ }).waitFor();
     await page.getByRole('link', { name: 'Movies', exact: true }).and(
       page.getByRole('navigation', { name: 'Filter search results' }).getByRole('link')
     ).click();
