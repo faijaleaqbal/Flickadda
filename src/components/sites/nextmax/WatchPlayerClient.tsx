@@ -223,6 +223,11 @@ function WatchSession({
                   ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, try another player.'
                   : 'Availability varies by title and provider. External players do not sync your watch position.'}
               </p>
+              {profileReady && (providerId === 'filix' || providerId === 'vidsrc') && (
+                <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                  Open {selectedProvider.label} in a new tab
+                </a>
+              )}
             </>
           )}
 

@@ -43,7 +43,6 @@ test('live series retain provider season and episode numbers', () => {
   assert.deepEqual(detail.seasons[0].episodes.map(ep => [ep.seasonNumber, ep.episodeNumber]),
     [[2, 3], [2, 4], [2, 5]]);
 });
-
 test('latest listings and watch pages load without waiting for enrichment', async (t) => {
   const { loadLatestLibrary, resolveTitleDetail } = await import('../src/lib/movieCatalogue.server.ts');
   const calls = [];

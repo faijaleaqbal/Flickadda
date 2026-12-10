@@ -23,7 +23,6 @@ import { SiteHeader } from './SiteHeader';
 import { SiteFooter } from './SiteFooter';
 
 const PAGE_SIZE = 20;
-
 function libraryPage(value: unknown) {
   return /^[1-9]\d{0,4}$/.test(String(value)) && !Array.isArray(value) ? Number(value) : null;
 }

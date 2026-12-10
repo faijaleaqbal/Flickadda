@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { resolveMx } from 'node:dns/promises';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -160,40 +161,89 @@ function verifyPasswordHash(password: string, stored: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function normalizeUsername(raw: string): string {
+export function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
 }
 
-export function validUsername(username: string): boolean {
-  return /^[a-z0-9._-]{3,32}$/.test(username);
+export function validEmail(email: string): boolean {
+  if (email.length < 5 || email.length > 254) return false;
+  const at = email.indexOf('@');
+  if (at <= 0 || at !== email.lastIndexOf('@')) return false;
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (local.length > 64 || domain.length > 253) return false;
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)) return false;
+  const labels = domain.split('.');
+  if (labels.length < 2) return false;
+  const tld = labels[labels.length - 1];
+  if (!/^[a-z]{2,}$/.test(tld)) return false;
+  for (const label of labels) {
+    if (label.length < 1 || label.length > 63) return false;
+    if (label.startsWith('-') || label.endsWith('-') || !/^[a-z0-9-]+$/.test(label)) {
+      return false;
+    }
+  }
+  return true;
 }
 
-export function registerPasswordUser(rawUsername: string, password: string): { ok: true; subject: string } | { ok: false; status: number; error: string } {
-  const username = normalizeUsername(rawUsername);
-  if (!validUsername(username)) {
-    return { ok: false, status: 400, error: 'Username must be 3–32 characters (letters, numbers, ., _, -).' };
+const mxCache = new Map<string, { valid: boolean; until: number }>();
+
+export async function verifyEmailDomain(email: string): Promise<boolean> {
+  const domain = email.slice(email.indexOf('@') + 1);
+  if (!domain) return false;
+  const now = Date.now();
+  const cached = mxCache.get(domain);
+  if (cached && cached.until > now) return cached.valid;
+
+  let valid = false;
+  try {
+    const records = await Promise.race([
+      resolveMx(domain),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('DNS timeout')), 3000)),
+    ]);
+    valid = Array.isArray(records) && records.some((r) => Boolean(r.exchange && r.exchange.trim()));
+  } catch {
+    valid = false;
+  }
+
+  if (mxCache.size >= 2000) {
+    for (const [k, v] of mxCache) if (v.until <= now) mxCache.delete(k);
+    if (mxCache.size >= 2000) mxCache.clear();
+  }
+  mxCache.set(domain, { valid, until: now + (valid ? 10 * 60_000 : 60_000) });
+  return valid;
+}
+
+export async function registerPasswordUser(rawEmail: string, password: string): Promise<{ ok: true; subject: string } | { ok: false; status: number; error: string }> {
+  const email = normalizeEmail(rawEmail);
+  if (!validEmail(email)) {
+    return { ok: false, status: 400, error: 'Enter a valid email address (e.g. name@example.com).' };
   }
   if (password.length < 6 || password.length > 128) {
     return { ok: false, status: 400, error: 'Password must be 6–128 characters.' };
   }
-  const existing = db().prepare('SELECT username FROM users WHERE username=?').get(username);
-  if (existing) {
-    return { ok: false, status: 409, error: 'That username is already registered. Try signing in.' };
+  if (!(await verifyEmailDomain(email))) {
+    return { ok: false, status: 400, error: 'Email domain cannot receive mail. Please use a valid email address.' };
   }
-  db().prepare('INSERT INTO users(username, password_hash, created_at) VALUES(?,?,?)').run(username, hashPassword(password), Date.now());
-  return { ok: true, subject: `user:${username}` };
+  const existing = db().prepare('SELECT username FROM users WHERE username=?').get(email);
+  if (existing) {
+    return { ok: false, status: 409, error: 'That email is already registered. Try signing in.' };
+  }
+  db().prepare('INSERT INTO users(username, password_hash, created_at) VALUES(?,?,?)').run(email, hashPassword(password), Date.now());
+  return { ok: true, subject: `user:${email}` };
 }
 
-export function authenticatePasswordUser(rawUsername: string, password: string): { ok: true; subject: string } | { ok: false; status: number; error: string } {
-  const username = normalizeUsername(rawUsername);
-  if (!validUsername(username) || !password || password.length > 128) {
-    return { ok: false, status: 401, error: 'Invalid username or password.' };
+export function authenticatePasswordUser(rawEmail: string, password: string): { ok: true; subject: string } | { ok: false; status: number; error: string } {
+  const email = normalizeEmail(rawEmail);
+  if (!validEmail(email) || !password || password.length > 128) {
+    return { ok: false, status: 401, error: 'Invalid email or password.' };
   }
-  const row = db().prepare('SELECT password_hash FROM users WHERE username=?').get(username) as { password_hash?: string } | undefined;
+  const row = db().prepare('SELECT password_hash FROM users WHERE username=?').get(email) as { password_hash?: string } | undefined;
   if (!row?.password_hash || !verifyPasswordHash(password, row.password_hash)) {
-    return { ok: false, status: 401, error: 'Invalid username or password.' };
+    return { ok: false, status: 401, error: 'Invalid email or password.' };
   }
-  return { ok: true, subject: `user:${username}` };
+  return { ok: true, subject: `user:${email}` };
 }
 
 const counters = new Map<string, { count: number; until: number }>();

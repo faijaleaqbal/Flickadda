@@ -3,11 +3,11 @@ import {
   authenticatePasswordUser,
   isHttpsRequest,
   isSameOriginPost,
-  normalizeUsername,
+  normalizeEmail,
   rateLimited,
   registerPasswordUser,
   setSessionCookies,
-  validUsername,
+  validEmail,
 } from '@/lib/account.server';
 import { readBoundedText } from '@/lib/httpCache';
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   if (!bounded.ok) {
     return NextResponse.json({ error: 'Request too large.' }, { status: 413 });
   }
-  let body: { mode?: unknown; username?: unknown; password?: unknown };
+  let body: { mode?: unknown; email?: unknown; username?: unknown; password?: unknown };
   try {
     body = JSON.parse(bounded.text);
   } catch {
@@ -34,17 +34,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
   const mode = body.mode === 'register' ? 'register' : 'login';
-  const username = typeof body.username === 'string' ? body.username : '';
+  const email = typeof body.email === 'string'
+    ? body.email
+    : typeof body.username === 'string'
+      ? body.username
+      : '';
   const password = typeof body.password === 'string' ? body.password : '';
 
-  const normalized = normalizeUsername(username);
-  if (validUsername(normalized) && rateLimited('password-user:' + normalized, 15)) {
+  const normalized = normalizeEmail(email);
+  if (validEmail(normalized) && rateLimited('password-user:' + normalized, 15)) {
     return NextResponse.json({ error: 'Too many attempts. Try again in a minute.' }, { status: 429, headers: { 'Retry-After': '60' } });
   }
 
   const result = mode === 'register'
-    ? registerPasswordUser(username, password)
-    : authenticatePasswordUser(username, password);
+    ? await registerPasswordUser(email, password)
+    : authenticatePasswordUser(email, password);
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

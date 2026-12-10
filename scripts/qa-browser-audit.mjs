@@ -281,7 +281,7 @@ async function runKidsWatchCheck(browser) {
   // Register a throwaway account (non-guest) so Kids profile creation & persistence can be tested
   const regRes = await context.request.post(`${BASE}/api/auth/password`, {
     headers: { Origin: BASE, 'x-flickadda-login': '1', 'Content-Type': 'application/json' },
-    data: { mode: 'register', username: `qa_kids_${Date.now().toString(36)}`, password: 'qa_password_123' },
+    data: { mode: 'register', email: `qa_kids_${Date.now().toString(36)}@gmail.com`, password: 'qa_password_123' },
   });
   assert.equal(regRes.status(), 200, `Password register failed with ${regRes.status()}`);
 
