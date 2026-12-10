@@ -4,6 +4,7 @@ import { SITE_ORIGIN } from '@/lib/seo';
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ProfileProvider } from "@/components/sites/nextmax/ProfileProvider";
+import { MobileNav } from "@/components/sites/nextmax/MobileNav";
 import "./globals.css";
 
 const syne = localFont({
@@ -92,7 +93,10 @@ export default async function RootLayout({
       className={`${syne.variable} ${encodeSans.variable} ${yesevaOne.variable}`}
     >
       <body>
-        <ProfileProvider initialKids={initialKids}>{children}</ProfileProvider>
+        <ProfileProvider initialKids={initialKids}>
+          {children}
+          <MobileNav />
+        </ProfileProvider>
       </body>
     </html>
   );

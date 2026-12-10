@@ -1,12 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { isUpcomingMovie } from '@/lib/titleAvailability';
-import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { useEffect, useState } from 'react';
 import { formatRuntime } from '@/data/catalog';
-import type { TitleDetail } from '@/types/nextmax';
+import type { RecommendationItem, TitleDetail } from '@/types/nextmax';
+import { getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
+import { languageLabel } from '@/lib/catalogueFilters';
+import { getMediaItem } from '@/data/catalog';
+import { titlePath } from '@/lib/slug';
+import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
+import { MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
@@ -16,7 +21,7 @@ interface TitleDetailClientProps {
 }
 
 function formatDateLabel(dateStr: string | undefined): string {
-  if (!dateStr) return 'TBA';
+  if (!dateStr) return '';
   const parsed = new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return dateStr;
   return parsed.toLocaleDateString('en-US', {
@@ -24,6 +29,29 @@ function formatDateLabel(dateStr: string | undefined): string {
     day: 'numeric',
     year: 'numeric',
   });
+}
+
+function RecommendationRail({ items }: { items: RecommendationItem[] }) {
+  return (
+    <div className="rec-rail">
+      {items.map((rec) => (
+        <Link
+          key={`${rec.type}-${rec.id}`}
+          href={titlePath(rec.type, rec.id, rec.title)}
+          className="rec-card"
+        >
+          <MediaImage
+            src={rec.posterPath ?? getMediaItem(rec.type, rec.id)?.posterPath}
+            alt={rec.title}
+            label={rec.title}
+            width={118}
+            height={177}
+          />
+          <span>{rec.title}</span>
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 export function TitleDetailClient({ detail }: TitleDetailClientProps) {
@@ -36,6 +64,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     getTitleListCount,
     isLiked,
     toggleLike,
+    watchProgress,
   } = useProfile();
 
   const [selectedSeason, setSelectedSeason] = useState<number>(
@@ -43,6 +72,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   );
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [newListName, setNewListName] = useState('');
+  const [logoBroken, setLogoBroken] = useState(false);
 
   useEffect(() => {
     setAmbientColor(detail.ambientColor || '#7c3aed');
@@ -53,11 +83,24 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
   const heroBg = detail.backdropPath || detail.posterPath;
   const runtimeLabel = formatRuntime(detail.runtime);
+  const displayRating = getDisplayRating(detail);
+  const upcoming = isUpcomingItem(detail);
   const savedListCount = getTitleListCount(detail.id, detail.type);
   const liked = isLiked(detail.id, detail.type);
-  const categoryHref = detail.type === 'tv' ? '/shows' : '/movies';
-  const categoryLabel = detail.type === 'tv' ? 'Shows' : 'Movies';
-  const mediaKindLabel = detail.type === 'tv' ? 'Series' : 'Film';
+  const categoryHref = detail.isAnime ? '/anime' : detail.type === 'tv' ? '/shows' : '/movies';
+  const categoryLabel = detail.isAnime ? 'Anime' : detail.type === 'tv' ? 'Shows' : 'Movies';
+  const mediaKindLabel = detail.isAnime ? 'Anime' : detail.type === 'tv' ? 'Series' : 'Film';
+  const showLogo = Boolean(detail.logoPath) && !logoBroken;
+
+  const episodeCount =
+    detail.numberOfEpisodes ??
+    detail.seasons.reduce((sum, season) => sum + season.episodes.length, 0);
+  const seasonCount = detail.numberOfSeasons ?? detail.seasons.length;
+  const releaseDate = formatDateLabel(detail.releaseDate);
+
+  const resumeEntry = Object.values(watchProgress)
+    .filter((entry) => entry.id === detail.id && entry.type === detail.type)
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
 
   const watchlistPayload = {
     id: detail.id,
@@ -77,18 +120,29 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   };
 
   const currentSeason =
-    detail.seasons.find((s) => s.seasonNumber === selectedSeason) ??
-    detail.seasons[0];
+    detail.seasons.find((s) => s.seasonNumber === selectedSeason) ?? detail.seasons[0];
 
-  const detailsSummaryParts = [
-    mediaKindLabel,
-    detail.year ? String(detail.year) : null,
-    detail.runtime && detail.runtime > 0 ? `${detail.runtime} min` : null,
-    detail.rating !== null && detail.rating > 0
-      ? `${detail.rating.toFixed(1)} / 10`
+  const facts: Array<{ term: string; value: string }> = [
+    { term: 'Language', value: languageLabel(detail.originalLanguage || 'en') },
+    detail.country ? { term: 'Country', value: detail.country.toUpperCase() } : null,
+    detail.status ? { term: 'Status', value: detail.status } : null,
+    releaseDate ? { term: 'Release date', value: releaseDate } : null,
+    runtimeLabel ? { term: 'Runtime', value: runtimeLabel } : null,
+    detail.certification ? { term: 'Age rating', value: detail.certification } : null,
+    detail.genres.length > 0 ? { term: 'Genres', value: detail.genres.join(', ') } : null,
+    displayRating !== null
+      ? {
+          term: 'Score',
+          value: `${displayRating.toFixed(1)} / 10 · ${detail.voteCount.toLocaleString('en-US')} votes`,
+        }
       : null,
-    ...detail.genres,
-  ].filter(Boolean);
+    detail.type === 'tv' && seasonCount > 0
+      ? { term: 'Seasons', value: String(seasonCount) }
+      : null,
+    detail.type === 'tv' && episodeCount > 0
+      ? { term: 'Episodes', value: String(episodeCount) }
+      : null,
+  ].filter((entry): entry is { term: string; value: string } => entry !== null);
 
   return (
     <>
@@ -97,51 +151,72 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
       <main>
         <section className="title-detail-hero">
           {heroBg && (
-            <img src={heroBg} alt="" className="hero-backdrop" />
+            <MediaImage
+              src={heroBg}
+              alt=""
+              className="hero-backdrop"
+              decorative
+              ratio="wide"
+              loading="eager"
+            />
           )}
 
           <div className="title-detail-hero-inner">
-            {detail.logoPath ? (
-              <img
-                src={detail.logoPath}
-                alt={detail.title}
-                className="home-hero-logo"
-              />
-            ) : (
-              <h1>{detail.title}</h1>
-            )}
+            <div className="title-detail-heading">
+              {/*
+                The H1 keeps the plain title text in the DOM at all times. The
+                transparent logo replaces it visually when it loads; when the
+                logo is missing or 404s the text is what renders.
+              */}
+              <h1 data-has-logo={showLogo ? 'true' : 'false'}>
+                {showLogo && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={detail.logoPath ?? undefined}
+                    alt=""
+                    aria-hidden="true"
+                    className="home-hero-logo"
+                    onError={() => setLogoBroken(true)}
+                  />
+                )}
+                <span className={`title-detail-title-text${showLogo ? ' visually-hidden' : ''}`}>
+                  {detail.title}
+                </span>
+              </h1>
 
-            <div className="home-hero-meta">
-              {detail.rating !== null && detail.rating > 0 && (
-                <span>★ {detail.rating.toFixed(1)}</span>
-              )}
-              {detail.certification && (
-                <b className="home-hero-cert">{detail.certification}</b>
-              )}
-              <span>{detail.year}</span>
-              {runtimeLabel && <span>{runtimeLabel}</span>}
-              <span>{mediaKindLabel}</span>
-              {detail.genres.map((genre) => (
-                <span key={genre}>{genre}</span>
-              ))}
+              <div className="home-hero-meta">
+                {displayRating !== null && <span>★ {displayRating.toFixed(1)}</span>}
+                <AvailabilityBadge item={detail} />
+                {detail.certification && (
+                  <b className="home-hero-cert">{detail.certification}</b>
+                )}
+                {detail.year > 0 && <span>{detail.year}</span>}
+                {runtimeLabel && <span>{runtimeLabel}</span>}
+                <span>{mediaKindLabel}</span>
+                <span>{languageLabel(detail.originalLanguage || 'en')}</span>
+                {detail.genres.map((genre) => (
+                  <span key={genre}>{genre}</span>
+                ))}
+              </div>
             </div>
 
             {detail.tagline && (
-              <p className="title-dialog-tagline">
-                &ldquo;{detail.tagline}&rdquo;
-              </p>
+              <p className="title-dialog-tagline">&ldquo;{detail.tagline}&rdquo;</p>
             )}
 
             <div className="title-dialog-actions">
-              {isUpcomingMovie(detail) ? (
+              {upcoming ? (
                 <span className="dialog-pill">Upcoming</span>
               ) : (
-                <Link
-                  href={`/watch/${detail.type}/${detail.id}`}
-                  className="hero-play"
-                >
+                <Link href={`/watch/${detail.type}/${detail.id}`} className="hero-play">
                   <PlayArrowIcon size={20} />
-                  <span>{detail.status === LIVE_MOVIE_STATUS ? 'Try player' : 'Watch'}</span>
+                  <span>
+                    {resumeEntry && resumeEntry.progressRatio > 0.01
+                      ? 'Resume'
+                      : detail.status === LIVE_MOVIE_STATUS
+                        ? 'Try player'
+                        : 'Watch'}
+                  </span>
                 </Link>
               )}
 
@@ -153,9 +228,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   onClick={() => setWatchlistOpen((prev) => !prev)}
                 >
                   <span>
-                    {savedListCount > 0
-                      ? `+ ${savedListCount} · Watchlist`
-                      : 'Save for later'}
+                    {savedListCount > 0 ? `+ ${savedListCount} · Watchlist` : 'Save for later'}
                   </span>
                 </button>
               </div>
@@ -172,15 +245,13 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
               {detail.trailerKey && (
                 <a
-                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(
-                    detail.trailerKey
-                  )}`}
+                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(detail.trailerKey)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="dialog-pill"
                 >
                   <PlayArrowIcon size={18} />
-                  <span>Watch trailer</span>
+                  <span>Trailer</span>
                 </a>
               )}
 
@@ -195,8 +266,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
                 {watchlists.map((list) => {
                   const checked = list.items.some(
-                    (entry) =>
-                      entry.id === detail.id && entry.type === detail.type
+                    (entry) => entry.id === detail.id && entry.type === detail.type
                   );
                   return (
                     <div key={list.id} className="watchlist-list-row">
@@ -204,34 +274,18 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() =>
-                            toggleListMembership(list.id, watchlistPayload)
-                          }
+                          onChange={() => toggleListMembership(list.id, watchlistPayload)}
                         />
                         <span>{list.name}</span>
                       </label>
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 8,
-                        }}
-                      >
-                        <span style={{ color: 'var(--ink-faint)', fontSize: 13 }}>
-                          {list.items.length}
-                        </span>
+                      <div className="watchlist-list-actions">
+                        <span>{list.items.length}</span>
                         {watchlists.length > 1 && (
                           <button
                             type="button"
                             aria-label={`Delete ${list.name}`}
+                            className="watchlist-delete"
                             onClick={() => removeWatchlist(list.id)}
-                            style={{
-                              background: 'transparent',
-                              border: 0,
-                              color: 'var(--ink-faint)',
-                              cursor: 'pointer',
-                              padding: 2,
-                            }}
                           >
                             ×
                           </button>
@@ -241,10 +295,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   );
                 })}
 
-                <form
-                  className="watchlist-create-row"
-                  onSubmit={handleCreateWatchlist}
-                >
+                <form className="watchlist-create-row" onSubmit={handleCreateWatchlist}>
                   <input
                     type="text"
                     value={newListName}
@@ -257,9 +308,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   </button>
                 </form>
 
-                <p className="watchlist-note">
-                  Lists are stored in this browser only.
-                </p>
+                <p className="watchlist-note">Lists are stored in this browser only.</p>
               </div>
             )}
           </div>
@@ -267,195 +316,185 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
         <nav className="title-detail-tabs" aria-label="Title sections">
           <a href="#overview">Overview</a>
-          {detail.type === 'tv' && detail.seasons.length > 0 && (
-            <a href="#episodes">Episodes</a>
-          )}
+          {detail.cast.length > 0 && <a href="#cast">Cast</a>}
+          {detail.type === 'tv' && detail.seasons.length > 0 && <a href="#episodes">Episodes</a>}
+          {detail.recommendations.length > 0 && <a href="#similar">More like this</a>}
           <a href="#details">Details</a>
         </nav>
 
-        <section id="overview" className="title-detail-section">
-          <p style={{ margin: 0, maxWidth: '66ch', color: 'var(--ink)' }}>
-            {detail.overview || 'No synopsis available for this title.'}
-          </p>
+        <div className="title-detail-body">
+          <aside className="title-detail-aside" aria-label="Poster and key facts">
+            <div className="detail-poster">
+              <MediaImage
+                src={detail.posterPath ?? detail.backdropPath}
+                alt={detail.title}
+                label={detail.title}
+                width={320}
+                height={480}
+              />
+              <AvailabilityBadge item={detail} className="availability-badge-card" />
+            </div>
 
-          <div className="rating-box">
-            <strong>
-              {detail.rating !== null && detail.rating > 0
-                ? detail.rating.toFixed(1)
-                : '—'}{' '}
-              <span>/10</span>
-            </strong>
-            <small>
-              TMDB · {detail.voteCount.toLocaleString('en-US')} votes
-            </small>
-          </div>
-
-          {detail.cast.length > 0 && (
-            <>
-              <h2>Cast</h2>
-              <div className="cast-grid">
-                {detail.cast.map((member) => (
-                  <div key={member.id} className="cast-card">
-                    {member.profilePath ? (
-                      <img
-                        src={member.profilePath}
-                        alt={member.name}
-                        width={52}
-                        height={52}
-                      />
-                    ) : (
-                      <div className="cast-placeholder" aria-hidden="true">
-                        {member.name
-                          .split(' ')
-                          .slice(0, 2)
-                          .map((part) => part[0] ?? '')
-                          .join('')
-                          .toUpperCase()}
-                      </div>
-                    )}
-                    <div className="cast-card-text">
-                      <strong>{member.name}</strong>
-                      <span>{member.character}</span>
-                    </div>
+            {facts.length > 0 && (
+              <dl className="detail-facts">
+                {facts.map((fact) => (
+                  <div key={fact.term}>
+                    <dt>{fact.term}</dt>
+                    <dd>{fact.value}</dd>
                   </div>
                 ))}
-              </div>
-            </>
-          )}
-        </section>
-
-        {detail.type === 'tv' && currentSeason && (
-          <section id="episodes" className="title-detail-section">
-            <div className="season-tabs" role="tablist" aria-label="Seasons">
-              {detail.seasons.map((season) => (
-                <button
-                  key={season.seasonNumber}
-                  type="button"
-                  role="tab"
-                  className="season-tab"
-                  data-active={
-                    currentSeason.seasonNumber === season.seasonNumber
-                      ? 'true'
-                      : undefined
-                  }
-                  aria-selected={
-                    currentSeason.seasonNumber === season.seasonNumber
-                  }
-                  onClick={() => setSelectedSeason(season.seasonNumber)}
-                >
-                  Season {season.seasonNumber}
-                </button>
-              ))}
-            </div>
-
-            <h2>Season {currentSeason.seasonNumber}</h2>
-
-            <div className="episode-list">
-              {currentSeason.episodes.map((ep) => (
-                <Link
-                  key={ep.id}
-                  href={`/watch/tv/${detail.id}?season=${currentSeason.seasonNumber}&episode=${ep.episodeNumber}`}
-                  className="episode-row"
-                >
-                  <div className="episode-row-main">
-                    <strong>
-                      {ep.episodeNumber}. {ep.name}
-                    </strong>
-                    <p>
-                      {ep.airDate ? `${ep.airDate} · ` : ''}
-                      {ep.overview}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {detail.recommendations.length > 0 && (
-          <section className="title-detail-section">
-            <h2>More like this</h2>
-            <div className="rec-rail">
-              {detail.recommendations.map((rec) => (
-                <Link
-                  key={`${rec.type}-${rec.id}`}
-                  href={`/title/${rec.type}/${rec.id}`}
-                  className="rec-card"
-                >
-                  {rec.posterPath ? (
-                    <img
-                      src={rec.posterPath}
-                      alt={rec.title}
-                      width={118}
-                      height={177}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: 118,
-                        aspectRatio: '2 / 3',
-                        borderRadius: 10,
-                        background: 'var(--surface-3)',
-                        border: '1px solid var(--line)',
-                      }}
-                    />
-                  )}
-                  <span>{rec.title}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section id="details" className="title-detail-section">
-          <h2>Details</h2>
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-soft)' }}>
-            {detailsSummaryParts.join(' · ')}
-          </p>
-
-          <dl className="details-grid">
-            <div>
-              <dt>Status</dt>
-              <dd>{detail.status || 'Released'}</dd>
-            </div>
-            <div>
-              <dt>Release date</dt>
-              <dd>{formatDateLabel(detail.releaseDate)}</dd>
-            </div>
-            <div>
-              <dt>Runtime</dt>
-              <dd>{runtimeLabel || '—'}</dd>
-            </div>
-            <div>
-              <dt>Age Rating</dt>
-              <dd>{detail.certification || 'Unrated'}</dd>
-            </div>
-            <div>
-              <dt>Genres</dt>
-              <dd>
-                {detail.genres.length > 0 ? detail.genres.join(', ') : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt>Score</dt>
-              <dd>
-                {detail.rating !== null && detail.rating > 0
-                  ? `${detail.rating.toFixed(1)} / 10`
-                  : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt>TMDB ID</dt>
-              <dd>{detail.id}</dd>
-            </div>
-            {detail.type === 'tv' && detail.seasons.length > 0 && (
-              <div>
-                <dt>Seasons</dt>
-                <dd>{detail.seasons.length}</dd>
-              </div>
+              </dl>
             )}
-          </dl>
-        </section>
+
+          </aside>
+
+          <div className="title-detail-main">
+            <section id="overview" className="title-detail-section">
+              <h2>Overview</h2>
+              <p className="detail-overview">
+                {detail.overview || 'No synopsis has been recorded for this title yet.'}
+              </p>
+
+              {displayRating !== null && (
+                <div className="rating-box">
+                  <strong>
+                    {displayRating.toFixed(1)} <span>/10</span>
+                  </strong>
+                  <small>
+                    Catalogue rating · {detail.voteCount.toLocaleString('en-US')} votes
+                  </small>
+                </div>
+              )}
+            </section>
+
+            {detail.cast.length > 0 && (
+              <section id="cast" className="title-detail-section">
+                <h2>Cast</h2>
+                <div className="cast-grid">
+                  {detail.cast.map((member) => (
+                    <div key={member.id} className="cast-card">
+                      {member.profilePath ? (
+                        <MediaImage
+                          src={member.profilePath}
+                          alt={member.name}
+                          label={member.name}
+                          width={52}
+                          height={52}
+                          ratio="square"
+                        />
+                      ) : (
+                        <div className="cast-placeholder" aria-hidden="true">
+                          {member.name
+                            .split(' ')
+                            .slice(0, 2)
+                            .map((part) => part[0] ?? '')
+                            .join('')
+                            .toUpperCase()}
+                        </div>
+                      )}
+                      <div className="cast-card-text">
+                        <strong>{member.name}</strong>
+                        <span>{member.character}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {detail.type === 'tv' && currentSeason && (
+              <section id="episodes" className="title-detail-section">
+                <div className="title-detail-section-head">
+                  <h2>Episodes</h2>
+                  <span className="title-detail-section-meta">
+                    {seasonCount} {seasonCount === 1 ? 'season' : 'seasons'}
+                    {episodeCount > 0 ? ` · ${episodeCount} episodes` : ''}
+                  </span>
+                </div>
+
+                <div className="season-tabs" role="tablist" aria-label="Seasons">
+                  {detail.seasons.map((season) => (
+                    <button
+                      key={season.seasonNumber}
+                      type="button"
+                      role="tab"
+                      className="season-tab"
+                      data-active={
+                        currentSeason.seasonNumber === season.seasonNumber ? 'true' : undefined
+                      }
+                      aria-selected={currentSeason.seasonNumber === season.seasonNumber}
+                      onClick={() => setSelectedSeason(season.seasonNumber)}
+                    >
+                      Season {season.seasonNumber}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="episode-list">
+                  {currentSeason.episodes.length === 0 && (
+                    <p className="episode-empty">
+                      Episode metadata for this season is not in the catalogue yet.
+                    </p>
+                  )}
+                  {currentSeason.episodes.map((ep) => (
+                    <Link
+                      key={ep.id}
+                      href={`/watch/tv/${detail.id}?season=${currentSeason.seasonNumber}&episode=${ep.episodeNumber}`}
+                      className="episode-row"
+                    >
+                      <div className="episode-row-main">
+                        <strong>
+                          {ep.episodeNumber}. {ep.name}
+                        </strong>
+                        {(ep.airDate || ep.runtime || ep.overview) && (
+                          <p>
+                            {[
+                              ep.airDate ? formatDateLabel(ep.airDate) : null,
+                              ep.runtime ? formatRuntime(ep.runtime) : null,
+                              ep.overview || null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {detail.collection && detail.collection.items.length > 0 && (
+              <section className="title-detail-section" aria-labelledby="collection-title">
+                <h2 id="collection-title">{detail.collection.name}</h2>
+                <RecommendationRail items={detail.collection.items} />
+              </section>
+            )}
+
+            {detail.recommendations.length > 0 && (
+              <section id="similar" className="title-detail-section">
+                <h2>More like this</h2>
+                <RecommendationRail items={detail.recommendations} />
+              </section>
+            )}
+
+            <section id="details" className="title-detail-section">
+              <h2>Details</h2>
+              <dl className="details-grid">
+                {facts.map((fact) => (
+                  <div key={fact.term}>
+                    <dt>{fact.term}</dt>
+                    <dd>{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="detail-source-note">
+                Catalogue data and artwork from TMDB. FlickAdda hosts no media; playback opens a
+                third-party player.
+              </p>
+            </section>
+          </div>
+        </div>
       </main>
 
       <SiteFooter />

@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { isUpcomingMovie } from '@/lib/titleAvailability';
+import { getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
+import { titlePath } from '@/lib/slug';
 import { useEffect, useState } from 'react';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
 import { TitleCardLink } from './TitleCardLink';
 import { CloseIcon, PlayArrowIcon } from './icons';
+import { MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 
 export interface TitleModalTarget {
@@ -32,7 +34,7 @@ function formatRuntime(minutes: number | null | undefined): string | null {
 }
 
 function formatDateLabel(dateStr: string | undefined): string {
-  if (!dateStr) return 'TBA';
+  if (!dateStr) return '';
   const parsed = new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return dateStr;
   return parsed.toLocaleDateString('en-US', {
@@ -80,6 +82,7 @@ function TitleModalDialog({
   const [activeTab, setActiveTab] = useState<ModalTab>('overview');
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [newListName, setNewListName] = useState('');
+  const [logoBroken, setLogoBroken] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -128,14 +131,14 @@ function TitleModalDialog({
     title: detail?.title ?? target.initial?.title ?? 'Loading…',
     overview: detail?.overview ?? target.initial?.overview ?? '',
     tagline: detail?.tagline ?? target.initial?.tagline ?? '',
-    year: detail?.year ?? target.initial?.year ?? 2026,
+    year: detail?.year ?? target.initial?.year ?? 0,
     releaseDate: detail?.releaseDate ?? target.initial?.releaseDate ?? '',
     rating: detail?.rating ?? target.initial?.rating ?? null,
     voteCount: detail?.voteCount ?? target.initial?.voteCount ?? 0,
     certification: detail?.certification ?? target.initial?.certification ?? '',
     runtime: detail?.runtime ?? target.initial?.runtime ?? null,
     genres: detail?.genres ?? target.initial?.genres ?? [],
-    status: detail?.status ?? target.initial?.status ?? 'Released',
+    status: detail?.status ?? target.initial?.status ?? '',
     logoPath: detail?.logoPath ?? target.initial?.logoPath ?? null,
     backdropPath: detail?.backdropPath ?? target.initial?.backdropPath ?? null,
     posterPath: detail?.posterPath ?? target.initial?.posterPath ?? null,
@@ -145,6 +148,8 @@ function TitleModalDialog({
   };
 
   const runtimeLabel = formatRuntime(current.runtime);
+  const displayRating = getDisplayRating(current);
+  const upcoming = isUpcomingItem(current);
   const savedListCount = getTitleListCount(current.id, current.type);
   const heroBg = current.backdropPath || current.posterPath;
 
@@ -192,32 +197,43 @@ function TitleModalDialog({
 
         <div className="title-dialog-hero">
           {heroBg && (
-            <img
+            <MediaImage
               src={heroBg}
               alt=""
               className="title-dialog-backdrop"
+              decorative
+              ratio="wide"
             />
           )}
 
           <div className="title-dialog-head">
-            {current.logoPath ? (
-              <img
-                src={current.logoPath}
-                alt={current.title}
-                className="title-dialog-logo"
-              />
-            ) : (
-              <h1>{current.title}</h1>
-            )}
+            <h1 data-has-logo={current.logoPath && !logoBroken ? 'true' : 'false'}>
+              {current.logoPath && !logoBroken && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={current.logoPath}
+                  alt=""
+                  aria-hidden="true"
+                  className="title-dialog-logo"
+                  onError={() => setLogoBroken(true)}
+                />
+              )}
+              <span
+                className={`title-dialog-title-text${current.logoPath && !logoBroken ? ' visually-hidden' : ''}`}
+              >
+                {current.title}
+              </span>
+            </h1>
 
             <div className="title-dialog-meta">
-              {current.rating !== null && current.rating > 0 && (
-                <span>★ {current.rating.toFixed(1)}</span>
+              {displayRating !== null && (
+                <span>★ {displayRating.toFixed(1)}</span>
               )}
+              {upcoming && <span>Upcoming</span>}
               {current.certification && (
                 <span className="home-hero-cert">{current.certification}</span>
               )}
-              <span>{current.year}</span>
+              {current.year > 0 && <span>{current.year}</span>}
               {runtimeLabel && <span>{runtimeLabel}</span>}
               {current.genres.map((genre) => (
                 <span key={genre}>{genre}</span>
@@ -231,7 +247,7 @@ function TitleModalDialog({
             )}
 
             <div className="title-dialog-actions">
-              {isUpcomingMovie(current) ? (
+              {upcoming ? (
                 <span className="dialog-pill">Upcoming</span>
               ) : (
                 <Link
@@ -274,7 +290,7 @@ function TitleModalDialog({
               )}
 
               <Link
-                href={`/title/${current.type}/${current.id}`}
+                href={titlePath(current.type, current.id, current.title)}
                 className="dialog-pill"
                 onClick={onClose}
               >
@@ -387,26 +403,33 @@ function TitleModalDialog({
 
           {activeTab === 'overview' && (
             <div className="title-tabpanel" role="tabpanel">
-              <p style={{ margin: 0, maxWidth: '66ch', color: 'var(--ink)' }}>
-                {current.overview || 'No synopsis available for this title.'}
-              </p>
+              {current.overview && (
+                <p style={{ margin: 0, maxWidth: '66ch', color: 'var(--ink)' }}>
+                  {current.overview}
+                </p>
+              )}
 
-              <div className="rating-box">
-                <strong>
-                  {current.rating !== null && current.rating > 0
-                    ? current.rating.toFixed(1)
-                    : '—'}{' '}
-                  <span>/10</span>
-                </strong>
-                <small>
-                  TMDB · {current.voteCount.toLocaleString('en-US')} votes
-                </small>
-              </div>
+              {displayRating !== null && (
+                <div className="rating-box">
+                  <strong>
+                    {displayRating.toFixed(1)} <span>/10</span>
+                  </strong>
+                  <small>
+                    Catalogue rating · {current.voteCount.toLocaleString('en-US')} votes
+                  </small>
+                </div>
+              )}
 
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-faint)' }}>
-                Release date: {formatDateLabel(current.releaseDate)} ·{' '}
-                {current.status}
-              </p>
+              {(formatDateLabel(current.releaseDate) || current.status) && (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-faint)' }}>
+                  {[
+                    formatDateLabel(current.releaseDate)
+                      ? `Release date: ${formatDateLabel(current.releaseDate)}`
+                      : null,
+                    current.status || null,
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
           )}
 
@@ -469,42 +492,15 @@ function TitleModalDialog({
                       key={`${rec.type}-${rec.id}`}
                       item={rec}
                       className="rec-card"
-                      onOpen={() =>
-                        onSelectTitle({
-                          id: rec.id,
-                          type: rec.type,
-                          initial: {
-                            id: rec.id,
-                            type: rec.type,
-                            title: rec.title,
-                            overview: rec.overview,
-                            posterPath: rec.posterPath,
-                            backdropPath: rec.backdropPath,
-                            year: rec.year,
-                            rating: rec.rating,
-                            originalLanguage: rec.originalLanguage,
-                          },
-                        })
-                      }
+                      onClick={onClose}
                     >
-                      {rec.posterPath ? (
-                        <img
-                          src={rec.posterPath}
-                          alt={rec.title}
-                          width={118}
-                          height={177}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            width: 118,
-                            aspectRatio: '2 / 3',
-                            borderRadius: 10,
-                            background: 'var(--surface-3)',
-                            border: '1px solid var(--line)',
-                          }}
-                        />
-                      )}
+                      <MediaImage
+                        src={rec.posterPath}
+                        alt={rec.title}
+                        label={rec.title}
+                        width={118}
+                        height={177}
+                      />
                       <span>{rec.title}</span>
                     </TitleCardLink>
                   ))}
@@ -516,42 +512,42 @@ function TitleModalDialog({
           {activeTab === 'details' && (
             <div className="title-tabpanel" role="tabpanel">
               <dl className="details-grid">
-                <div>
-                  <dt>Status</dt>
-                  <dd>{current.status || 'Released'}</dd>
-                </div>
-                <div>
-                  <dt>Release date</dt>
-                  <dd>{formatDateLabel(current.releaseDate)}</dd>
-                </div>
-                <div>
-                  <dt>Runtime</dt>
-                  <dd>{runtimeLabel ?? '—'}</dd>
-                </div>
-                <div>
-                  <dt>Age Rating</dt>
-                  <dd>{current.certification || 'Unrated'}</dd>
-                </div>
-                <div>
-                  <dt>Genres</dt>
-                  <dd>
-                    {current.genres.length > 0
-                      ? current.genres.join(', ')
-                      : '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Score</dt>
-                  <dd>
-                    {current.rating !== null && current.rating > 0
-                      ? `${current.rating.toFixed(1)} / 10`
-                      : '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>TMDB ID</dt>
-                  <dd>{current.id}</dd>
-                </div>
+                {current.status && (
+                  <div>
+                    <dt>Status</dt>
+                    <dd>{current.status}</dd>
+                  </div>
+                )}
+                {formatDateLabel(current.releaseDate) && (
+                  <div>
+                    <dt>Release date</dt>
+                    <dd>{formatDateLabel(current.releaseDate)}</dd>
+                  </div>
+                )}
+                {runtimeLabel && (
+                  <div>
+                    <dt>Runtime</dt>
+                    <dd>{runtimeLabel}</dd>
+                  </div>
+                )}
+                {current.certification && (
+                  <div>
+                    <dt>Age Rating</dt>
+                    <dd>{current.certification}</dd>
+                  </div>
+                )}
+                {current.genres.length > 0 && (
+                  <div>
+                    <dt>Genres</dt>
+                    <dd>{current.genres.join(', ')}</dd>
+                  </div>
+                )}
+                {displayRating !== null && (
+                  <div>
+                    <dt>Score</dt>
+                    <dd>{displayRating.toFixed(1)} / 10</dd>
+                  </div>
+                )}
               </dl>
             </div>
           )}

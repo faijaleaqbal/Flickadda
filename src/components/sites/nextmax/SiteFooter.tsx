@@ -32,6 +32,12 @@ export function SiteFooter() {
                   <Link href="/anime">Anime</Link>
                 </li>
                 <li>
+                  <Link href="/my-list">My List</Link>
+                </li>
+                <li>
+                  <Link href="/calendar">Release calendar</Link>
+                </li>
+                <li>
                   <Link href="/search">Search</Link>
                 </li>
               </ul>
@@ -51,6 +57,9 @@ export function SiteFooter() {
                 </li>
                 <li>
                   <Link href="/dmca">DMCA</Link>
+                </li>
+                <li>
+                  <Link href="/contact">Contact</Link>
                 </li>
               </ul>
             </div>

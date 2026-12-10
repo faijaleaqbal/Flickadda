@@ -6,9 +6,10 @@ A streaming catalog and watch interface for movies, TV shows, anime, and kids pr
 
 - **Home & Category Browsing** — Hero spotlight carousel, curated horizontal shelves, and dedicated browse pages for Movies, Shows, Anime, and Kids.
 - **Live Movie Feed** — The Movies catalog fetches paginated latest-added releases via `/api/movies/latest` with local catalog fallback when offline or unavailable.
-- **Profiles & Kids Mode** — Multi-profile switcher with customizable avatars and Kids mode filtering across hero slides and catalog shelves.
-- **Title Details & Search** — Catalog search, title detail pages (`/title/[type]/[id]`), and quick-view modals.
-- **Multi-Provider Player** — Watch route (`/watch/[type]/[id]`) with four embed providers (`Nexus`, `Filix`, `VidSrc`, `Videasy`), season/episode selection for series, and intro-skip markers (`/api/intros`).
+- **Profiles & Kids Mode** — A curated Kids allowlist combined with certification and genre checks; unknown or unrated titles are denied by default.
+- **Title Details & Search** — Readable detail URLs (`/movie/27205-inception`, `/tv/1396-breaking-bad`), ID-only redirects, fuzzy search with autocomplete and did-you-mean suggestions, and quick-view modals.
+- **Metadata & Discovery** — Weighted Top Rated ranking, deterministic rails, real episode records where available, dynamic `robots.txt` and `sitemap.xml`, canonical/OG metadata, and a configurable contact route.
+- **Multi-Provider Player** — Watch route (`/watch/[type]/[id]`) with four embed providers (`Nexus`, `Filix`, `VidSrc`, `Videasy`), season/episode selection for series, and intro-skip markers (`/api/intros`). No new playback provider is added.
 
 ## Tech Stack
 
@@ -62,9 +63,13 @@ src/
     kids/                     # Kids-filtered catalog
     search/                   # Search page
     profiles/                 # Profile management
-    title/[type]/[id]/        # Title detail page
+    movie/[slug]/             # Movie detail page (readable slug)
+    tv/[slug]/                # TV detail page (readable slug)
+    title/[type]/[id]/        # Legacy ID-only detail redirect
     watch/[type]/[id]/        # Watch player page
-    api/                      # Route handlers (movies/latest, title, intros, avatar)
+    contact/                  # Contact, privacy and DMCA notice route
+    robots.txt, sitemap.xml   # Generated discovery routes
+    api/                      # Route handlers (movies/latest, title, intros, avatar, contact)
   components/
     sites/nextmax/            # Header, footer, carousel, shelves, player, and profile UI
     ui/                       # Reusable UI primitives

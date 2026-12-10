@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '@/data/providers';
 import { isUpcomingMovie } from '@/lib/titleAvailability';
+import { titlePath } from '@/lib/slug';
 import type { TitleDetail } from '@/types/nextmax';
 import { useProfile } from './ProfileProvider';
 import { SiteFooter } from './SiteFooter';
@@ -150,7 +151,7 @@ function WatchSession({
           ) : isUpcoming ? (
             <div className="watch-unavailable">
               <p>This title is marked as upcoming. No player is available yet.</p>
-              <Link href={`/title/${detail.type}/${detail.id}`} className="btn btn-ghost">View title details</Link>
+              <Link href={titlePath(detail.type, detail.id, detail.title)} className="btn btn-ghost">View title details</Link>
             </div>
           ) : (
             <>
@@ -237,7 +238,7 @@ function WatchSession({
             </>
           )}
           <Link
-            href={`/title/${detail.type}/${detail.id}`}
+            href={titlePath(detail.type, detail.id, detail.title)}
             className="watch-details-link"
           >
             Back to title details

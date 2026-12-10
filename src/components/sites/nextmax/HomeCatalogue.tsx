@@ -3,43 +3,74 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import {
+  ContinueWatching,
   HeroCarousel,
   SiteFooter,
   SiteHeader,
   WatchShelf,
   useProfile,
 } from '@/components/sites/nextmax';
-import { getMediaItem, HOME_SHELVES } from '@/data/catalog';
+import { RailSkeleton } from '@/components/sites/nextmax/Skeletons';
+import { buildHomeShelves, getMediaItem } from '@/data/catalog';
 import { HERO_SLIDES } from '@/data/heroSlides';
-import { isUpcomingMovie } from '@/lib/titleAvailability';
+import { isKidsEligible } from '@/lib/classification';
+import { titleKey } from '@/lib/homeRails';
+import { getDisplayRating, isUpcomingMovie } from '@/lib/titleAvailability';
+import { titlePath } from '@/lib/slug';
 import { PosterGridCard, useLatestMovies } from '@/components/sites/nextmax/CatalogueGridClient';
-
-const KIDS_HERO_CERTS = new Set(['G', 'PG']);
 
 export function HomeCatalogue() {
   const { activeProfile, hydrated } = useProfile();
   const kidsMode = Boolean(activeProfile.isKids);
 
-  const { result: latest } = useLatestMovies(hydrated && !kidsMode, 1);
+  const { result: latest, failed: latestFailed } = useLatestMovies(hydrated && !kidsMode, 1);
+  const latestLoading = hydrated && !kidsMode && !latest && !latestFailed;
 
   const slides = useMemo(() => {
-    const eligible = kidsMode
-      ? HERO_SLIDES.filter((slide) => KIDS_HERO_CERTS.has(slide.certification.trim().toUpperCase()))
-      : HERO_SLIDES;
-    return eligible.map((slide) => {
+    return HERO_SLIDES.flatMap((slide) => {
       const title = getMediaItem(slide.type, slide.id);
+      if (kidsMode && (!title || !isKidsEligible(title))) return [];
       const upcoming = title ? isUpcomingMovie(title) : false;
-      return { ...slide, upcoming, eyebrow: upcoming ? 'UPCOMING' : 'FEATURED' };
+      return [{
+        ...slide,
+        rating: title ? getDisplayRating(title) : upcoming ? null : slide.rating,
+        upcoming,
+        eyebrow: upcoming ? 'UPCOMING' : 'FEATURED',
+        detailHref: titlePath(slide.type, slide.id, title?.title ?? slide.title),
+      }];
     });
   }, [kidsMode]);
 
+  const heroKeys = useMemo(
+    () => new Set(slides.map((slide) => `${slide.type}:${slide.id}`)),
+    [slides]
+  );
+
+  const latestItems = useMemo(() => {
+    const seen = new Set(heroKeys);
+    const items = [];
+    for (const item of latest?.items ?? []) {
+      const key = titleKey(item);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push(item);
+      if (items.length === 6) break;
+    }
+    return items;
+  }, [latest, heroKeys]);
+
+  const reservedKeys = useMemo(() => {
+    const keys = new Set(heroKeys);
+    latestItems.forEach((item) => keys.add(titleKey(item)));
+    return keys;
+  }, [heroKeys, latestItems]);
+
   const shelves = useMemo(() => {
-    return HOME_SHELVES.map((section) => ({
+    return buildHomeShelves({ kidsOnly: kidsMode, reservedKeys }).map((section) => ({
       ...section,
       title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
-      items: section.items.filter((item) => !kidsMode || item.isKids),
-    })).filter((section) => section.items.length > 0);
-  }, [kidsMode]);
+    }));
+  }, [kidsMode, reservedKeys]);
 
   return (
     <>
@@ -48,7 +79,7 @@ export function HomeCatalogue() {
       <main className="home-discovery-page">
         <section className="home-discovery" aria-labelledby="find-title">
           <p className="eyebrow">FLICKADDA</p>
-          <h1 id="find-title">Explore movies, TV shows and anime</h1>
+          <h2 id="find-title">Explore movies, TV shows and anime</h2>
           <form action="/search" className="home-search">
             <label htmlFor="home-title-search">Search by title</label>
             <div className="home-search-row">
@@ -57,13 +88,22 @@ export function HomeCatalogue() {
               <button type="submit" className="btn btn-primary">Search</button>
             </div>
           </form>
-          <Link href={kidsMode ? '/kids' : '/movies'} className="home-discovery-link">
-            {kidsMode ? 'Browse Kids titles' : 'Browse latest movies'}
-          </Link>
+          <div className="home-discovery-links">
+            <Link href={kidsMode ? '/kids' : '/movies'} className="home-discovery-link">
+              {kidsMode ? 'Browse Kids titles' : 'Browse latest movies'}
+            </Link>
+            <Link href="/calendar" className="home-discovery-link">
+              Release calendar
+            </Link>
+          </div>
         </section>
 
         <HeroCarousel key={String(kidsMode)} slides={slides} />
-        {latest && latest.items.length > 0 && (
+
+        <ContinueWatching />
+
+        {latestLoading && <RailSkeleton cards={6} />}
+        {latestItems.length > 0 && (
           <section className="home-latest" aria-labelledby="home-latest-title">
             <div className="home-latest-head">
               <div>
@@ -73,7 +113,7 @@ export function HomeCatalogue() {
               <Link href="/movies" className="sort-pill">View all latest movies</Link>
             </div>
             <div className="grid">
-              {latest.items.slice(0, 6).map((item) => (
+              {latestItems.map((item) => (
                 <PosterGridCard key={item.id} item={getMediaItem('movie', item.id) ?? item} />
               ))}
             </div>

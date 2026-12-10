@@ -8,6 +8,8 @@ export interface LiveMoviePage {
   items: MediaItem[];
   page: number;
   totalPages: number;
+  /** The feed exposes page counts, not an exact row count. */
+  totalItems: number | null;
   checkedAt: string;
 }
 
@@ -51,7 +53,7 @@ export function normalizeLiveMovie(input: unknown): MediaItem | null {
     id,
     type: 'movie',
     title: !row.year && suffix ? title.slice(0, suffix.index).trim() || title : title,
-    overview: 'Listed by the live catalogue. Playback availability may vary by provider and region.',
+    overview: '',
     tagline: '',
     year,
     releaseDate: '',
@@ -83,7 +85,13 @@ export function normalizeLiveMoviePage(input: unknown, page: number, now = new D
     const entry = normalizeLiveMovie(row);
     if (entry && !byId.has(entry.id)) byId.set(entry.id, entry);
   }
-  return { items: [...byId.values()], page, totalPages: Math.min(totalPages, MAX_MOVIE_FEED_PAGE), checkedAt: now.toISOString() };
+  return {
+    items: [...byId.values()],
+    page,
+    totalPages: Math.min(totalPages, MAX_MOVIE_FEED_PAGE),
+    totalItems: null,
+    checkedAt: now.toISOString(),
+  };
 }
 
 export function normalizeLiveMovieDetail(input: unknown, id: number): TitleDetail | null {

@@ -13,13 +13,21 @@ const NAV_ITEMS = [
   { href: '/shows', label: 'SHOWS' },
   { href: '/anime', label: 'ANIME' },
   { href: '/kids', label: 'KIDS' },
+  { href: '/my-list', label: 'MY LIST' },
   { href: '/search', label: 'SEARCH' },
 ] as const;
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { profiles, activeProfile, selectProfile, updateProfileAvatar, addProfile } =
-    useProfile();
+  const {
+    profiles,
+    activeProfile,
+    profileChoice,
+    selectProfile,
+    updateProfileAvatar,
+    addProfile,
+    skipProfile,
+  } = useProfile();
   const [isSolid, setIsSolid] = useState(false);
   const [showAvatars, setShowAvatars] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -57,6 +65,8 @@ export function SiteHeader() {
   };
 
   const quickAvatars = AVATAR_STYLES.slice(20, 32);
+  const isGuest = profileChoice !== 'profile';
+  const displayName = isGuest ? 'Guest' : activeProfile.name;
 
   return (
     <header className="site-header" data-solid={isSolid ? 'true' : 'false'}>
@@ -93,7 +103,7 @@ export function SiteHeader() {
         <details className="profile-picker" ref={detailsRef}>
           <summary
             className="profile-menu-trigger"
-            aria-label={`Profile menu for ${activeProfile.name}`}
+            aria-label={`Profile menu for ${displayName}`}
           >
             <img
               src={buildAvatarUrl(
@@ -105,13 +115,13 @@ export function SiteHeader() {
               width={30}
               height={30}
             />
-            <span className="profile-menu-name">{activeProfile.name}</span>
+            <span className="profile-menu-name">{displayName}</span>
             <ChevronDownIcon className="profile-menu-chevron" />
           </summary>
 
           <div className="profile-menu-panel">
             <div className="profile-menu-head">
-              <h3>Who&apos;s watching?</h3>
+              <h3>{isGuest ? 'Watch as guest' : 'Who’s watching?'}</h3>
               <Link
                 href="/profiles"
                 className="profile-menu-manage"
@@ -158,6 +168,19 @@ export function SiteHeader() {
                 );
               })}
             </div>
+
+            {isGuest && (
+              <button
+                type="button"
+                className="profile-menu-secondary-btn"
+                onClick={() => {
+                  skipProfile();
+                  if (detailsRef.current) detailsRef.current.open = false;
+                }}
+              >
+                Continue as guest
+              </button>
+            )}
 
             <button
               type="button"

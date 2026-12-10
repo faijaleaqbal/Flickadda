@@ -21,7 +21,10 @@ import {
   getStoredProfiles,
   getWatchProgress,
   getWatchlists,
+  getProfileChoice,
   isItemInWatchlist,
+  markProfileSkipped,
+  removeWatchProgress,
   saveStoredProfiles,
   saveWatchProgress,
   setActiveProfileId,
@@ -37,6 +40,7 @@ import type {
   Watchlist,
   WatchlistItem,
 } from '@/types/nextmax';
+import type { ProfileChoice } from '@/lib/profileStorage';
 import { TitleModal, type TitleModalTarget } from './TitleModal';
 
 interface StoreSnapshot {
@@ -46,6 +50,7 @@ interface StoreSnapshot {
   locale: string;
   watchlists: Watchlist[];
   watchProgress: Record<string, WatchProgress>;
+  profileChoice: ProfileChoice;
 }
 
 const SERVER_SNAPSHOT: StoreSnapshot = {
@@ -55,6 +60,7 @@ const SERVER_SNAPSHOT: StoreSnapshot = {
   locale: 'en-US',
   watchlists: [],
   watchProgress: {},
+  profileChoice: 'none',
 };
 
 let cachedClientSnapshot: StoreSnapshot | null = null;
@@ -72,6 +78,7 @@ function readClientSnapshot(): StoreSnapshot {
     locale: getStoredLocale(),
     watchlists: getWatchlists(active.id),
     watchProgress: getAllWatchProgress(active.id),
+    profileChoice: getProfileChoice(),
   };
   return cachedClientSnapshot;
 }
@@ -104,6 +111,7 @@ interface ProfileContextValue {
   hydrated: boolean;
   watchlists: Watchlist[];
   watchProgress: Record<string, WatchProgress>;
+  profileChoice: ProfileChoice;
   ambientColor: string;
   setAmbientColor: (color: string) => void;
   selectProfile: (profileId: string) => void;
@@ -116,6 +124,7 @@ interface ProfileContextValue {
   }) => UserProfile;
   setLocale: (locale: string) => void;
   continueSession: (profileId?: string) => void;
+  skipProfile: () => void;
   isLiked: (id: number, type: MediaType) => boolean;
   getTitleListCount: (id: number, type: MediaType) => number;
   toggleLike: (item: Omit<WatchlistItem, 'addedAt'>) => void;
@@ -139,6 +148,7 @@ interface ProfileContextValue {
     positionSeconds: number;
     durationSeconds: number;
   }) => void;
+  removeProgress: (key: string) => void;
   openTitleModal: (target: TitleModalTarget) => void;
   closeTitleModal: () => void;
 }
@@ -182,8 +192,8 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
     (profileId: string) => {
       const target =
         snapshot.profiles.find((p) => p.id === profileId) ?? DEFAULT_PROFILE;
-      setActiveProfileId(target.id);
-      syncProfileCookies(target);
+      // Choosing a profile here counts as answering "who's watching?".
+      commitProfileSelection(target, getStoredProfiles());
       emitStoreChange();
     },
     [snapshot.profiles]
@@ -256,6 +266,12 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
     [activeProfile, snapshot.locale, snapshot.profiles]
   );
 
+  /** Guest mode: the visitor skipped profile selection, remembered locally. */
+  const skipProfile = useCallback(() => {
+    markProfileSkipped();
+    emitStoreChange();
+  }, []);
+
   const isLiked = useCallback(
     (id: number, type: MediaType) =>
       isItemInWatchlist(snapshot.watchlists, id, type),
@@ -322,6 +338,14 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
     [activeProfile.id]
   );
 
+  const removeProgress = useCallback(
+    (key: string) => {
+      removeWatchProgress(key, activeProfile.id);
+      emitStoreChange();
+    },
+    [activeProfile.id]
+  );
+
   const openTitleModal = useCallback((target: TitleModalTarget) => {
     setModalTarget(target);
   }, []);
@@ -338,6 +362,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       hydrated: snapshot.hydrated,
       watchlists: snapshot.watchlists,
       watchProgress: snapshot.watchProgress,
+      profileChoice: snapshot.profileChoice,
       ambientColor,
       setAmbientColor,
       selectProfile,
@@ -345,6 +370,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       addProfile,
       setLocale,
       continueSession,
+      skipProfile,
       isLiked,
       getTitleListCount,
       toggleLike,
@@ -353,6 +379,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       removeWatchlist,
       getProgressForTitle,
       recordProgress,
+      removeProgress,
       openTitleModal,
       closeTitleModal,
     }),
@@ -366,6 +393,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       addProfile,
       setLocale,
       continueSession,
+      skipProfile,
       isLiked,
       getTitleListCount,
       toggleLike,
@@ -374,6 +402,7 @@ export function ProfileProvider({ children, initialKids }: { children: React.Rea
       removeWatchlist,
       getProgressForTitle,
       recordProgress,
+      removeProgress,
       openTitleModal,
       closeTitleModal,
     ]

@@ -1,0 +1,202 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { getMediaItem } from '@/data/catalog';
+import { titlePath } from '@/lib/slug';
+import type { Watchlist, WatchlistItem } from '@/types/nextmax';
+import { ContinueWatching } from '@/components/sites/nextmax/ContinueWatching';
+import { EmptyState } from '@/components/sites/nextmax/EmptyState';
+import { MediaImage } from '@/components/sites/nextmax/MediaImage';
+import { CloseIcon } from '@/components/sites/nextmax/icons';
+import { ProfileGate } from '@/components/sites/nextmax/ProfileGate';
+import { useProfile } from '@/components/sites/nextmax/ProfileProvider';
+import { GridSkeleton } from '@/components/sites/nextmax/Skeletons';
+
+const MAX_LISTS = 8;
+
+function WatchlistTile({
+  item,
+  onRemove,
+}: {
+  item: WatchlistItem;
+  onRemove: () => void;
+}) {
+  const catalogueItem = getMediaItem(item.type, item.id);
+  const title = catalogueItem?.title ?? item.title;
+  const href = titlePath(item.type, item.id, title);
+
+  return (
+    <article className="my-list-card">
+      <Link href={href} className="poster my-list-poster" title={title}>
+        <div className="poster-media">
+          <MediaImage
+            src={item.posterPath ?? catalogueItem?.posterPath}
+            alt={title}
+            label={title}
+            width={200}
+            height={300}
+          />
+        </div>
+        <h2 className="poster-title">{title}</h2>
+        <p className="poster-sub">
+          {[item.year ? String(item.year) : null, item.type === 'tv' ? 'Series' : 'Film']
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      </Link>
+      <button
+        type="button"
+        className="my-list-remove"
+        aria-label={`Remove ${title} from this list`}
+        onClick={onRemove}
+      >
+        <CloseIcon size={16} />
+      </button>
+    </article>
+  );
+}
+
+function WatchlistSection({
+  list,
+  onToggle,
+  onDelete,
+  canDelete,
+}: {
+  list: Watchlist;
+  onToggle: (item: WatchlistItem) => void;
+  onDelete: () => void;
+  canDelete: boolean;
+}) {
+  return (
+    <section className="my-list-section" aria-labelledby={`list-${list.id}`}>
+      <div className="my-list-head">
+        <h2 id={`list-${list.id}`}>{list.name}</h2>
+        <span className="my-list-count">
+          {list.items.length} {list.items.length === 1 ? 'title' : 'titles'}
+        </span>
+        {canDelete && (
+          <button type="button" className="my-list-delete" onClick={onDelete}>
+            Delete list
+          </button>
+        )}
+      </div>
+
+      {list.items.length === 0 ? (
+        <EmptyState
+          compact
+          title="This list is empty"
+          description="Use “Save for later” on any title page and it lands here."
+          action={{ href: '/movies', label: 'Browse movies' }}
+        />
+      ) : (
+        <div className="grid my-list-grid">
+          {list.items.map((item) => (
+            <WatchlistTile
+              key={`${list.id}-${item.type}-${item.id}`}
+              item={item}
+              onRemove={() => onToggle(item)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function MyListClient() {
+  const {
+    hydrated,
+    profileChoice,
+    activeProfile,
+    watchlists,
+    addWatchlist,
+    removeWatchlist,
+    toggleListMembership,
+  } = useProfile();
+  const [newListName, setNewListName] = useState('');
+
+  if (!hydrated) {
+    return <GridSkeleton cards={6} />;
+  }
+
+  // Profile-specific feature: this is the only place we ask "who's watching?"
+  // A brand-new visitor is asked once, and "Skip" remembers the guest choice.
+  if (profileChoice === 'none') {
+    return <ProfileGate nextHref="/my-list" />;
+  }
+
+  const totalSaved = watchlists.reduce((sum, list) => sum + list.items.length, 0);
+  const isGuest = profileChoice === 'guest';
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">{isGuest ? 'GUEST SESSION' : `PROFILE · ${activeProfile.name.toUpperCase()}`}</p>
+          <h1>MY LIST</h1>
+        </div>
+        <div className="my-list-actions">
+          <Link href="/profiles" className="sort-pill">
+            Switch profile
+          </Link>
+        </div>
+      </div>
+
+      <p className="page-intro">
+        {totalSaved === 0
+          ? 'Titles you save and anything you start watching stay in this browser.'
+          : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved in this browser only.`}
+      </p>
+
+      <ContinueWatching heading="Continue watching" showEmpty />
+
+      {watchlists.map((list) => (
+        <WatchlistSection
+          key={list.id}
+          list={list}
+          canDelete={watchlists.length > 1}
+          onDelete={() => removeWatchlist(list.id)}
+          onToggle={(item) =>
+            toggleListMembership(list.id, {
+              id: item.id,
+              type: item.type,
+              title: item.title,
+              posterPath: item.posterPath,
+              backdropPath: item.backdropPath,
+              year: item.year,
+              rating: item.rating,
+            })
+          }
+        />
+      ))}
+
+      {watchlists.length < MAX_LISTS && (
+        <form
+          className="my-list-create"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!newListName.trim()) return;
+            addWatchlist(newListName);
+            setNewListName('');
+          }}
+        >
+          <label htmlFor="new-watchlist-name">Create another list</label>
+          <div className="my-list-create-row">
+            <input
+              id="new-watchlist-name"
+              type="text"
+              value={newListName}
+              onChange={(event) => setNewListName(event.target.value)}
+              placeholder="e.g. Weekend horror"
+              maxLength={40}
+            />
+            <button type="submit" className="btn btn-primary">
+              Create list
+            </button>
+          </div>
+        </form>
+      )}
+    </>
+  );
+}

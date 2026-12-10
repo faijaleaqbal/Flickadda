@@ -1,4 +1,11 @@
+export { AvailabilityBadge } from './AvailabilityBadge';
+export { ContinueWatching } from './ContinueWatching';
+export { EmptyState } from './EmptyState';
+export { FilterBar } from './FilterBar';
 export { HeroCarousel } from './HeroCarousel';
+export { MediaImage } from './MediaImage';
+export { MobileNav } from './MobileNav';
+export { Pagination } from './Pagination';
 export { PosterCard } from './PosterCard';
 export { ProfileGate } from './ProfileGate';
 export { ProfileProvider, useProfile } from './ProfileProvider';

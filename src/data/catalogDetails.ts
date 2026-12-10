@@ -427,7 +427,9 @@ const SVU_SEASON_1_EPISODES: EpisodeItem[] = [
 ];
 
 export function buildSvuSeasons(): SeasonData[] {
-  const seasons: SeasonData[] = [
+  // Only verified episode metadata is returned. Other seasons are omitted
+  // until real records are available rather than being generated.
+  return [
     {
       seasonNumber: 1,
       name: 'Season 1',
@@ -436,64 +438,4 @@ export function buildSvuSeasons(): SeasonData[] {
       episodes: SVU_SEASON_1_EPISODES,
     },
   ];
-  for (let s = 2; s <= 28; s += 1) {
-    const airYear = 1998 + s;
-    const episodeCount = 22;
-    const episodes: EpisodeItem[] = Array.from({ length: 12 }, (_, idx) => {
-      const epNum = idx + 1;
-      return {
-        id: 27340000 + s * 100 + epNum,
-        seasonNumber: s,
-        episodeNumber: epNum,
-        name: `Episode ${epNum}`,
-        airDate: `${airYear}-10-${String(Math.min(28, epNum + 1)).padStart(2, '0')}`,
-        runtime: 42,
-        stillPath: null,
-        overview: `Special Victims Unit investigates a high-stakes case in Season ${s}, Episode ${epNum}.`,
-      };
-    });
-    seasons.push({
-      seasonNumber: s,
-      name: `Season ${s}`,
-      episodeCount,
-      airDate: `${airYear}-09-22`,
-      episodes,
-    });
-  }
-  return seasons;
-}
-
-export function buildDefaultSeasons(
-  id: number,
-  title: string,
-  year: number,
-  seasonCount = 2,
-  runtime = 45
-): SeasonData[] {
-  const safeCount = Math.max(1, Math.min(seasonCount, 8));
-  return Array.from({ length: safeCount }, (_, sIdx) => {
-    const seasonNumber = sIdx + 1;
-    const epCount = 8;
-    const seasonYear = year + sIdx;
-    const episodes: EpisodeItem[] = Array.from({ length: epCount }, (_, eIdx) => {
-      const episodeNumber = eIdx + 1;
-      return {
-        id: id * 1000 + seasonNumber * 100 + episodeNumber,
-        seasonNumber,
-        episodeNumber,
-        name: episodeNumber === 1 ? 'Premiere' : `Chapter ${episodeNumber}`,
-        airDate: `${seasonYear}-0${Math.min(9, episodeNumber)}-15`,
-        runtime,
-        stillPath: null,
-        overview: `${title} — Season ${seasonNumber}, Episode ${episodeNumber}.`,
-      };
-    });
-    return {
-      seasonNumber,
-      name: `Season ${seasonNumber}`,
-      episodeCount: epCount,
-      airDate: `${seasonYear}-01-15`,
-      episodes,
-    };
-  });
 }

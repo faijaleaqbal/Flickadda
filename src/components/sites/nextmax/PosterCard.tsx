@@ -1,6 +1,9 @@
 'use client';
 
 import type { MediaItem } from '@/types/nextmax';
+import { getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import { AvailabilityBadge } from './AvailabilityBadge';
+import { MediaImage } from './MediaImage';
 import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
 
@@ -8,16 +11,10 @@ interface PosterCardProps {
   item: MediaItem;
   rank?: number;
   contextLabel?: string;
-  onOpen?: (item: MediaItem) => void;
 }
 
-export function PosterCard({
-  item,
-  rank,
-  contextLabel,
-  onOpen,
-}: PosterCardProps) {
-  const { openTitleModal, getProgressForTitle, setAmbientColor } = useProfile();
+export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
+  const { getProgressForTitle, setAmbientColor } = useProfile();
 
   const progress = getProgressForTitle(item.type, item.id);
   const progressPct =
@@ -26,29 +23,16 @@ export function PosterCard({
       : 0;
 
   const kindLabel =
-    contextLabel ??
-    (item.isAnime ? 'Anime' : item.type === 'tv' ? 'TV Show' : 'Movie');
+    contextLabel ?? (item.isAnime ? 'Anime' : item.type === 'tv' ? 'TV Show' : 'Movie');
 
+  const displayRating = getDisplayRating(item);
+  const upcoming = isUpcomingItem(item);
   const metaParts = [
     kindLabel,
     item.certification || null,
     item.year ? String(item.year) : null,
-    item.rating !== null && item.rating > 0
-      ? `★ ${item.rating.toFixed(1)}`
-      : null,
+    upcoming ? 'Upcoming' : displayRating !== null ? `★ ${displayRating.toFixed(1)}` : null,
   ].filter(Boolean);
-
-  const handleOpen = () => {
-    if (onOpen) {
-      onOpen(item);
-      return;
-    }
-    openTitleModal({
-      id: item.id,
-      type: item.type,
-      initial: item,
-    });
-  };
 
   return (
     <article
@@ -67,26 +51,28 @@ export function PosterCard({
         item={item}
         className="watch-poster"
         aria-label={`Open ${item.title}`}
-        onOpen={handleOpen}
+        title={item.title}
       >
-        <img
-          src={item.posterPath || '/assets/brand/flickadda-mark.svg'}
+        <MediaImage
+          src={item.posterPath}
           alt={item.title}
-          loading="lazy"
+          label={item.title}
           width={200}
           height={300}
         />
+        <AvailabilityBadge item={item} className="availability-badge-card" />
         {progressPct > 0 && (
           <span className="watch-progress-track" aria-hidden="true">
-            <span
-              className="watch-progress-bar"
-              style={{ width: `${progressPct}%` }}
-            />
+            <span className="watch-progress-bar" style={{ width: `${progressPct}%` }} />
           </span>
         )}
       </TitleCardLink>
 
-      <h3 className="watch-name">{item.title}</h3>
+      <h3 className="watch-name">
+        <TitleCardLink item={item} className="watch-name-link">
+          {item.title}
+        </TitleCardLink>
+      </h3>
       <p className="watch-meta">{metaParts.join(' · ')}</p>
     </article>
   );

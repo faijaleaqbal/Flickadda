@@ -1,0 +1,120 @@
+'use client';
+
+import Link from 'next/link';
+import { useMemo } from 'react';
+import { getMediaItem } from '@/data/catalog';
+import type { WatchProgress } from '@/types/nextmax';
+import { MediaImage } from './MediaImage';
+import { PlayArrowIcon, TrashIcon } from './icons';
+import { useProfile } from './ProfileProvider';
+
+function resumeHref(entry: WatchProgress): string {
+  const base = `/watch/${entry.type}/${entry.id}`;
+  if (entry.type === 'tv' && entry.season !== undefined && entry.episode !== undefined) {
+    return `${base}?season=${entry.season}&episode=${entry.episode}`;
+  }
+  return base;
+}
+
+function remainingLabel(entry: WatchProgress): string {
+  const remaining = Math.max(0, entry.durationSeconds - entry.positionSeconds);
+  const minutes = Math.round(remaining / 60);
+  if (remaining <= 0) return 'Finished';
+  if (minutes <= 1) return 'Under a minute left';
+  return `${minutes} min left`;
+}
+
+function episodeLabel(entry: WatchProgress): string | null {
+  if (entry.type !== 'tv' || entry.season === undefined || entry.episode === undefined) return null;
+  return `S${entry.season} E${entry.episode}`;
+}
+
+export function ContinueWatching({
+  limit = 12,
+  showEmpty = false,
+  heading = 'Continue watching',
+}: {
+  limit?: number;
+  showEmpty?: boolean;
+  heading?: string;
+}) {
+  const { watchProgress, removeProgress } = useProfile();
+
+  const entries = useMemo(() => {
+    return Object.values(watchProgress)
+      .filter((entry) => entry.progressRatio > 0.01 && entry.progressRatio < 0.98)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, limit);
+  }, [watchProgress, limit]);
+
+  if (entries.length === 0) {
+    if (!showEmpty) return null;
+    return (
+      <section className="watch-shelf" aria-labelledby="continue-empty-title">
+        <div className="watch-shelf-head">
+          <h2 id="continue-empty-title">{heading}</h2>
+        </div>
+        <p className="continue-empty">
+          Nothing in progress yet. Start a title and your resume point is saved in this browser.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="watch-shelf" aria-labelledby="continue-title">
+      <div className="watch-shelf-head">
+        <h2 id="continue-title">{heading}</h2>
+        <span className="watch-shelf-more">Saved in this browser</span>
+      </div>
+
+      <div className="continue-rail">
+        {entries.map((entry) => {
+          const item = getMediaItem(entry.type, entry.id);
+          const title = item?.title ?? `Title ${entry.id}`;
+          const percent = Math.min(99, Math.max(1, Math.round(entry.progressRatio * 100)));
+          const episode = episodeLabel(entry);
+
+          return (
+            <article key={entry.key} className="continue-card">
+              <Link
+                href={resumeHref(entry)}
+                className="watch-poster continue-poster"
+                aria-label={`Resume ${title}${episode ? `, ${episode}` : ''}`}
+              >
+                <MediaImage
+                  src={item?.posterPath}
+                  alt={title}
+                  label={title}
+                  width={200}
+                  height={300}
+                />
+                <span className="continue-play" aria-hidden="true">
+                  <PlayArrowIcon size={22} />
+                </span>
+                <span className="watch-progress-track" aria-hidden="true">
+                  <span className="watch-progress-bar" style={{ width: `${percent}%` }} />
+                </span>
+              </Link>
+
+              <h3 className="watch-name">{title}</h3>
+              <p className="watch-meta">
+                {[episode, `${percent}%`, remainingLabel(entry)].filter(Boolean).join(' · ')}
+              </p>
+
+              <button
+                type="button"
+                className="continue-remove"
+                aria-label={`Remove ${title} from Continue watching`}
+                onClick={() => removeProgress(entry.key)}
+              >
+                <TrashIcon size={14} />
+                <span>Remove</span>
+              </button>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

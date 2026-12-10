@@ -2,21 +2,16 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MediaItem, ShelfSection } from '@/types/nextmax';
+import type { ShelfSection } from '@/types/nextmax';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { PosterCard } from './PosterCard';
 
 interface WatchShelfProps {
   section: ShelfSection;
   isFirst?: boolean;
-  onOpenItem?: (item: MediaItem) => void;
 }
 
-export function WatchShelf({
-  section,
-  isFirst = false,
-  onOpenItem,
-}: WatchShelfProps) {
+export function WatchShelf({ section, isFirst = false }: WatchShelfProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
@@ -69,17 +64,12 @@ export function WatchShelf({
           <ChevronLeftIcon size={26} />
         </button>
 
-        <div
-          ref={railRef}
-          className="watch-rail"
-          onScroll={syncScrollState}
-        >
+        <div ref={railRef} className="watch-rail" onScroll={syncScrollState}>
           {section.items.map((item, index) => (
             <PosterCard
               key={`${section.id}-${item.type}-${item.id}`}
               item={item}
               rank={section.ranked ? index + 1 : undefined}
-              onOpen={onOpenItem}
             />
           ))}
         </div>

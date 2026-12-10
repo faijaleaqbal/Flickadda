@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { HeroSlide } from '@/types/nextmax';
 import { FavoriteIcon, InfoIcon, PlayArrowIcon } from './icons';
+import { MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 
 interface HeroCarouselProps {
@@ -22,6 +23,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
   const { setAmbientColor, openTitleModal, isLiked, toggleLike } = useProfile();
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [brokenLogos, setBrokenLogos] = useState<Record<string, boolean>>({});
 
   const safeSlides = slides.length > 0 ? slides : [];
   const currentSlide = safeSlides[activeIndex];
@@ -85,72 +87,109 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
       <div className="hero-viewport">
         <div
           className="hero-track"
-          style={{
-            transform: `translate3d(-${activeIndex * 100}%, 0, 0)`,
-          }}
+          style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
         >
           {safeSlides.map((slide, index) => {
             const isHidden = index !== activeIndex;
             const runtimeLabel = formatRuntime(slide.runtime);
             const liked = isLiked(slide.id, slide.type);
+            const slideKey = `${slide.type}:${slide.id}`;
+            const logoBroken = Boolean(brokenLogos[slideKey]);
+            const showLogo = Boolean(slide.logoPath) && !logoBroken;
+            const detailHref = slide.detailHref;
 
             return (
               <div
-                key={`${slide.type}-${slide.id}`}
+                key={slideKey}
                 className="hero-slide"
                 aria-hidden={isHidden}
+                data-active={isHidden ? 'false' : 'true'}
               >
-                <img
+                <MediaImage
                   src={slide.backdropPath}
                   alt=""
                   className="hero-backdrop"
+                  decorative
+                  ratio="wide"
+                  loading={index === 0 ? 'eager' : 'lazy'}
                 />
 
                 <div className="home-hero-inner">
-                  <button
-                    type="button"
+                  <Link
+                    href={detailHref}
                     className="home-hero-poster"
-                    aria-label={`More info about ${slide.title}`}
+                    aria-label={`Open ${slide.title}`}
                     tabIndex={isHidden ? -1 : 0}
-                    onClick={() => openHeroModal(slide)}
                   >
-                    <img
+                    <MediaImage
                       src={slide.posterPath}
                       alt={slide.title}
+                      label={slide.title}
                       width={320}
                       height={480}
+                      loading={index === 0 ? 'eager' : 'lazy'}
                     />
-                  </button>
+                  </Link>
 
                   <div className="home-hero-copy">
                     <span className="home-hero-eyebrow">{slide.eyebrow}</span>
 
-                    {slide.logoPath ? (
-                      <button
-                        type="button"
-                        className="home-hero-logo-btn"
-                        aria-label={`More info about ${slide.title}`}
-                        tabIndex={isHidden ? -1 : 0}
-                        onClick={() => openHeroModal(slide)}
-                      >
-                        <img
-                          src={slide.logoPath}
-                          alt={slide.title}
-                          className="home-hero-logo"
-                        />
-                      </button>
-                    ) : (
-                      <h2 className="home-hero-title">{slide.title}</h2>
-                    )}
+                    {/*
+                      The H1 is always in the document with its text. When the
+                      transparent logo loads it becomes the visible title and the
+                      text is kept for assistive tech; if the logo 404s the text
+                      is what the visitor sees.
+                    */}
+                    {(() => {
+                      const titleInner = (
+                        <>
+                          {showLogo && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={slide.logoPath ?? undefined}
+                              alt=""
+                              aria-hidden="true"
+                              className="home-hero-logo"
+                              loading={index === 0 ? 'eager' : 'lazy'}
+                              onError={() =>
+                                setBrokenLogos((current) => ({ ...current, [slideKey]: true }))
+                              }
+                            />
+                          )}
+                          <Link
+                            href={detailHref}
+                            className={`home-hero-title-text${showLogo ? ' visually-hidden' : ''}`}
+                            tabIndex={isHidden ? -1 : 0}
+                          >
+                            {slide.title}
+                          </Link>
+                        </>
+                      );
+                      // Exactly one H1 per page: only the active slide owns it.
+                      return isHidden ? (
+                        <p className="home-hero-title" aria-hidden="true">
+                          {titleInner}
+                        </p>
+                      ) : (
+                        <h1 className="home-hero-title" data-has-logo={showLogo ? 'true' : 'false'}>
+                          {titleInner}
+                        </h1>
+                      );
+                    })()}
 
                     <div className="home-hero-meta">
                       {slide.rating !== null && slide.rating > 0 && (
                         <span>★ {slide.rating.toFixed(1)}</span>
                       )}
+                      {slide.upcoming && (
+                        <span className="availability-badge availability-badge-upcoming">
+                          Upcoming
+                        </span>
+                      )}
                       {slide.certification && (
                         <b className="home-hero-cert">{slide.certification}</b>
                       )}
-                      <span>{slide.year}</span>
+                      {slide.year > 0 && <span>{slide.year}</span>}
                       {runtimeLabel && <span>{runtimeLabel}</span>}
                       <span>{slide.mediaLabel}</span>
                     </div>
@@ -159,7 +198,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
 
                     <div className="home-hero-actions">
                       <Link
-                        href={slide.upcoming ? slide.detailHref : slide.watchHref}
+                        href={slide.upcoming ? detailHref : slide.watchHref}
                         className="hero-play"
                         tabIndex={isHidden ? -1 : 0}
                       >

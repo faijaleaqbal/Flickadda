@@ -1,0 +1,267 @@
+import type { MediaItem } from '@/types/nextmax';
+import { isUpcomingItem } from '@/lib/titleAvailability';
+
+/**
+ * Presentation-only filter model for catalogue pages. It never mutates
+ * catalogue metadata — it only narrows the already-loaded items.
+ */
+export interface CatalogueFilterState {
+  genre: string;
+  decade: string;
+  language: string;
+  country: string;
+  rating: string;
+  runtime: string;
+  release: string;
+}
+
+export const EMPTY_FILTERS: CatalogueFilterState = {
+  genre: '',
+  decade: '',
+  language: '',
+  country: '',
+  rating: '',
+  runtime: '',
+  release: '',
+};
+
+export const FILTER_PARAM_KEYS = [
+  'genre',
+  'decade',
+  'language',
+  'country',
+  'rating',
+  'runtime',
+  'release',
+] as const;
+
+export type FilterParamKey = (typeof FILTER_PARAM_KEYS)[number];
+
+type ParamSource =
+  | URLSearchParams
+  | Record<string, string | string[] | undefined>;
+
+function readParam(source: ParamSource, key: string): string {
+  if (source instanceof URLSearchParams) return source.get(key) ?? '';
+  const raw = source[key];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === 'string' ? value : '';
+}
+
+function clean(value: string, maxLength = 40): string {
+  return value.trim().slice(0, maxLength);
+}
+
+export function parseFilters(source: ParamSource): CatalogueFilterState {
+  return {
+    genre: clean(readParam(source, 'genre')),
+    decade: clean(readParam(source, 'decade'), 8),
+    language: clean(readParam(source, 'language'), 8),
+    country: clean(readParam(source, 'country'), 8),
+    rating: clean(readParam(source, 'rating'), 4),
+    runtime: clean(readParam(source, 'runtime'), 12),
+    release: clean(readParam(source, 'release'), 12),
+  };
+}
+
+export function hasActiveFilters(filters: CatalogueFilterState): boolean {
+  return FILTER_PARAM_KEYS.some((key) => Boolean(filters[key]));
+}
+
+export function activeFilterCount(filters: CatalogueFilterState): number {
+  return FILTER_PARAM_KEYS.filter((key) => Boolean(filters[key])).length;
+}
+
+export const RUNTIME_BUCKETS = [
+  { value: 'short', label: 'Under 90 min', min: 0, max: 90 },
+  { value: 'standard', label: '90–150 min', min: 90, max: 150 },
+  { value: 'long', label: 'Over 150 min', min: 150, max: Number.MAX_SAFE_INTEGER },
+] as const;
+
+export const RELEASE_OPTIONS = [
+  { value: 'released', label: 'Released' },
+  { value: 'upcoming', label: 'Upcoming' },
+] as const;
+
+export const RATING_OPTIONS = [
+  { value: '9', label: '9.0+' },
+  { value: '8', label: '8.0+' },
+  { value: '7', label: '7.0+' },
+  { value: '6', label: '6.0+' },
+] as const;
+
+/** ISO-ish language codes used by the catalogue, with readable labels. */
+export const LANGUAGE_LABELS: Record<string, string> = {
+  en: 'English',
+  hi: 'Hindi',
+  ja: 'Japanese',
+  ta: 'Tamil',
+  te: 'Telugu',
+  ml: 'Malayalam',
+  kn: 'Kannada',
+  bn: 'Bengali',
+  mr: 'Marathi',
+  pa: 'Punjabi',
+  ko: 'Korean',
+  de: 'German',
+  fr: 'French',
+  es: 'Spanish',
+  it: 'Italian',
+  zh: 'Chinese',
+};
+
+export function languageLabel(code: string): string {
+  return LANGUAGE_LABELS[code.toLowerCase()] ?? code.toUpperCase();
+}
+
+export function decadeLabel(decade: string): string {
+  return /^\d{4}$/.test(decade) ? `${decade}s` : decade;
+}
+
+export function matchesFilters(
+  item: MediaItem,
+  filters: CatalogueFilterState,
+  today?: string
+): boolean {
+  if (filters.genre) {
+    const genre = filters.genre.toLowerCase();
+    if (!item.genres.some((entry) => entry.toLowerCase() === genre)) return false;
+  }
+
+  if (filters.decade) {
+    const decade = Number(filters.decade);
+    if (!Number.isFinite(decade)) return false;
+    if (item.year < decade || item.year > decade + 9) return false;
+  }
+
+  if (filters.language) {
+    if ((item.originalLanguage || '').toLowerCase() !== filters.language.toLowerCase()) {
+      return false;
+    }
+  }
+
+  if (filters.country) {
+    if ((item.country || '').toLowerCase() !== filters.country.toLowerCase()) return false;
+  }
+
+  if (filters.rating) {
+    const minimum = Number(filters.rating);
+    if (!Number.isFinite(minimum)) return false;
+    if (item.rating === null || item.rating < minimum) return false;
+  }
+
+  if (filters.runtime) {
+    const bucket = RUNTIME_BUCKETS.find((entry) => entry.value === filters.runtime);
+    if (!bucket) return false;
+    if (item.runtime === null || item.runtime <= 0) return false;
+    if (bucket.value === 'short' && item.runtime > 90) return false;
+    if (bucket.value === 'standard' && (item.runtime < 90 || item.runtime > 150)) return false;
+    if (bucket.value === 'long' && item.runtime <= 150) return false;
+  }
+
+  if (filters.release) {
+    const upcoming = isUpcomingItem(item, today);
+    if (filters.release === 'upcoming' && !upcoming) return false;
+    if (filters.release === 'released' && upcoming) return false;
+  }
+
+  return true;
+}
+
+export function filterItems(
+  items: MediaItem[],
+  filters: CatalogueFilterState,
+  today?: string
+): MediaItem[] {
+  if (!hasActiveFilters(filters)) return items;
+  return items.filter((item) => matchesFilters(item, filters, today));
+}
+
+export interface PaginatedItems<T> {
+  items: T[];
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+}
+
+export function paginate<T>(items: T[], page: number, pageSize: number): PaginatedItems<T> {
+  const safeSize = Math.max(1, Math.floor(pageSize));
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+  const safePage = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
+  const start = (safePage - 1) * safeSize;
+  return {
+    items: items.slice(start, start + safeSize),
+    page: safePage,
+    totalPages,
+    totalItems,
+    pageSize: safeSize,
+  };
+}
+
+export interface FilterOptions {
+  genres: string[];
+  decades: string[];
+  languages: string[];
+  countries: string[];
+  hasCountryData: boolean;
+}
+
+export function collectFilterOptions(items: MediaItem[]): FilterOptions {
+  const genres = new Set<string>();
+  const decades = new Set<string>();
+  const languages = new Set<string>();
+  const countries = new Set<string>();
+
+  for (const item of items) {
+    item.genres.forEach((genre) => genres.add(genre));
+    if (item.year > 0) decades.add(String(Math.floor(item.year / 10) * 10));
+    if (item.originalLanguage) languages.add(item.originalLanguage.toLowerCase());
+    if (item.country) countries.add(item.country.toLowerCase());
+  }
+
+  return {
+    genres: [...genres].sort((a, b) => a.localeCompare(b)),
+    decades: [...decades].sort((a, b) => Number(b) - Number(a)),
+    languages: [...languages].sort(
+      (a, b) => languageLabel(a).localeCompare(languageLabel(b))
+    ),
+    countries: [...countries].sort(),
+    hasCountryData: countries.size > 0,
+  };
+}
+
+export function buildQueryString(
+  filters: CatalogueFilterState,
+  page: number,
+  defaultPage = 1
+): string {
+  const params = new URLSearchParams();
+  for (const key of FILTER_PARAM_KEYS) {
+    const value = filters[key];
+    if (value) params.set(key, value);
+  }
+  if (page > defaultPage) params.set('page', String(page));
+  return params.toString();
+}
+
+export function buildCatalogueHref(
+  basePath: string,
+  filters: CatalogueFilterState,
+  page = 1,
+  defaultPage = 1,
+  extra: Record<string, string> = {}
+): string {
+  const params = new URLSearchParams();
+  for (const key of FILTER_PARAM_KEYS) {
+    const value = filters[key];
+    if (value) params.set(key, value);
+  }
+  for (const [key, value] of Object.entries(extra)) {
+    if (value) params.set(key, value);
+  }
+  if (page > defaultPage) params.set('page', String(page));
+  const query = params.toString();
+  return query ? `${basePath}?${query}` : basePath;
+}

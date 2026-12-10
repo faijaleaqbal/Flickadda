@@ -28,6 +28,7 @@ export interface MediaItem {
   genres: string[];
   status: string;
   originalLanguage: string;
+  country?: string;
   posterPath: string | null;
   backdropPath: string | null;
   logoPath: string | null;
@@ -83,6 +84,15 @@ export interface TitleDetail extends MediaItem {
   cast: CastMember[];
   recommendations: RecommendationItem[];
   seasons: SeasonData[];
+  /** Only rendered when the catalogue already groups this title in a franchise. */
+  collection?: CollectionGroup | null;
+}
+
+export interface CollectionGroup {
+  id: number;
+  name: string;
+  overview: string;
+  items: RecommendationItem[];
 }
 
 export interface HeroSlide {

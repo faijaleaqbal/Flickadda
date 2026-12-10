@@ -12,19 +12,26 @@ import type {
 import {
   CAST_BY_TITLE_KEY,
   RECOMMENDATIONS_BY_TITLE_KEY,
-  buildDefaultSeasons,
   buildSvuSeasons,
-} from '@/data/catalogDetails';
+} from './catalogDetails';
+import { EXTRA_CATALOG } from './catalogExtra.generated';
+import { BREAKING_BAD_SEASONS } from './breakingBadEpisodes.generated';
+import {
+  isAnimeItem,
+  isGeneralTv,
+  isKidsEligible,
+  matchesCategory,
+  type CatalogueFilter,
+} from '../lib/classification';
+import { dedupeHomeShelves } from '../lib/homeRails';
+import { rankTopRated } from '../lib/ranking';
+import {
+  searchCatalogue as searchCatalogueItems,
+  type SearchOptions,
+  type SearchResult,
+} from '../lib/search';
 
-const KIDS_MOVIE_CERTS = new Set(['G', 'PG']);
-const KIDS_TV_CERTS = new Set(['TV-Y', 'TV-Y7', 'TV-G', 'TV-PG']);
-
-function isKidsCertified(type: MediaType, certification: string): boolean {
-  const cert = certification.trim().toUpperCase();
-  return type === 'movie' ? KIDS_MOVIE_CERTS.has(cert) : KIDS_TV_CERTS.has(cert);
-}
-
-interface RawSeedItem {
+export interface RawSeedItem {
   id: number;
   type: MediaType;
   title: string;
@@ -39,7 +46,7 @@ interface RawSeedItem {
   genres: string[];
   status?: string;
   originalLanguage?: string;
-  poster: string;
+  poster?: string | null;
   backdrop?: string | null;
   logo?: string | null;
   ambientColor?: string;
@@ -51,7 +58,7 @@ interface RawSeedItem {
   numberOfEpisodes?: number;
 }
 
-const RAW_CATALOG: RawSeedItem[] = [
+const BASE_CATALOG: RawSeedItem[] = [
   // === HERO + TRENDING MOVIES ===
   {
     id: 1003596,
@@ -1268,6 +1275,7 @@ const RAW_CATALOG: RawSeedItem[] = [
     certification: 'TV-MA',
     runtime: 47,
     genres: ['Drama', 'Crime'],
+    status: 'Ended',
     poster: 'anFx9aTOOYqgS3v7x3R84Kz67ly.jpg',
     shelves: ['popular-shows', 'top-rated-shows'],
     popularity: 965,
@@ -3029,33 +3037,55 @@ const RAW_CATALOG: RawSeedItem[] = [
   },
 ];
 
-export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => ({
-  id: item.id,
-  type: item.type,
-  title: item.title,
-  overview: item.overview,
-  tagline: item.tagline ?? '',
-  year: item.year,
-  releaseDate: item.releaseDate ?? `${item.year}-01-01`,
-  rating: item.rating,
-  voteCount: item.voteCount ?? (item.rating !== null ? 320 : 0),
-  certification: item.certification,
-  runtime: item.runtime,
-  genres: item.genres,
-  status: item.status ?? (item.type === 'tv' ? 'Returning Series' : 'Released'),
-  originalLanguage: item.originalLanguage ?? 'en',
-  posterPath: `/assets/media/posters/${item.poster}`,
-  backdropPath: item.backdrop ? `/assets/media/backdrops/${item.backdrop}` : null,
-  logoPath: item.logo ? `/assets/media/logos/${item.logo}` : null,
-  ambientColor: item.ambientColor ?? '#7c3aed',
-  isAnime: Boolean(item.isAnime),
-  isKids: isKidsCertified(item.type, item.certification),
-  trailerKey: item.trailerKey ?? null,
-  shelves: item.shelves,
-  popularity: item.popularity ?? 700,
-  numberOfSeasons: item.numberOfSeasons,
-  numberOfEpisodes: item.numberOfEpisodes,
-}));
+const BASE_KEYS = new Set(BASE_CATALOG.map((item) => `${item.type}:${item.id}`));
+const RAW_CATALOG: RawSeedItem[] = [
+  ...BASE_CATALOG,
+  ...EXTRA_CATALOG.filter((item) => !BASE_KEYS.has(`${item.type}:${item.id}`)),
+];
+
+function assetPath(value: string | null | undefined, folder: string): string | null {
+  if (!value) return null;
+  return /^https?:\/\//i.test(value) ? value : `/assets/media/${folder}/${value}`;
+}
+
+export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
+  const isAnime = isAnimeItem({
+    isAnime: Boolean(item.isAnime),
+    genres: item.genres,
+    originalLanguage: item.originalLanguage ?? 'en',
+  });
+  return {
+    id: item.id,
+    type: item.type,
+    title: item.title,
+    overview: item.overview,
+    tagline: item.tagline ?? '',
+    year: item.year,
+    releaseDate: item.releaseDate ?? '',
+    rating: item.rating,
+    voteCount: item.voteCount ?? 0,
+    certification: item.certification,
+    runtime: item.runtime,
+    genres: item.genres,
+    status: item.status ?? '',
+    originalLanguage: item.originalLanguage ?? 'en',
+    posterPath: assetPath(item.poster, 'posters'),
+    backdropPath: assetPath(item.backdrop, 'backdrops'),
+    logoPath: assetPath(item.logo, 'logos'),
+    ambientColor: item.ambientColor ?? '#7c3aed',
+    isAnime,
+    isKids: false,
+    trailerKey: item.trailerKey ?? null,
+    shelves: item.shelves,
+    popularity: item.popularity ?? 700,
+    numberOfSeasons: item.numberOfSeasons,
+    numberOfEpisodes: item.numberOfEpisodes,
+  };
+});
+
+for (const item of ALL_MEDIA_ITEMS) {
+  item.isKids = isKidsEligible(item);
+}
 
 const ITEM_BY_KEY = new Map<string, MediaItem>();
 for (const item of ALL_MEDIA_ITEMS) {
@@ -3068,7 +3098,27 @@ function pickByIds(entries: Array<{ type: MediaType; id: number }>): MediaItem[]
     .filter((item): item is MediaItem => item !== undefined);
 }
 
-export const HOME_SHELVES: ShelfSection[] = [
+function compareByPopularity(a: MediaItem, b: MediaItem): number {
+  const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
+  if (byPopularity !== 0) return byPopularity;
+  const byYear = (b.year ?? 0) - (a.year ?? 0);
+  if (byYear !== 0) return byYear;
+  return a.id - b.id;
+}
+
+const TOP_RATED_MOVIE_ITEMS = rankTopRated(
+  ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie')),
+  10
+);
+const TOP_RATED_SHOW_ITEMS = rankTopRated(
+  ALL_MEDIA_ITEMS.filter(isGeneralTv),
+  20
+);
+const ANIME_SHELF_ITEMS = ALL_MEDIA_ITEMS.filter(isAnimeItem)
+  .sort(compareByPopularity)
+  .slice(0, 20);
+
+const RAW_HOME_SHELVES: ShelfSection[] = [
   {
     id: 'trending-movies',
     title: 'Trending Movies',
@@ -3159,18 +3209,7 @@ export const HOME_SHELVES: ShelfSection[] = [
     moreLabel: 'View more',
     moreHref: '/movies?sort=top',
     ranked: true,
-    items: pickByIds([
-      { type: 'movie', id: 1378881 },
-      { type: 'movie', id: 923667 },
-      { type: 'movie', id: 1319901 },
-      { type: 'movie', id: 1311031 },
-      { type: 'movie', id: 1384402 },
-      { type: 'movie', id: 278 },
-      { type: 'movie', id: 1408812 },
-      { type: 'movie', id: 238 },
-      { type: 'movie', id: 389 },
-      { type: 'movie', id: 1368337 },
-    ]),
+    items: TOP_RATED_MOVIE_ITEMS,
   },
   {
     id: 'trending-shows',
@@ -3233,28 +3272,7 @@ export const HOME_SHELVES: ShelfSection[] = [
     title: 'Top Rated TV Shows',
     moreLabel: 'All top rated shows',
     moreHref: '/shows?sort=top',
-    items: pickByIds([
-      { type: 'tv', id: 279901 },
-      { type: 'tv', id: 275114 },
-      { type: 'tv', id: 262409 },
-      { type: 'tv', id: 1396 },
-      { type: 'tv', id: 278412 },
-      { type: 'tv', id: 264888 },
-      { type: 'tv', id: 89456 },
-      { type: 'tv', id: 215803 },
-      { type: 'tv', id: 209867 },
-      { type: 'tv', id: 254890 },
-      { type: 'tv', id: 273801 },
-      { type: 'tv', id: 219246 },
-      { type: 'tv', id: 280112 },
-      { type: 'tv', id: 267119 },
-      { type: 'tv', id: 244320 },
-      { type: 'tv', id: 246 },
-      { type: 'tv', id: 277604 },
-      { type: 'tv', id: 279440 },
-      { type: 'tv', id: 94605 },
-      { type: 'tv', id: 65701 },
-    ]),
+    items: TOP_RATED_SHOW_ITEMS,
   },
   {
     id: 'on-the-air',
@@ -3289,30 +3307,29 @@ export const HOME_SHELVES: ShelfSection[] = [
     title: 'Anime',
     moreLabel: 'All anime',
     moreHref: '/anime',
-    items: pickByIds([
-      { type: 'tv', id: 65733 },
-      { type: 'tv', id: 60572 },
-      { type: 'tv', id: 19953 },
-      { type: 'tv', id: 31910 },
-      { type: 'tv', id: 30984 },
-      { type: 'tv', id: 30983 },
-      { type: 'tv', id: 42945 },
-      { type: 'tv', id: 35610 },
-      { type: 'tv', id: 46298 },
-      { type: 'tv', id: 57911 },
-      { type: 'tv', id: 45420 },
-      { type: 'tv', id: 74204 },
-      { type: 'tv', id: 43227 },
-      { type: 'tv', id: 95479 },
-      { type: 'tv', id: 45790 },
-      { type: 'tv', id: 221851 },
-      { type: 'tv', id: 12971 },
-      { type: 'tv', id: 46260 },
-      { type: 'tv', id: 220542 },
-      { type: 'tv', id: 209867 },
-    ]),
+    items: ANIME_SHELF_ITEMS,
   },
 ];
+
+for (const section of RAW_HOME_SHELVES) {
+  if (section.id === 'anime') {
+    section.items = section.items.filter(isAnimeItem);
+  } else if (
+    section.id === 'trending-shows' ||
+    section.id === 'popular-shows' ||
+    section.id === 'top-rated-shows' ||
+    section.id === 'on-the-air'
+  ) {
+    section.items = section.items.filter(isGeneralTv);
+  } else {
+    section.items = section.items.filter((item) => item.type === 'movie' && !isAnimeItem(item));
+  }
+}
+
+export const HOME_SHELVES: ShelfSection[] = dedupeHomeShelves(
+  RAW_HOME_SHELVES,
+  ALL_MEDIA_ITEMS
+);
 
 export function getMediaItem(type: MediaType, id: number): MediaItem | undefined {
   return ITEM_BY_KEY.get(`${type}:${id}`);
@@ -3321,16 +3338,26 @@ export function getMediaItem(type: MediaType, id: number): MediaItem | undefined
 function buildRecommendations(item: MediaItem): RecommendationItem[] {
   const key = `${item.type}:${item.id}`;
   const explicit = RECOMMENDATIONS_BY_TITLE_KEY[key];
+  const itemIsAnime = isAnimeItem(item);
+  const candidateEligible = (candidate: MediaItem): boolean => {
+    if (candidate.id === item.id && candidate.type === item.type) return false;
+    if (itemIsAnime) return isAnimeItem(candidate);
+    if (isGeneralTv(item)) return isGeneralTv(candidate);
+    return candidate.type === 'movie' && !isAnimeItem(candidate);
+  };
+  const genreOverlap = (candidate: MediaItem): number =>
+    candidate.genres.filter((genre) => item.genres.includes(genre)).length;
+
   const candidates: MediaItem[] = explicit
-    ? pickByIds(explicit)
-    : ALL_MEDIA_ITEMS.filter(
-        (candidate) =>
-          !(candidate.id === item.id && candidate.type === item.type) &&
-          (candidate.isAnime === item.isAnime ||
-            candidate.type === item.type ||
-            candidate.genres.some((g) => item.genres.includes(g)))
-      )
-        .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+    ? pickByIds(explicit).filter(candidateEligible)
+    : ALL_MEDIA_ITEMS.filter(candidateEligible)
+        .sort((a, b) => {
+          const byGenres = genreOverlap(b) - genreOverlap(a);
+          if (byGenres !== 0) return byGenres;
+          const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
+          if (byPopularity !== 0) return byPopularity;
+          return a.id - b.id;
+        })
         .slice(0, 12);
 
   return candidates.map((rec) => ({
@@ -3355,13 +3382,9 @@ function buildCast(item: MediaItem): CastMember[] {
 function buildSeasons(item: MediaItem): SeasonData[] {
   if (item.type !== 'tv') return [];
   if (item.id === 2734) return buildSvuSeasons();
-  return buildDefaultSeasons(
-    item.id,
-    item.title,
-    item.year,
-    item.numberOfSeasons ?? 1,
-    item.runtime ?? 42
-  );
+  if (item.id === 1396) return BREAKING_BAD_SEASONS;
+  // Missing episode metadata stays absent; never fabricate names or dates.
+  return [];
 }
 
 export function getTitleDetail(type: MediaType, id: number): TitleDetail | undefined {
@@ -3389,15 +3412,9 @@ export function getCataloguePage(options: {
 } {
   const { category, sort = 'popular', page = 1, pageSize = 20, kidsOnly = false } = options;
 
-  let pool: MediaItem[];
-  if (category === 'anime') {
-    pool = ALL_MEDIA_ITEMS.filter((item) => item.isAnime);
-  } else {
-    pool = ALL_MEDIA_ITEMS.filter((item) => item.type === category);
-  }
-
+  let pool: MediaItem[] = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, category));
   if (kidsOnly) {
-    pool = pool.filter((item) => item.isKids);
+    pool = pool.filter((item) => isKidsEligible(item));
   }
 
   const shelfPriorityId: ShelfId | null =
@@ -3406,14 +3423,10 @@ export function getCataloguePage(options: {
       : category === 'movie'
         ? sort === 'trending'
           ? 'trending-movies'
-          : sort === 'top'
-            ? 'top-10'
-            : 'popular-movies'
+          : 'popular-movies'
         : sort === 'trending'
           ? 'trending-shows'
-          : sort === 'top'
-            ? 'top-rated-shows'
-            : 'popular-shows';
+          : 'popular-shows';
 
   const shelf = shelfPriorityId
     ? HOME_SHELVES.find((s) => s.id === shelfPriorityId)
@@ -3423,19 +3436,16 @@ export function getCataloguePage(options: {
     shelfOrder.set(`${item.type}:${item.id}`, index);
   });
 
-  const sorted = [...pool].sort((a, b) => {
-    if (sort === 'top') {
-      const ra = a.rating ?? 0;
-      const rb = b.rating ?? 0;
-      if (rb !== ra) return rb - ra;
-    }
-    const idxA = shelfOrder.get(`${a.type}:${a.id}`);
-    const idxB = shelfOrder.get(`${b.type}:${b.id}`);
-    if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
-    if (idxA !== undefined) return -1;
-    if (idxB !== undefined) return 1;
-    return (b.popularity ?? 0) - (a.popularity ?? 0);
-  });
+  const sorted = sort === 'top'
+    ? rankTopRated(pool)
+    : [...pool].sort((a, b) => {
+        const idxA = shelfOrder.get(`${a.type}:${a.id}`);
+        const idxB = shelfOrder.get(`${b.type}:${b.id}`);
+        if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+        if (idxA !== undefined) return -1;
+        if (idxB !== undefined) return 1;
+        return compareByPopularity(a, b);
+      });
 
   const totalItems = sorted.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -3453,44 +3463,58 @@ export function getCataloguePage(options: {
 
 export function getKidsCatalogue(): { movies: MediaItem[]; shows: MediaItem[] } {
   const preferredMovieOrder = [1137888, 771, 923667, 1319901, 1291558, 1197430, 1325011];
-  const movies = ALL_MEDIA_ITEMS.filter((item) => item.type === 'movie' && item.isKids).sort(
-    (a, b) => {
-      const ia = preferredMovieOrder.indexOf(a.id);
-      const ib = preferredMovieOrder.indexOf(b.id);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return (b.popularity ?? 0) - (a.popularity ?? 0);
-    }
-  );
-  const shows = ALL_MEDIA_ITEMS.filter((item) => item.type === 'tv' && item.isKids).sort(
-    (a, b) => (b.popularity ?? 0) - (a.popularity ?? 0)
-  );
+  const movies = ALL_MEDIA_ITEMS.filter(
+    (item) => item.type === 'movie' && isKidsEligible(item)
+  ).sort((a, b) => {
+    const ia = preferredMovieOrder.indexOf(a.id);
+    const ib = preferredMovieOrder.indexOf(b.id);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return compareByPopularity(a, b);
+  });
+  const shows = ALL_MEDIA_ITEMS.filter(
+    (item) => item.type === 'tv' && isKidsEligible(item)
+  ).sort(compareByPopularity);
   return { movies, shows };
+}
+
+export function buildHomeShelves(options: {
+  kidsOnly?: boolean;
+  reservedKeys?: ReadonlySet<string>;
+} = {}): ShelfSection[] {
+  return dedupeHomeShelves(HOME_SHELVES, ALL_MEDIA_ITEMS, options);
+}
+
+export function searchCatalogue(
+  query: string,
+  options: SearchOptions = {}
+): SearchResult {
+  return searchCatalogueItems(ALL_MEDIA_ITEMS, query, options);
 }
 
 export function searchCatalog(
   query: string,
-  typeFilter: MediaType | 'all' = 'all',
+  typeFilter: CatalogueFilter = 'all',
   kidsOnly = false
 ): MediaItem[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
+  return searchCatalogue(query, { type: typeFilter, kidsOnly, limit: 100 }).items;
+}
 
-  return ALL_MEDIA_ITEMS.filter((item) => {
-    if (typeFilter !== 'all' && item.type !== typeFilter) return false;
-    if (kidsOnly && !item.isKids) return false;
-    const haystack = [
-      item.title,
-      item.tagline,
-      item.overview,
-      String(item.year),
-      ...item.genres,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
-  }).sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+export function getLibrarySummary(): {
+  movies: number;
+  shows: number;
+  anime: number;
+  kids: number;
+  total: number;
+} {
+  return {
+    movies: ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie')).length,
+    shows: ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'tv')).length,
+    anime: ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'anime')).length,
+    kids: ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'kids')).length,
+    total: ALL_MEDIA_ITEMS.length,
+  };
 }
 
 export function formatRuntime(minutes: number | null): string {

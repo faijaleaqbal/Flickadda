@@ -11,6 +11,7 @@ export const PROFILES_STORAGE_KEY = 'flickadda:profiles:v1';
 export const ACTIVE_PROFILE_KEY = 'flickadda:active-profile:v1';
 export const WATCHLISTS_STORAGE_PREFIX = 'flickadda:watchlists:v1:';
 export const PROGRESS_STORAGE_PREFIX = 'flickadda:progress:v1:';
+export const PROFILE_SKIP_KEY = 'flickadda:profile-skip:v1';
 export const PROFILE_MODE_COOKIE = 'flickadda_profile_mode';
 export const LOCALE_COOKIE = 'flickadda_locale';
 
@@ -74,6 +75,37 @@ export function hasProfileSession(): boolean {
   } catch {
     return false;
   }
+}
+
+export type ProfileChoice = 'profile' | 'guest' | 'none';
+
+/** The visitor explicitly skipped profile selection ("continue as guest"). */
+export function hasSkippedProfile(): boolean {
+  return safeReadLocal(PROFILE_SKIP_KEY) === '1';
+}
+
+export function markProfileSkipped(): void {
+  safeWriteLocal(PROFILE_SKIP_KEY, '1');
+  syncProfileCookies(DEFAULT_PROFILE);
+}
+
+export function clearProfileSkip(): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.removeItem(PROFILE_SKIP_KEY);
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+/**
+ * Whether this browser has already answered "who's watching?". A stored
+ * profile list means a profile was committed; the skip flag means the visitor
+ * chose guest mode. Nothing stored means we have never asked.
+ */
+export function getProfileChoice(): ProfileChoice {
+  if (hasSkippedProfile()) return 'guest';
+  return safeReadLocal(PROFILES_STORAGE_KEY) ? 'profile' : 'none';
 }
 
 export function markProfileSession(active = true): void {
@@ -149,6 +181,7 @@ export function commitProfileSelection(profile: UserProfile, allProfiles?: UserP
   setActiveProfileId(profile.id);
   syncProfileCookies(profile);
   markProfileSession(true);
+  clearProfileSkip();
   return nextProfiles;
 }
 
@@ -382,6 +415,19 @@ export function saveWatchProgress(
       updatedAt: Date.now(),
     },
   };
+  safeWriteLocal(`${PROGRESS_STORAGE_PREFIX}${profileId}`, JSON.stringify(next));
+  return next;
+}
+
+/** Drops one resume marker (Continue Watching "remove" button). */
+export function removeWatchProgress(
+  key: string,
+  profileId = getActiveProfileId()
+): Record<string, WatchProgress> {
+  const all = getAllWatchProgress(profileId);
+  if (!(key in all)) return all;
+  const next = { ...all };
+  delete next[key];
   safeWriteLocal(`${PROGRESS_STORAGE_PREFIX}${profileId}`, JSON.stringify(next));
   return next;
 }

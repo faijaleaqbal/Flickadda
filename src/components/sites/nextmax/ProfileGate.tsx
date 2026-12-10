@@ -39,6 +39,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
     addProfile,
     setLocale,
     continueSession,
+    skipProfile,
   } = useProfile();
 
   const [showCreate, setShowCreate] = useState(false);
@@ -95,6 +96,12 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
 
   const handleContinue = () => {
     continueSession(activeProfile.id);
+    router.push(sanitizeNextPath(nextHref));
+  };
+
+  /** Guest mode is remembered; the gate will not appear on browse pages again. */
+  const handleSkip = () => {
+    skipProfile();
     router.push(sanitizeNextPath(nextHref));
   };
 
@@ -242,8 +249,16 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
             className="btn btn-primary profile-entry-continue"
             onClick={handleContinue}
           >
-            <span>{activeProfile.id === 'default' ? 'Continue as guest' : 'Continue'}</span>
+            <span>{activeProfile.id === 'default' ? 'Continue' : `Continue as ${activeProfile.name}`}</span>
             <ArrowForwardIcon size={18} />
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-ghost profile-entry-skip"
+            onClick={handleSkip}
+          >
+            <span>Continue as guest</span>
           </button>
         </div>
 

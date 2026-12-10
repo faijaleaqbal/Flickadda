@@ -5,6 +5,21 @@ import { useEffect, useState } from 'react';
 import { getCataloguePage, getKidsCatalogue, getMediaItem } from '@/data/catalog';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
 import { MOVIE_REFRESH_INTERVAL, type LiveMoviePage } from '@/lib/liveMovies';
+import { getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import {
+  buildCatalogueHref,
+  collectFilterOptions,
+  filterItems,
+  hasActiveFilters,
+  paginate,
+  type CatalogueFilterState,
+} from '@/lib/catalogueFilters';
+import { AvailabilityBadge } from './AvailabilityBadge';
+import { EmptyState } from './EmptyState';
+import { FilterBar } from './FilterBar';
+import { MediaImage } from './MediaImage';
+import { Pagination } from './Pagination';
+import { GridSkeleton } from './Skeletons';
 import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
 
@@ -53,7 +68,7 @@ const CATEGORY_CONFIG: Record<
   anime: {
     heading: 'ANIME',
     intro:
-      'Japanese animation listed in the TMDB Animation genre. This is an approximation of anime rather than a dedicated anime catalog, so titles may also appear in Movies and Shows.',
+      'Japanese animation and anime films classified with the shared catalogue helper. Anime series are excluded from general TV listings.',
     basePath: '/anime',
     badge: 'ANIME',
     sorts: [
@@ -62,6 +77,8 @@ const CATEGORY_CONFIG: Record<
     ],
   },
 };
+
+const PAGE_SIZE = 20;
 
 function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
   if (forcedBadge) return forcedBadge;
@@ -76,36 +93,32 @@ export function PosterGridCard({
   item: MediaItem;
   badgeLabel?: string;
 }) {
-  const { openTitleModal } = useProfile();
   const badge = getBadgeLabel(item, badgeLabel);
+  const displayRating = getDisplayRating(item);
+  const upcoming = isUpcomingItem(item);
   const subParts = [
     badge,
     item.year ? String(item.year) : null,
-    item.rating !== null && item.rating > 0 ? item.rating.toFixed(1) : null,
+    upcoming ? 'Upcoming' : displayRating !== null ? displayRating.toFixed(1) : null,
   ].filter(Boolean);
 
   return (
     <TitleCardLink
       item={item}
       className="poster"
-      style={{ textAlign: 'left', cursor: 'pointer' }}
-      onOpen={() =>
-        openTitleModal({
-          id: item.id,
-          type: item.type,
-          initial: item,
-        })
-      }
+      style={{ textAlign: 'left' }}
+      title={item.title}
     >
       <div className="poster-media">
-        <img
-          src={item.posterPath || '/assets/brand/flickadda-mark.svg'}
+        <MediaImage
+          src={item.posterPath}
           alt={item.title}
-          loading="lazy"
+          label={item.title}
           width={200}
           height={300}
         />
         <span className="poster-badge">{badge}</span>
+        <AvailabilityBadge item={item} className="availability-badge-card" />
       </div>
       <h2 className="poster-title">{item.title}</h2>
       <p className="poster-sub">{subParts.join(' · ')}</p>
@@ -132,7 +145,9 @@ export function useLatestMovies(enabled: boolean, page: number) {
         });
         if (!response.ok) throw new Error('No live catalogue');
         const result = await response.json() as LiveMoviePage;
-        if (result.page !== page || !Array.isArray(result.items)) throw new Error('Invalid catalogue response');
+        if (result.page !== page || page > result.totalPages || !Array.isArray(result.items)) {
+          throw new Error('Invalid catalogue response');
+        }
         if (!controller.signal.aborted) setEntry({ page, result, failed: false });
       } catch {
         if (!controller.signal.aborted) {
@@ -160,12 +175,17 @@ export function useLatestMovies(enabled: boolean, page: number) {
 }
 
 export function CatalogueGridClient({
-  category, rawSort, requestedPage, initialLive,
+  category,
+  rawSort,
+  requestedPage,
+  initialLive,
+  filters,
 }: {
   category: CatalogueCategory;
   rawSort?: string;
   requestedPage: number;
   initialLive: LiveMoviePage | null;
+  filters: CatalogueFilterState;
 }) {
   const { activeProfile, hydrated } = useProfile();
   const kidsOnly = Boolean(activeProfile.isKids);
@@ -173,32 +193,40 @@ export function CatalogueGridClient({
   const sorts = kidsOnly ? config.sorts.filter(({ value }) => value !== 'latest') : config.sorts;
   const defaultSort = category === 'movie' && !kidsOnly ? 'latest' : 'popular';
   const activeSort = sorts.find(({ value }) => value === rawSort)?.value ?? defaultSort;
-  const useLive = activeSort === 'latest' && hydrated && !kidsOnly;
+  const filtered = hasActiveFilters(filters);
+  const useLive = activeSort === 'latest' && hydrated && !kidsOnly && !filtered;
   const { result: refreshed, failed } = useLatestMovies(useLive, requestedPage);
-  const live = activeSort === 'latest' ? refreshed ?? initialLive : null;
-  const fallback = getCataloguePage({
-    category,
-    sort: activeSort === 'latest' ? 'popular' : activeSort,
-    page: requestedPage,
-    pageSize: 20,
-    kidsOnly,
-  });
-  const result = live ?? fallback;
+  const live = activeSort === 'latest' && !filtered ? refreshed ?? initialLive : null;
 
-  const buildHref = (sort: ListingSort, pageNum: number) => {
-    const params = new URLSearchParams();
-    if (sort !== defaultSort) params.set('sort', sort);
-    if (pageNum > 1) params.set('page', String(pageNum));
-    const qs = params.toString();
-    return qs ? `${config.basePath}?${qs}` : config.basePath;
-  };
+  // The whole (sorted) category pool, so filters narrow every page — not just
+  // the 20 rows the server happened to send.
+  const pool = filterItems(
+    getCataloguePage({
+      category,
+      sort: activeSort === 'latest' ? 'popular' : activeSort,
+      page: 1,
+      pageSize: 5000,
+      kidsOnly,
+    }).items,
+    filters
+  );
+  const options = collectFilterOptions(pool);
+  const paged = paginate(pool, requestedPage, PAGE_SIZE);
+  const result = live
+    ? { ...live, totalItems: null as number | null }
+    : { items: paged.items, page: paged.page, totalPages: paged.totalPages, totalItems: paged.totalItems };
+
+  const waitingForLive = useLive && !live && !failed;
+
+  const buildSortHref = (sort: ListingSort) =>
+    buildCatalogueHref(config.basePath, filters, 1, 1, sort !== defaultSort ? { sort } : {});
 
   return (
     <>
       <div className="page-head">
         <div>
           <p className="eyebrow">CATALOGUE</p>
-          <h1>{activeSort === 'latest' ? 'Latest added movies' : config.heading}</h1>
+          <h1>{activeSort === 'latest' && !filtered ? 'Latest added movies' : config.heading}</h1>
         </div>
 
         <div className="sorts" role="navigation" aria-label="Sort titles">
@@ -207,7 +235,7 @@ export function CatalogueGridClient({
             return (
               <Link
                 key={opt.value}
-                href={buildHref(opt.value, 1)}
+                href={buildSortHref(opt.value)}
                 className="sort-pill"
                 data-active={isActive ? 'true' : undefined}
                 aria-current={isActive ? 'page' : undefined}
@@ -220,71 +248,73 @@ export function CatalogueGridClient({
       </div>
 
       <p className="page-intro">{config.intro}</p>
-      {activeSort === 'latest' && (
+
+      <FilterBar
+        basePath={config.basePath}
+        filters={filters}
+        options={options}
+        resultCount={paged.totalItems}
+        preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
+      />
+
+      {activeSort === 'latest' && !filtered && (
         <p className="page-meta" role="status">
-          {live ? (failed ? 'Showing the last successful live listing.' : 'Latest added · VidSrc catalogue · checks every 5 minutes while visible.') :
-              'Live catalogue unavailable. Showing saved movies.'}
+          {live
+            ? failed
+              ? 'Showing the last successful live listing.'
+              : 'Latest added · VidSrc catalogue · checks every 5 minutes while visible.'
+            : 'Live catalogue unavailable. Showing saved movies.'}
           {live && <span>Listings do not guarantee playback.</span>}
         </p>
       )}
 
-      <div className="page-meta">
-        <span>
-          PAGE {result.page} OF {result.totalPages}
-        </span>
-        <span>{result.items.length} TITLES ON THIS PAGE</span>
-      </div>
-
-      {result.items.length === 0 ? (
-        <div className="state-note">
-          No titles found on this page.
-        </div>
+      {waitingForLive ? (
+        <GridSkeleton cards={12} />
+      ) : result.items.length === 0 ? (
+        <EmptyState
+          title="No titles match these filters"
+          description="Try a different genre, year or language — or clear the filters to see the full catalogue."
+          action={{ href: config.basePath, label: 'Clear filters' }}
+        />
       ) : (
         <div className="grid">
           {result.items.map((item) => (
             <PosterGridCard
               key={`${item.type}-${item.id}`}
-              item={live ? (getMediaItem('movie', item.id) ?? item) : item}
+              item={live ? (getMediaItem(item.type, item.id) ?? item) : item}
               badgeLabel={config.badge}
             />
           ))}
         </div>
       )}
 
-      <nav className="pager" aria-label="Pagination">
-        <span>
-          Page {result.page} of {result.totalPages}
-        </span>
-        <div style={{ display: 'flex', gap: 10 }}>
-          {result.page > 1 && (
-            <Link
-              href={buildHref(activeSort, result.page - 1)}
-              className="sort-pill"
-            >
-              PREV
-            </Link>
-          )}
-          {result.page < result.totalPages && (
-            <Link
-              href={buildHref(activeSort, result.page + 1)}
-              className="sort-pill"
-            >
-              NEXT
-            </Link>
-          )}
-        </div>
-      </nav>
+      <Pagination
+        basePath={config.basePath}
+        filters={filters}
+        page={result.page}
+        totalPages={result.totalPages}
+        totalItems={result.totalItems}
+        pageSize={PAGE_SIZE}
+        extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
+      />
     </>
   );
 }
 
-export function KidsCatalogueClient({ page }: { page: number }) {
+export function KidsCatalogueClient({
+  page,
+  filters,
+}: {
+  page: number;
+  filters: CatalogueFilterState;
+}) {
   const catalogue = getKidsCatalogue();
-  const all = [...catalogue.movies, ...catalogue.shows];
-  const totalPages = Math.ceil(all.length / 20);
-  const items = all.slice((page - 1) * 20, page * 20);
-  const movies = items.filter(item => item.type === 'movie');
-  const shows = items.filter(item => item.type === 'tv');
+  const basePath = '/kids';
+  const pool = filterItems([...catalogue.movies, ...catalogue.shows], filters);
+  const options = collectFilterOptions(pool);
+  const paged = paginate(pool, page, PAGE_SIZE);
+  const movies = paged.items.filter((item) => item.type === 'movie');
+  const shows = paged.items.filter((item) => item.type === 'tv');
 
   return (
     <>
@@ -300,63 +330,56 @@ export function KidsCatalogueClient({ page }: { page: number }) {
       </div>
 
       <p className="page-intro">
-        Showing titles with TMDB ratings in the G/PG and TV-Y through TV-PG
-        allowlist. Unrated titles are excluded. Ratings do not guarantee
-        suitability.
+        Showing a curated allowlist that also requires G/PG or TV-Y through
+        TV-PG certification and family-safe genres. Unknown, unrated and
+        non-allowlisted titles are excluded.
       </p>
 
-      {movies.length > 0 && <section aria-labelledby="kids-movies-heading" style={{ marginTop: 36 }}>
-        <h2
-          id="kids-movies-heading"
-          style={{
-            margin: '0 0 18px',
-            fontFamily: 'var(--font-display), "Syne", sans-serif',
-            fontSize: 'clamp(24px, 2.8vw, 34px)',
-            fontWeight: 700,
-            color: '#fff',
-          }}
-        >
-          Movies
-        </h2>
-        <div className="grid">
-          {movies.map((item) => (
-            <PosterGridCard
-              key={`movie-${item.id}`}
-              item={item}
-              badgeLabel="FILM"
-            />
-          ))}
-        </div>
-      </section>}
+      <FilterBar
+        basePath={basePath}
+        filters={filters}
+        options={options}
+        resultCount={paged.totalItems}
+      />
 
-      {shows.length > 0 && <section aria-labelledby="kids-shows-heading" style={{ marginTop: 48 }}>
-        <h2
-          id="kids-shows-heading"
-          style={{
-            margin: '0 0 18px',
-            fontFamily: 'var(--font-display), "Syne", sans-serif',
-            fontSize: 'clamp(24px, 2.8vw, 34px)',
-            fontWeight: 700,
-            color: '#fff',
-          }}
-        >
-          Shows
-        </h2>
-        <div className="grid">
-          {shows.map((item) => (
-            <PosterGridCard
-              key={`tv-${item.id}`}
-              item={item}
-              badgeLabel="SERIES"
-            />
-          ))}
-        </div>
-      </section>}
-      <nav className="pager" aria-label="Pagination">
-        <span>Page {page} of {totalPages}</span>
-        {page > 1 && <Link className="sort-pill" href={page === 2 ? '/kids' : `/kids?page=${page - 1}`}>PREV</Link>}
-        {page < totalPages && <Link className="sort-pill" href={`/kids?page=${page + 1}`}>NEXT</Link>}
-      </nav>
+      {paged.items.length === 0 && (
+        <EmptyState
+          title="No Kids titles match these filters"
+          description="Clear the filters to see every family title in the catalogue."
+          action={{ href: basePath, label: 'Clear filters' }}
+        />
+      )}
+
+      {movies.length > 0 && (
+        <section aria-labelledby="kids-movies-heading" className="kids-section">
+          <h2 id="kids-movies-heading">Movies</h2>
+          <div className="grid">
+            {movies.map((item) => (
+              <PosterGridCard key={`movie-${item.id}`} item={item} badgeLabel="FILM" />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {shows.length > 0 && (
+        <section aria-labelledby="kids-shows-heading" className="kids-section">
+          <h2 id="kids-shows-heading">Shows</h2>
+          <div className="grid">
+            {shows.map((item) => (
+              <PosterGridCard key={`tv-${item.id}`} item={item} badgeLabel="SERIES" />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Pagination
+        basePath={basePath}
+        filters={filters}
+        page={paged.page}
+        totalPages={paged.totalPages}
+        totalItems={paged.totalItems}
+        pageSize={PAGE_SIZE}
+      />
     </>
   );
 }

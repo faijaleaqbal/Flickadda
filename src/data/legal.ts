@@ -16,6 +16,13 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
         ],
       },
       {
+        heading: 'Open Metadata Sources',
+        paragraphs: [
+          'Some catalogue records, synopses and promotional images are enriched from Wikidata, Wikipedia and TVmaze under their respective terms. TVmaze supplies verified episode records where the bundled catalogue does not already include them.',
+          'Missing metadata is omitted from the interface rather than replaced with generated values.',
+        ],
+      },
+      {
         heading: 'Avatars & Typography',
         paragraphs: [
           'Profile avatars are rendered across 69 DiceBear style families under their respective CC0-1.0, MIT, and CC BY 4.0 licenses.',

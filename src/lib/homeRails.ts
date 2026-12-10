@@ -1,0 +1,86 @@
+import type { MediaItem, ShelfId, ShelfSection } from '../types/nextmax';
+import { isAnimeItem, isGeneralMovie, isGeneralTv, isKidsEligible } from './classification';
+import { compareTopRated, rankTopRated } from './ranking';
+
+export interface DedupeOptions {
+  kidsOnly?: boolean;
+  reservedKeys?: ReadonlySet<string>;
+}
+
+export function titleKey(item: Pick<MediaItem, 'type' | 'id'>): string {
+  return `${item.type}:${item.id}`;
+}
+
+function shelfMatches(shelfId: ShelfId, item: MediaItem): boolean {
+  if (shelfId === 'anime') return isAnimeItem(item);
+  if (shelfId === 'trending-shows' || shelfId === 'popular-shows' || shelfId === 'top-rated-shows' || shelfId === 'on-the-air') {
+    return isGeneralTv(item);
+  }
+  return isGeneralMovie(item);
+}
+
+function backfillPool(shelfId: ShelfId, items: MediaItem[]): MediaItem[] {
+  const pool = items.filter((item) => shelfMatches(shelfId, item));
+  if (shelfId === 'top-10') {
+    const ranked = rankTopRated(pool);
+    const rankedKeys = new Set(ranked.map(titleKey));
+    return [...ranked, ...pool.filter((item) => !rankedKeys.has(titleKey(item))).sort(compareTopRated)];
+  }
+  return [...pool].sort((a, b) => {
+    const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
+    if (byPopularity !== 0) return byPopularity;
+    const byYear = (b.year ?? 0) - (a.year ?? 0);
+    if (byYear !== 0) return byYear;
+    return a.id - b.id;
+  });
+}
+
+/**
+ * Deduplicates rails by media type + ID in section order. The first rail to
+ * claim a title keeps it; later rails backfill with different eligible titles.
+ */
+export function dedupeHomeShelves(
+  shelves: ShelfSection[],
+  allItems: MediaItem[],
+  options: DedupeOptions = {}
+): ShelfSection[] {
+  const seen = new Set<string>(options.reservedKeys ?? []);
+  const kidsOnly = Boolean(options.kidsOnly);
+  const assigned = new Map<ShelfId, MediaItem[]>();
+
+  // Ranked rails claim their titles first so Top 10 always reflects the
+  // ranking source; ordinary rails backfill around them.
+  const claimOrder = shelves
+    .map((section, index) => ({ section, index }))
+    .sort((a, b) => Number(Boolean(b.section.ranked)) - Number(Boolean(a.section.ranked)) || a.index - b.index);
+
+  for (const { section } of claimOrder) {
+    const desiredLength = section.items.length;
+    const eligible = (item: MediaItem) =>
+      shelfMatches(section.id, item) && (!kidsOnly || isKidsEligible(item));
+
+    const items: MediaItem[] = [];
+    for (const item of section.items) {
+      const key = titleKey(item);
+      if (!eligible(item) || seen.has(key)) continue;
+      seen.add(key);
+      items.push(item);
+    }
+
+    if (items.length < desiredLength) {
+      for (const item of backfillPool(section.id, allItems)) {
+        if (items.length >= desiredLength) break;
+        const key = titleKey(item);
+        if (!eligible(item) || seen.has(key)) continue;
+        seen.add(key);
+        items.push(item);
+      }
+    }
+
+    assigned.set(section.id, items);
+  }
+
+  return shelves
+    .map((section) => ({ ...section, items: assigned.get(section.id) ?? [] }))
+    .filter((section) => section.items.length > 0);
+}

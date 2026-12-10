@@ -1,0 +1,181 @@
+'use client';
+
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useTransition } from 'react';
+import {
+  FILTER_PARAM_KEYS,
+  RATING_OPTIONS,
+  RELEASE_OPTIONS,
+  RUNTIME_BUCKETS,
+  activeFilterCount,
+  decadeLabel,
+  hasActiveFilters,
+  languageLabel,
+  type CatalogueFilterState,
+  type FilterOptions,
+  type FilterParamKey,
+} from '@/lib/catalogueFilters';
+
+interface FilterBarProps {
+  basePath: string;
+  filters: CatalogueFilterState;
+  options: FilterOptions;
+  resultCount: number;
+  /** Params that must survive a filter change (e.g. `sort`). */
+  preserve?: Record<string, string>;
+  disabled?: boolean;
+}
+
+export function FilterBar({
+  basePath,
+  filters,
+  options,
+  resultCount,
+  preserve = {},
+  disabled = false,
+}: FilterBarProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [pending, startTransition] = useTransition();
+
+  const activeCount = activeFilterCount(filters);
+
+  const update = (key: FilterParamKey, value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('page');
+    for (const [preserveKey, preserveValue] of Object.entries(preserve)) {
+      if (preserveValue) params.set(preserveKey, preserveValue);
+      else params.delete(preserveKey);
+    }
+    if (value) params.set(key, value);
+    else params.delete(key);
+    const query = params.toString();
+    startTransition(() => {
+      router.replace(query ? `${basePath}?${query}` : basePath, { scroll: false });
+    });
+  };
+
+  const selects: Array<{
+    key: FilterParamKey;
+    label: string;
+    value: string;
+    choices: Array<{ value: string; label: string }>;
+  }> = [
+    {
+      key: 'genre',
+      label: 'Genre',
+      value: filters.genre,
+      choices: options.genres.map((genre) => ({ value: genre, label: genre })),
+    },
+    {
+      key: 'decade',
+      label: 'Year',
+      value: filters.decade,
+      choices: options.decades.map((decade) => ({ value: decade, label: decadeLabel(decade) })),
+    },
+    {
+      key: 'language',
+      label: 'Language',
+      value: filters.language,
+      choices: options.languages.map((code) => ({ value: code, label: languageLabel(code) })),
+    },
+    ...(options.hasCountryData
+      ? [
+          {
+            key: 'country' as FilterParamKey,
+            label: 'Country',
+            value: filters.country,
+            choices: options.countries.map((code) => ({ value: code, label: code.toUpperCase() })),
+          },
+        ]
+      : []),
+    {
+      key: 'rating',
+      label: 'Rating',
+      value: filters.rating,
+      choices: RATING_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
+    },
+    {
+      key: 'runtime',
+      label: 'Runtime',
+      value: filters.runtime,
+      choices: RUNTIME_BUCKETS.map((bucket) => ({ value: bucket.value, label: bucket.label })),
+    },
+  ];
+
+  return (
+    <section
+      className="filter-bar"
+      aria-label="Filter titles"
+      data-pending={pending || disabled ? 'true' : undefined}
+    >
+      <div className="filter-bar-top">
+        <p className="filter-bar-title">
+          Filters
+          {activeCount > 0 ? <span className="filter-count">{activeCount}</span> : null}
+        </p>
+        <p className="filter-bar-result" role="status">
+          {resultCount.toLocaleString('en-US')} {resultCount === 1 ? 'title' : 'titles'}
+        </p>
+      </div>
+
+      <div className="filter-controls">
+        {selects.map((select) => (
+          <label key={select.key} className="filter-field">
+            <span>{select.label}</span>
+            <select
+              value={select.value}
+              disabled={disabled}
+              onChange={(event) => update(select.key, event.target.value)}
+            >
+              <option value="">All {select.label.toLowerCase()}</option>
+              {select.choices.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+
+        <div className="filter-field filter-release">
+          <span id="filter-release-label">Released</span>
+          <div className="filter-segmented" role="group" aria-labelledby="filter-release-label">
+            {RELEASE_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className="filter-segment"
+                aria-pressed={filters.release === option.value}
+                disabled={disabled}
+                onClick={() =>
+                  update('release', filters.release === option.value ? '' : option.value)
+                }
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {hasActiveFilters(filters) && (
+          <button
+            type="button"
+            className="filter-clear"
+            onClick={() => {
+              const params = new URLSearchParams(searchParams.toString());
+              params.delete('page');
+              for (const key of FILTER_PARAM_KEYS) params.delete(key);
+              const query = params.toString();
+              startTransition(() => {
+                router.replace(query ? `${basePath}?${query}` : basePath, { scroll: false });
+              });
+            }}
+          >
+            Clear all
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
