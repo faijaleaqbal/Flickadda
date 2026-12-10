@@ -1,6 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowRight, Eye, EyeOff, UserRound, UserRoundCheck, UserRoundPlus } from 'lucide-react';
+import styles from './login.module.css';
 import { GoogleLogin } from './GoogleLogin';
 
 interface LoginOptionsProps {
@@ -15,6 +19,17 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<'password' | 'guest' | null>(null);
   const [error, setError] = useState('');
+
+  const [visible, setVisible] = useState(false);
+  const registering = mode === 'register';
+
+  function switchMode(value: typeof mode) {
+    if (busy || mode === value) return;
+    setMode(value);
+    setPassword('');
+    setVisible(false);
+    setError('');
+  }
 
   async function handlePasswordSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -31,6 +46,8 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
         body: JSON.stringify({ mode, username, password }),
       });
       if (response.ok) {
+        // The auth endpoint sets a session cookie. Reload the document to discard the signed-out router cache.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         location.assign('/profiles?next=' + encodeURIComponent(next));
         return;
       }
@@ -69,37 +86,40 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
   }
 
   return (
-    <div className="login-options">
-      <div className="login-tabs" role="tablist" aria-label="Account sign-in mode">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'login'}
-          className={`login-tab${mode === 'login' ? ' is-active' : ''}`}
-          onClick={() => {
-            setMode('login');
-            setError('');
-          }}
-        >
-          Sign in
+    <section className={styles.card} data-mode={mode} aria-label="FlickAdda account">
+      <div className={styles.rail} role="group" aria-label="Account options">
+        <Image alt="FlickAdda" src="/assets/brand/flickadda-mark.svg" width={44} height={44} />
+        <button type="button" aria-pressed={!registering} disabled={!!busy} onClick={() => switchMode('login')}>
+          <UserRoundCheck />Sign In
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'register'}
-          className={`login-tab${mode === 'register' ? ' is-active' : ''}`}
-          onClick={() => {
-            setMode('register');
-            setError('');
-          }}
-        >
-          Create account
+        <button type="button" aria-pressed={registering} disabled={!!busy} onClick={() => switchMode('register')}>
+          <UserRoundPlus />Sign Up
         </button>
       </div>
 
-      <form className="login-form" onSubmit={handlePasswordSubmit}>
+      <div className={styles.hero}>
+        <div className={styles.heroTrack}>
+          {(['login', 'register'] as const).map((view) => (
+            <div key={view} className={styles.caption} inert={view !== mode}>
+              <h1>{view === 'login' ? 'Welcome back' : 'Join us today'}</h1>
+              <p>{view === 'login' ? 'Sign in to FlickAdda' : 'Create your FlickAdda account'}</p>
+              <Link href="/terms">Terms &amp; Conditions <ArrowRight size={13} /></Link>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.panel}>
+        <form key={mode} className={styles.form} onSubmit={handlePasswordSubmit}>
+          <p className={styles.prompt}>
+            {registering ? 'Already have an account?' : "Don’t have an account?"}{' '}
+            <button type="button" disabled={!!busy} onClick={() => switchMode(registering ? 'login' : 'register')}>
+              {registering ? 'Sign In' : 'Sign Up'}
+            </button>
+          </p>
         <label className="login-field">
           <span>Username</span>
+          <span className={styles.control}>
           <input
             type="text"
             name="username"
@@ -107,18 +127,22 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
             required
             minLength={3}
             maxLength={32}
-            pattern="[a-zA-Z0-9._-]{3,32}"
+            pattern="[a-zA-Z0-9._\-]{3,32}"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="e.g. alex.stream"
             disabled={busy !== null}
           />
+          <UserRound size={17} aria-hidden="true" />
+          </span>
         </label>
 
-        <label className="login-field">
-          <span>Password</span>
+        <div className="login-field">
+          <label htmlFor="account-password">Password</label>
+          <div className={styles.control}>
           <input
-            type="password"
+            id="account-password"
+            type={visible ? "text" : "password"}
             name="password"
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
             required
@@ -129,7 +153,11 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
             placeholder="At least 6 characters"
             disabled={busy !== null}
           />
-        </label>
+          <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>
+            {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+          </div>
+        </div>
 
         {error && (
           <p className="login-error" role="alert">
@@ -143,18 +171,18 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
               ? 'Creating account…'
               : 'Signing in…'
             : mode === 'register'
-              ? 'Create account & continue'
-              : 'Sign in with username'}
+              ? 'Sign Up'
+              : 'Sign In'} <ArrowRight size={17} />
         </button>
       </form>
 
-      <div className="login-divider" aria-hidden="true">
+      {(clientId || allowGuest) && <div className="login-divider" aria-hidden="true">
         <span>or</span>
-      </div>
+      </div>}
 
-      <div className="login-google-wrap">
+      {clientId && <div className="login-google-wrap">
         <GoogleLogin clientId={clientId} next={next} />
-      </div>
+      </div>}
 
       {allowGuest && <button
         type="button"
@@ -164,6 +192,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
       >
         {busy === 'guest' ? 'Opening guest session…' : 'Continue as Guest'}
       </button>}
-    </div>
+      </div>
+    </section>
   );
 }
