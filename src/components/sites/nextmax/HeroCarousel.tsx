@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HeroSlide } from '@/types/nextmax';
 import { FavoriteIcon, InfoIcon, PlayArrowIcon } from './icons';
 import { MediaImage } from './MediaImage';
@@ -19,12 +19,85 @@ function formatRuntime(minutes: number | null): string | null {
   return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
 }
 
+function HeroTitle({
+  title,
+  logoPath,
+  detailHref,
+  isActive,
+  eager,
+}: {
+  title: string;
+  logoPath: string | null;
+  detailHref: string;
+  isActive: boolean;
+  eager: boolean;
+}) {
+  const [logoStatus, setLogoStatus] = useState<'loading' | 'ready' | 'error'>(
+    logoPath ? 'loading' : 'error'
+  );
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  const syncLogoComplete = useCallback((img: HTMLImageElement | null) => {
+    if (!img || !img.complete) return;
+    setLogoStatus(img.naturalWidth > 0 ? 'ready' : 'error');
+  }, []);
+
+  useEffect(() => {
+    syncLogoComplete(imgRef.current);
+  }, [syncLogoComplete]);
+
+  const showLogoImg = Boolean(logoPath) && logoStatus !== 'error';
+  const logoReady = showLogoImg && logoStatus === 'ready';
+
+  /*
+   * Keep the text H1 visible immediately on first paint (and as fallback if
+   * the logo fails or images are blocked). Once the transparent logo loads,
+   * swap visually to the logo while retaining the H1 text for assistive tech.
+   */
+  const titleInner = (
+    <>
+      {showLogoImg && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          ref={imgRef}
+          src={logoPath ?? undefined}
+          alt=""
+          aria-hidden="true"
+          className={`home-hero-logo${logoReady ? '' : ' home-hero-logo-loading'}`}
+          loading={eager ? 'eager' : 'lazy'}
+          fetchPriority={eager ? 'high' : undefined}
+          onLoad={(event) =>
+            setLogoStatus(event.currentTarget.naturalWidth > 0 ? 'ready' : 'error')
+          }
+          onError={() => setLogoStatus('error')}
+        />
+      )}
+      <Link
+        href={detailHref}
+        className={`home-hero-title-text${logoReady ? ' visually-hidden' : ''}`}
+        tabIndex={isActive ? 0 : -1}
+      >
+        {title}
+      </Link>
+    </>
+  );
+
+  // Exactly one H1 per page: only the active slide owns it.
+  return isActive ? (
+    <h1 className="home-hero-title" data-has-logo={logoReady ? 'true' : 'false'}>
+      {titleInner}
+    </h1>
+  ) : (
+    <p className="home-hero-title" aria-hidden="true">
+      {titleInner}
+    </p>
+  );
+}
+
 export function HeroCarousel({ slides }: HeroCarouselProps) {
   const { setAmbientColor, openTitleModal, isLiked, toggleLike } = useProfile();
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [brokenLogos, setBrokenLogos] = useState<Record<string, boolean>>({});
-  const [loadedLogos, setLoadedLogos] = useState<Record<string, boolean>>({});
 
   const safeSlides = slides.length > 0 ? slides : [];
   const currentSlide = safeSlides[activeIndex];
@@ -92,12 +165,10 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
         >
           {safeSlides.map((slide, index) => {
             const isHidden = index !== activeIndex;
+            const eager = index === 0 || !isHidden;
             const runtimeLabel = formatRuntime(slide.runtime);
             const liked = isLiked(slide.id, slide.type);
             const slideKey = `${slide.type}:${slide.id}`;
-            const logoBroken = Boolean(brokenLogos[slideKey]);
-            const logoReady = Boolean(loadedLogos[slideKey]);
-            const showLogo = Boolean(slide.logoPath) && !logoBroken;
             const detailHref = slide.detailHref;
 
             return (
@@ -113,7 +184,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   className="hero-backdrop"
                   decorative
                   ratio="wide"
-                  loading={index === 0 ? 'eager' : 'lazy'}
+                  loading={eager ? 'eager' : 'lazy'}
                 />
 
                 <div className="home-hero-inner">
@@ -129,62 +200,24 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       label={slide.title}
                       width={320}
                       height={480}
-                      loading={index === 0 ? 'eager' : 'lazy'}
+                      loading={eager ? 'eager' : 'lazy'}
                     />
                   </Link>
 
                   <div className="home-hero-copy">
                     <span className="home-hero-eyebrow">{slide.eyebrow}</span>
 
-                    {/*
-                      The H1 is always in the document with its text. When the
-                      transparent logo loads it becomes the visible title and the
-                      text is kept for assistive tech; if the logo 404s the text
-                      is what the visitor sees.
-                    */}
-                    {(() => {
-                      const titleInner = (
-                        <>
-                          {showLogo && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={slide.logoPath ?? undefined}
-                              alt=""
-                              aria-hidden="true"
-                              className="home-hero-logo"
-                              loading={index === 0 ? 'eager' : 'lazy'}
-                              style={{ visibility: logoReady ? 'visible' : 'hidden' }}
-                              onLoad={() =>
-                                setLoadedLogos((current) => ({ ...current, [slideKey]: true }))
-                              }
-                              onError={() =>
-                                setBrokenLogos((current) => ({ ...current, [slideKey]: true }))
-                              }
-                            />
-                          )}
-                          <Link
-                            href={detailHref}
-                            className={`home-hero-title-text${logoReady && showLogo ? ' visually-hidden' : ''}`}
-                            tabIndex={isHidden ? -1 : 0}
-                          >
-                            {slide.title}
-                          </Link>
-                        </>
-                      );
-                      // Exactly one H1 per page: only the active slide owns it.
-                      return isHidden ? (
-                        <p className="home-hero-title" aria-hidden="true">
-                          {titleInner}
-                        </p>
-                      ) : (
-                        <h1 className="home-hero-title" data-has-logo={logoReady && showLogo ? 'true' : 'false'}>
-                          {titleInner}
-                        </h1>
-                      );
-                    })()}
+                    <HeroTitle
+                      key={`${slideKey}:${slide.logoPath ?? ''}`}
+                      title={slide.title}
+                      logoPath={slide.logoPath}
+                      detailHref={detailHref}
+                      isActive={!isHidden}
+                      eager={eager}
+                    />
 
                     <div className="home-hero-meta">
-                      {slide.rating !== null && slide.rating > 0 && (
+                      {!slide.upcoming && slide.rating !== null && slide.rating > 0 && (
                         <span>★ {slide.rating.toFixed(1)}</span>
                       )}
                       {slide.upcoming && (
@@ -195,7 +228,11 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       {slide.certification && (
                         <b className="home-hero-cert">{slide.certification}</b>
                       )}
-                      {slide.dateLabel ? <span>{slide.dateLabel}</span> : slide.year > 0 ? <span>{slide.year}</span> : null}
+                      {slide.dateLabel ? (
+                        <span>{slide.dateLabel}</span>
+                      ) : slide.year > 0 ? (
+                        <span>{slide.year}</span>
+                      ) : null}
                       {runtimeLabel && <span>{runtimeLabel}</span>}
                       <span>{slide.mediaLabel}</span>
                     </div>

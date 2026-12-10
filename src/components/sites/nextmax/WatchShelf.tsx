@@ -9,9 +9,10 @@ import { PosterCard } from './PosterCard';
 interface WatchShelfProps {
   section: ShelfSection;
   isFirst?: boolean;
+  note?: string;
 }
 
-export function WatchShelf({ section, isFirst = false }: WatchShelfProps) {
+export function WatchShelf({ section, isFirst = false, note }: WatchShelfProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
@@ -46,7 +47,10 @@ export function WatchShelf({ section, isFirst = false }: WatchShelfProps) {
       data-ranked={section.ranked ? 'true' : undefined}
     >
       <div className="watch-shelf-head">
-        <h2 id={`shelf-${section.id}`}>{section.title}</h2>
+        <div className="watch-shelf-heading">
+          <h2 id={`shelf-${section.id}`}>{section.title}</h2>
+          {note && <p className="watch-shelf-note">{note}</p>}
+        </div>
         <Link href={section.moreHref} className="watch-shelf-more">
           {section.moreLabel}
         </Link>
