@@ -11,7 +11,7 @@ export type ShelfId =
   | 'on-the-air'
   | 'anime';
 
-export type CatalogueSort = 'popular' | 'trending' | 'top';
+export type CatalogueSort = 'latest' | 'popular' | 'trending' | 'top';
 
 export interface MediaItem {
   id: number;
@@ -82,6 +82,8 @@ export interface SeasonData {
 
 export interface TitleDetail extends MediaItem {
   cast: CastMember[];
+  directors: string[];
+  creators: string[];
   recommendations: RecommendationItem[];
   seasons: SeasonData[];
   /** Only rendered when the catalogue already groups this title in a franchise. */

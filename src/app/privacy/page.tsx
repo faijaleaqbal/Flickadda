@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
-import { PRIVACY_CONTACT_EMAIL } from '@/lib/siteConfig';
+import { CONTACT_EMAIL } from '@/lib/siteConfig';
 
 const page = LEGAL_PAGES.privacy;
 
@@ -42,8 +42,8 @@ export default function PrivacyPage() {
             <p>
               Use the <Link href="/contact">contact route</Link> for data or
               privacy requests.
-              {PRIVACY_CONTACT_EMAIL && (
-                <> You can also email <a href={`mailto:${PRIVACY_CONTACT_EMAIL}`}>{PRIVACY_CONTACT_EMAIL}</a>.</>
+              {CONTACT_EMAIL && (
+                <> You can also email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</>
               )}
             </p>
           </section>

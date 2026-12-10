@@ -334,16 +334,8 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
         )}
 
         <p className="profile-entry-footnote">
-          Kids mode filters using TMDB’s listed ratings; ratings are not a
-          guarantee of suitability.{' '}
-          <a
-            href="https://www.themoviedb.org/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            TMDB
-          </a>
-          .
+          Kids profiles use a curated allowlist with age certifications and genre
+          checks. These filters are not a guarantee of suitability.
         </p>
       </section>
     </div>

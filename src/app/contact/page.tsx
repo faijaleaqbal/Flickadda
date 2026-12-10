@@ -4,10 +4,9 @@ import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { publicMetadata } from '@/lib/seo';
 import {
+  CONTACT_CONFIGURED,
   CONTACT_EMAIL,
   CONTACT_FORM_ENDPOINT,
-  DMCA_CONTACT_EMAIL,
-  PRIVACY_CONTACT_EMAIL,
 } from '@/lib/siteConfig';
 
 export const metadata: Metadata = publicMetadata(
@@ -17,7 +16,6 @@ export const metadata: Metadata = publicMetadata(
 );
 
 export default function ContactPage() {
-  const configured = Boolean(CONTACT_EMAIL || CONTACT_FORM_ENDPOINT);
   return (
     <>
       <SiteHeader />
@@ -35,33 +33,24 @@ export default function ContactPage() {
 
           <section className="legal-section">
             <h2>Catalogue, privacy and takedown notices</h2>
-            {configured ? (
+            {CONTACT_CONFIGURED ? (
               <>
-                {DMCA_CONTACT_EMAIL && (
-                  <p>
-                    Copyright and DMCA notices:{' '}
-                    <a href={`mailto:${DMCA_CONTACT_EMAIL}`}>{DMCA_CONTACT_EMAIL}</a>
-                  </p>
-                )}
-                {PRIVACY_CONTACT_EMAIL && PRIVACY_CONTACT_EMAIL !== DMCA_CONTACT_EMAIL && (
-                  <p>
-                    Privacy requests:{' '}
-                    <a href={`mailto:${PRIVACY_CONTACT_EMAIL}`}>{PRIVACY_CONTACT_EMAIL}</a>
-                  </p>
-                )}
+                <p>
+                  {CONTACT_FORM_ENDPOINT
+                    ? 'For copyright, privacy or catalogue questions, use the contact form below.'
+                    : 'For copyright, privacy or catalogue questions, email the address below.'}
+                </p>
                 {CONTACT_EMAIL && (
                   <p>
-                    General catalogue corrections:{' '}
+                    Email:{' '}
                     <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
                   </p>
                 )}
               </>
             ) : (
               <p>
-                A monitored contact destination has not been configured for this
-                deployment. Set <code>NEXT_PUBLIC_CONTACT_EMAIL</code> or{' '}
-                <code>CONTACT_FORM_ENDPOINT</code> in the environment before
-                inviting notices.
+                Contact for this site is temporarily unavailable. Please check
+                back later.
               </p>
             )}
           </section>

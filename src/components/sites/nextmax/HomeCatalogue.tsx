@@ -10,21 +10,17 @@ import {
   WatchShelf,
   useProfile,
 } from '@/components/sites/nextmax';
-import { RailSkeleton } from '@/components/sites/nextmax/Skeletons';
-import { buildHomeShelves, getMediaItem } from '@/data/catalog';
+import { buildHomeShelves, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { HERO_SLIDES } from '@/data/heroSlides';
 import { isKidsEligible } from '@/lib/classification';
 import { titleKey } from '@/lib/homeRails';
-import { getDisplayRating, isUpcomingMovie } from '@/lib/titleAvailability';
+import { getCardDateLabel, getDisplayRating, isUpcomingMovie } from '@/lib/titleAvailability';
 import { titlePath } from '@/lib/slug';
-import { PosterGridCard, useLatestMovies } from '@/components/sites/nextmax/CatalogueGridClient';
+import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
 
 export function HomeCatalogue() {
-  const { activeProfile, hydrated } = useProfile();
+  const { activeProfile } = useProfile();
   const kidsMode = Boolean(activeProfile.isKids);
-
-  const { result: latest, failed: latestFailed } = useLatestMovies(hydrated && !kidsMode, 1);
-  const latestLoading = hydrated && !kidsMode && !latest && !latestFailed;
 
   const slides = useMemo(() => {
     return HERO_SLIDES.flatMap((slide) => {
@@ -35,6 +31,7 @@ export function HomeCatalogue() {
         ...slide,
         rating: title ? getDisplayRating(title) : upcoming ? null : slide.rating,
         upcoming,
+        dateLabel: title ? getCardDateLabel(title) : undefined,
         eyebrow: upcoming ? 'UPCOMING' : 'FEATURED',
         detailHref: titlePath(slide.type, slide.id, title?.title ?? slide.title),
       }];
@@ -49,7 +46,7 @@ export function HomeCatalogue() {
   const latestItems = useMemo(() => {
     const seen = new Set(heroKeys);
     const items = [];
-    for (const item of latest?.items ?? []) {
+    for (const item of getCataloguePool({ category: 'movie', sort: 'latest', kidsOnly: kidsMode })) {
       const key = titleKey(item);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -57,7 +54,7 @@ export function HomeCatalogue() {
       if (items.length === 6) break;
     }
     return items;
-  }, [latest, heroKeys]);
+  }, [kidsMode, heroKeys]);
 
   const reservedKeys = useMemo(() => {
     const keys = new Set(heroKeys);
@@ -102,19 +99,18 @@ export function HomeCatalogue() {
 
         <ContinueWatching />
 
-        {latestLoading && <RailSkeleton cards={6} />}
         {latestItems.length > 0 && (
           <section className="home-latest" aria-labelledby="home-latest-title">
             <div className="home-latest-head">
               <div>
-                <h2 id="home-latest-title">Latest added movies</h2>
-                <p>Recently added to the catalogue. Playback availability varies.</p>
+                <h2 id="home-latest-title">Latest additions</h2>
+                <p>Newest entries in the catalogue, with available artwork shown first.</p>
               </div>
               <Link href="/movies" className="sort-pill">View all latest movies</Link>
             </div>
             <div className="grid">
               {latestItems.map((item) => (
-                <PosterGridCard key={item.id} item={getMediaItem('movie', item.id) ?? item} />
+                <PosterGridCard key={item.id} item={item} />
               ))}
             </div>
           </section>

@@ -141,19 +141,37 @@ function closestTitle(items: MediaItem[], query: string): string | null {
   return best?.title ?? null;
 }
 
+function rankedHits(items: MediaItem[], query: string, options: SearchOptions) {
+  const pool = filterItems(items, options);
+  const hits = pool
+    .map((item) => ({ item, score: scoreItem(item, query) }))
+    .filter(({ score }) => score > 0)
+    .sort(compareHits);
+  const strong = hits.filter(({ score }) => score >= 600);
+  return { pool, hits, strong };
+}
+
+function suggestionItems(items: MediaItem[], query: string, options: SearchOptions): MediaItem[] {
+  const { hits, strong } = rankedHits(items, query, options);
+  const source = strong.length > 0 ? strong : hits.filter(({ score }) => score >= 300);
+  return source.slice(0, options.limit ?? 8).map(({ item }) => item);
+}
+
+export function getSearchSuggestionItems(
+  items: MediaItem[],
+  query: string,
+  options: SearchOptions = {}
+): MediaItem[] {
+  if (!query.trim()) return [];
+  return suggestionItems(items, query, options);
+}
+
 export function getSearchSuggestions(
   items: MediaItem[],
   query: string,
   options: SearchOptions = {}
 ): string[] {
-  if (!query.trim()) return [];
-  const pool = filterItems(items, options);
-  return pool
-    .map((item) => ({ item, score: scoreItem(item, query) }))
-    .filter(({ score }) => score > 0)
-    .sort(compareHits)
-    .slice(0, 8)
-    .map(({ item }) => item.title);
+  return getSearchSuggestionItems(items, query, options).map((item) => item.title);
 }
 
 export function searchCatalogue(
@@ -162,26 +180,22 @@ export function searchCatalogue(
   options: SearchOptions = {}
 ): SearchResult {
   const trimmed = query.trim().slice(0, 100);
-  const pool = filterItems(items, options);
   if (!trimmed) {
     return { items: [], total: 0, query: trimmed, suggestions: [], didYouMean: null };
   }
 
-  const hits = pool
-    .map((item) => ({ item, score: scoreItem(item, trimmed) }))
-    .filter(({ score }) => score > 0)
-    .sort(compareHits);
-
-  const total = hits.length;
+  const { hits, strong } = rankedHits(items, trimmed, options);
+  const chosen = strong.length > 0 ? strong : hits;
+  const total = chosen.length;
   const limit = options.limit ?? 60;
-  const resultItems = hits.slice(0, limit).map(({ item }) => item);
-  const hasExactOrPrefix = hits.some(({ score }) => score >= 600);
+  const resultItems = chosen.slice(0, limit).map(({ item }) => item);
+  const hasStrong = strong.length > 0;
 
   return {
     items: resultItems,
     total,
     query: trimmed,
-    suggestions: getSearchSuggestions(pool, trimmed, options),
-    didYouMean: hasExactOrPrefix ? null : closestTitle(pool, trimmed),
+    suggestions: getSearchSuggestions(items, trimmed, options),
+    didYouMean: hasStrong ? null : closestTitle(filterItems(items, options), trimmed),
   };
 }

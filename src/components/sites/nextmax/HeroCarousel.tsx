@@ -8,7 +8,7 @@ import { MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 
 interface HeroCarouselProps {
-  slides: Array<HeroSlide & { upcoming: boolean }>;
+  slides: Array<HeroSlide & { upcoming: boolean; dateLabel?: string }>;
 }
 
 function formatRuntime(minutes: number | null): string | null {
@@ -24,6 +24,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [brokenLogos, setBrokenLogos] = useState<Record<string, boolean>>({});
+  const [loadedLogos, setLoadedLogos] = useState<Record<string, boolean>>({});
 
   const safeSlides = slides.length > 0 ? slides : [];
   const currentSlide = safeSlides[activeIndex];
@@ -95,6 +96,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             const liked = isLiked(slide.id, slide.type);
             const slideKey = `${slide.type}:${slide.id}`;
             const logoBroken = Boolean(brokenLogos[slideKey]);
+            const logoReady = Boolean(loadedLogos[slideKey]);
             const showLogo = Boolean(slide.logoPath) && !logoBroken;
             const detailHref = slide.detailHref;
 
@@ -151,6 +153,10 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                               aria-hidden="true"
                               className="home-hero-logo"
                               loading={index === 0 ? 'eager' : 'lazy'}
+                              style={{ visibility: logoReady ? 'visible' : 'hidden' }}
+                              onLoad={() =>
+                                setLoadedLogos((current) => ({ ...current, [slideKey]: true }))
+                              }
                               onError={() =>
                                 setBrokenLogos((current) => ({ ...current, [slideKey]: true }))
                               }
@@ -158,7 +164,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                           )}
                           <Link
                             href={detailHref}
-                            className={`home-hero-title-text${showLogo ? ' visually-hidden' : ''}`}
+                            className={`home-hero-title-text${logoReady && showLogo ? ' visually-hidden' : ''}`}
                             tabIndex={isHidden ? -1 : 0}
                           >
                             {slide.title}
@@ -171,7 +177,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                           {titleInner}
                         </p>
                       ) : (
-                        <h1 className="home-hero-title" data-has-logo={showLogo ? 'true' : 'false'}>
+                        <h1 className="home-hero-title" data-has-logo={logoReady && showLogo ? 'true' : 'false'}>
                           {titleInner}
                         </h1>
                       );
@@ -189,7 +195,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       {slide.certification && (
                         <b className="home-hero-cert">{slide.certification}</b>
                       )}
-                      {slide.year > 0 && <span>{slide.year}</span>}
+                      {slide.dateLabel ? <span>{slide.dateLabel}</span> : slide.year > 0 ? <span>{slide.year}</span> : null}
                       {runtimeLabel && <span>{runtimeLabel}</span>}
                       <span>{slide.mediaLabel}</span>
                     </div>

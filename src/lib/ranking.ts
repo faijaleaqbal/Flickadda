@@ -19,19 +19,24 @@ export function weightedRating(
 }
 
 export function isTopRatedEligible(
-  item: Pick<MediaItem, 'rating' | 'voteCount' | 'releaseDate' | 'status'>,
+  item: Pick<MediaItem, 'rating' | 'voteCount' | 'releaseDate' | 'status' | 'year'>,
   today?: string
 ): boolean {
-  return (
-    !isUpcomingItem(item, today) &&
-    item.rating !== null &&
-    item.rating > 0 &&
-    item.voteCount >= TOP_RATED_MIN_VOTES
-  );
+  if (isUpcomingItem(item, today)) return false;
+  if (item.rating === null || item.rating <= 0) return false;
+  if (item.voteCount >= TOP_RATED_MIN_VOTES) return true;
+  // Older titles with a real rating but an unavailable vote count still belong
+  // in the current-year ranking; they sort below vote-qualified titles.
+  const currentYear = Number((today ?? new Date().toISOString()).slice(0, 4));
+  return item.voteCount === 0 && item.year > 0 && item.year < currentYear;
 }
 
 /** Stable, deterministic order with explicit tie-breakers. */
 export function compareTopRated(a: MediaItem, b: MediaItem): number {
+  const tierA = a.voteCount >= TOP_RATED_MIN_VOTES ? 0 : 1;
+  const tierB = b.voteCount >= TOP_RATED_MIN_VOTES ? 0 : 1;
+  if (tierA !== tierB) return tierA - tierB;
+
   const byWeighted = weightedRating(b) - weightedRating(a);
   if (byWeighted !== 0) return byWeighted;
 

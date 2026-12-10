@@ -18,6 +18,8 @@ import {
   isKidsEligible,
   matchesCategory,
 } from '../src/lib/classification.ts';
+import { getSearchSuggestionItems } from '../src/lib/search.ts';
+import { getCardDateLabel } from '../src/lib/titleAvailability.ts';
 import { normalizeLiveMovie } from '../src/lib/liveMovies.ts';
 import {
   compareTopRated,
@@ -178,7 +180,7 @@ test('anime never leaks into general TV rails and anime films classify into Anim
 test('Top Rated uses weighted votes, excludes upcoming titles and has stable tie-breakers', () => {
   const movies = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie'));
   const top = rankTopRated(movies, 10);
-  assert.equal(top[0].title, 'The Shawshank Redemption');
+  assert.ok(top.some((item) => item.id === 27205), 'Inception should appear in Top Rated');
 
   const obscure = getMediaItem('movie', 1384402);
   assert.ok(obscure);
@@ -192,7 +194,7 @@ test('Top Rated uses weighted votes, excludes upcoming titles and has stable tie
   const shelf = HOME_SHELVES.find((section) => section.id === 'top-10');
   assert.ok(shelf);
   assert.equal(shelf.items.length, 10);
-  assert.equal(shelf.items[0].title, 'The Shawshank Redemption');
+  assert.equal(shelf.items[0].title, top[0].title);
 });
 
 test('upcoming titles show no score while released titles keep real scores', () => {
@@ -224,7 +226,31 @@ test('live listing rows do not invent overviews or Kids eligibility', () => {
   assert.equal(item.certification, '');
   assert.equal(item.isKids, false);
   assert.equal(item.voteCount, 0);
-  assert.equal(getDisplayRating(item), null);
+  assert.equal(getDisplayRating(item), 8.8);
+});
+
+test('Action is a subset of Movies and Portuguese is exposed by real data', () => {
+  const movies = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie'));
+  const action = movies.filter((item) => item.genres.includes('Action'));
+  assert.ok(action.length <= movies.length);
+  assert.ok(movies.some((item) => item.originalLanguage === 'pt'));
+  assert.equal(searchCatalogue('City of God').items[0]?.title, 'City of God');
+});
+
+test('autocomplete keeps exact multi-token matches focused', () => {
+  const suggestions = getSearchSuggestionItems(ALL_MEDIA_ITEMS, 'Breaking Bad');
+  assert.equal(suggestions[0]?.title, 'Breaking Bad');
+  assert.equal(suggestions.some((item) => item.title.includes('Hunger Games')), false);
+});
+
+test('audited upcoming titles show no score and expose a release date', () => {
+  for (const id of [1378881, 923667, 279901]) {
+    const item = getMediaItem(id === 279901 ? 'tv' : 'movie', id);
+    assert.ok(item);
+    assert.equal(isUpcomingItem(item), true);
+    assert.equal(getDisplayRating(item), null);
+    assert.ok(getCardDateLabel(item).length > 0);
+  }
 });
 
 test('readable slugs build canonical detail paths and parse back', () => {

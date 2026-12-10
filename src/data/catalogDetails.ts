@@ -149,6 +149,29 @@ export const CAST_BY_TITLE_KEY: Record<string, CastMember[]> = {
     { id: 5292, name: 'Carey Mulligan', character: 'Alexandra (voice)', profilePath: null },
     { id: 932967, name: 'Mahershala Ali', character: 'Brenden (voice)', profilePath: null },
   ],
+  'movie:27205': [
+    { id: 6193, name: 'Leonardo DiCaprio', character: 'Dom Cobb', profilePath: null },
+    { id: 24045, name: 'Joseph Gordon-Levitt', character: 'Arthur', profilePath: null },
+    { id: 27578, name: 'Elliot Page', character: 'Ariadne', profilePath: null },
+    { id: 2524, name: 'Tom Hardy', character: 'Eames', profilePath: null },
+    { id: 3894, name: 'Ken Watanabe', character: 'Saito', profilePath: null },
+    { id: 1733, name: 'Dileep Rao', character: 'Yusuf', profilePath: null },
+    { id: 2037, name: 'Cillian Murphy', character: 'Robert Fischer', profilePath: null },
+    { id: 2201, name: 'Tom Berenger', character: 'Peter Browning', profilePath: null },
+    { id: 8299, name: 'Marion Cotillard', character: 'Mal', profilePath: null },
+    { id: 3895, name: 'Michael Caine', character: 'Miles', profilePath: null },
+  ],
+  'tv:1396': [
+    { id: 17419, name: 'Bryan Cranston', character: 'Walter White', profilePath: null },
+    { id: 84497, name: 'Aaron Paul', character: 'Jesse Pinkman', profilePath: null },
+    { id: 154954, name: 'Anna Gunn', character: 'Skyler White', profilePath: null },
+    { id: 14343, name: 'Dean Norris', character: 'Hank Schrader', profilePath: null },
+    { id: 154955, name: 'Betsy Brandt', character: 'Marie Schrader', profilePath: null },
+    { id: 154956, name: 'RJ Mitte', character: 'Walter White Jr.', profilePath: null },
+    { id: 59410, name: 'Bob Odenkirk', character: 'Saul Goodman', profilePath: null },
+    { id: 17419, name: 'Giancarlo Esposito', character: 'Gus Fring', profilePath: null },
+    { id: 118132, name: 'Jonathan Banks', character: 'Mike Ehrmantraut', profilePath: null },
+  ],
 };
 
 export const RECOMMENDATIONS_BY_TITLE_KEY: Record<string, Array<{ type: 'movie' | 'tv'; id: number }>> = {
@@ -179,6 +202,100 @@ export const RECOMMENDATIONS_BY_TITLE_KEY: Record<string, Array<{ type: 'movie' 
     { type: 'tv', id: 90766 },
     { type: 'tv', id: 83635 },
   ],
+};
+
+export const DIRECTORS_BY_TITLE_KEY: Record<string, string[]> = {
+  'movie:27205': ['Christopher Nolan'],
+  'movie:155': ['Christopher Nolan'],
+  'movie:157336': ['Christopher Nolan'],
+  'movie:1124': ['Christopher Nolan'],
+  'movie:77': ['Christopher Nolan'],
+  'movie:496243': ['Bong Joon-ho'],
+  'movie:129': ['Hayao Miyazaki'],
+  'movie:372058': ['Makoto Shinkai'],
+  'movie:508883': ['Hayao Miyazaki'],
+  'movie:120': ['Peter Jackson'],
+  'movie:121': ['Peter Jackson'],
+  'movie:122': ['Peter Jackson'],
+  'movie:98': ['Ridley Scott'],
+  'movie:857': ['Steven Spielberg'],
+  'movie:424': ['Steven Spielberg'],
+  'movie:497': ['Frank Darabont'],
+  'movie:807': ['David Fincher'],
+  'movie:274': ['Jonathan Demme'],
+  'movie:769': ['Martin Scorsese'],
+  'movie:1422': ['Martin Scorsese'],
+  'movie:68718': ['Quentin Tarantino'],
+  'movie:16869': ['Quentin Tarantino'],
+  'movie:244786': ['Damien Chazelle'],
+  'movie:313369': ['Damien Chazelle'],
+  'movie:76341': ['George Miller'],
+  'movie:335984': ['Denis Villeneuve'],
+  'movie:329865': ['Denis Villeneuve'],
+  'movie:37799': ['David Fincher'],
+  'movie:6977': ['Joel Coen', 'Ethan Coen'],
+  'movie:7345': ['Paul Thomas Anderson'],
+  'movie:106646': ['Martin Scorsese'],
+  'movie:11324': ['Martin Scorsese'],
+  'movie:640': ['Steven Spielberg'],
+  'movie:37165': ['Peter Weir'],
+  'movie:38': ['Michel Gondry'],
+  'movie:115': ['Joel Coen', 'Ethan Coen'],
+  'movie:694': ['Stanley Kubrick'],
+  'movie:62': ['Stanley Kubrick'],
+  'movie:348': ['Ridley Scott'],
+  'movie:280': ['James Cameron'],
+  'movie:329': ['Steven Spielberg'],
+  'movie:105': ['Robert Zemeckis'],
+  'movie:8587': ['Roger Allers', 'Rob Minkoff'],
+  'movie:862': ['John Lasseter'],
+  'movie:12': ['Andrew Stanton'],
+  'movie:10681': ['Andrew Stanton'],
+  'movie:14160': ['Pete Docter'],
+  'movie:354912': ['Lee Unkrich'],
+  'movie:150540': ['Pete Docter'],
+};
+
+export const CREATORS_BY_TITLE_KEY: Record<string, string[]> = {
+  'tv:1396': ['Vince Gilligan'],
+};
+
+export const COLLECTION_BY_TITLE_KEY: Record<
+  string,
+  { id: number; name: string; items: Array<{ type: 'movie' | 'tv'; id: number }> }
+> = {
+  'movie:256040': {
+    id: 87096,
+    name: 'Baahubali Collection',
+    items: [
+      { type: 'movie', id: 256040 },
+      { type: 'movie', id: 350312 },
+    ],
+  },
+  'movie:350312': {
+    id: 87096,
+    name: 'Baahubali Collection',
+    items: [
+      { type: 'movie', id: 256040 },
+      { type: 'movie', id: 350312 },
+    ],
+  },
+  'movie:564147': {
+    id: 1000001,
+    name: 'K.G.F Collection',
+    items: [
+      { type: 'movie', id: 564147 },
+      { type: 'movie', id: 587412 },
+    ],
+  },
+  'movie:587412': {
+    id: 1000001,
+    name: 'K.G.F Collection',
+    items: [
+      { type: 'movie', id: 564147 },
+      { type: 'movie', id: 587412 },
+    ],
+  },
 };
 
 const SVU_SEASON_1_EPISODES: EpisodeItem[] = [

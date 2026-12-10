@@ -44,6 +44,17 @@ npm test           # Run Node test suite
 npm run check      # Run lint, typecheck, test, and build
 ```
 
+### Configuration
+
+Copy `.env.example` to `.env.local` and set:
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Public address used by `/contact`, `/dmca` and `/privacy`. |
+| `CONTACT_FORM_ENDPOINT` | Server-side webhook or form service that receives `/api/contact` submissions. |
+
+If neither value is set, the contact page shows a clean unavailable message and the form is not rendered.
+
 ### Docker
 
 ```bash

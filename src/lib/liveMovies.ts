@@ -98,5 +98,5 @@ export function normalizeLiveMovieDetail(input: unknown, id: number): TitleDetai
   const row = record(input);
   const item = normalizeLiveMovie(input);
   if (!row || row.status_code !== 200 || row.type !== 'movie' || !item || item.id !== id) return null;
-  return { ...item, cast: [], recommendations: [], seasons: [] };
+  return { ...item, cast: [], directors: [], creators: [], recommendations: [], seasons: [], collection: null };
 }

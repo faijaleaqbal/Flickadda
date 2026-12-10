@@ -1,5 +1,7 @@
 import type { MediaItem } from '@/types/nextmax';
 import { isUpcomingItem } from '@/lib/titleAvailability';
+import { countryLabel } from '@/lib/countries';
+import { isPublicGenre } from '@/lib/genres';
 
 /**
  * Presentation-only filter model for catalogue pages. It never mutates
@@ -108,6 +110,16 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   es: 'Spanish',
   it: 'Italian',
   zh: 'Chinese',
+  pt: 'Portuguese',
+  ru: 'Russian',
+  ar: 'Arabic',
+  tr: 'Turkish',
+  id: 'Indonesian',
+  nl: 'Dutch',
+  pl: 'Polish',
+  sv: 'Swedish',
+  da: 'Danish',
+  no: 'Norwegian',
 };
 
 export function languageLabel(code: string): string {
@@ -141,7 +153,7 @@ export function matchesFilters(
   }
 
   if (filters.country) {
-    if ((item.country || '').toLowerCase() !== filters.country.toLowerCase()) return false;
+    if ((item.country || '').toUpperCase() !== filters.country.toUpperCase()) return false;
   }
 
   if (filters.rating) {
@@ -215,10 +227,10 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
   const countries = new Set<string>();
 
   for (const item of items) {
-    item.genres.forEach((genre) => genres.add(genre));
+    item.genres.filter(isPublicGenre).forEach((genre) => genres.add(genre));
     if (item.year > 0) decades.add(String(Math.floor(item.year / 10) * 10));
     if (item.originalLanguage) languages.add(item.originalLanguage.toLowerCase());
-    if (item.country) countries.add(item.country.toLowerCase());
+    if (item.country) countries.add(item.country.toUpperCase());
   }
 
   return {
@@ -227,7 +239,7 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
     languages: [...languages].sort(
       (a, b) => languageLabel(a).localeCompare(languageLabel(b))
     ),
-    countries: [...countries].sort(),
+    countries: [...countries].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b))),
     hasCountryData: countries.size > 0,
   };
 }

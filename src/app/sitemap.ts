@@ -32,8 +32,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     paths.add(titlePath(item.type, item.id, item.title));
   }
 
+  const lastModified = new Date();
   return Array.from(paths, (path) => ({
     url: new URL(path, SITE_ORIGIN).href,
+    lastModified,
     changeFrequency: path === '/' ? 'daily' : 'weekly',
     priority: path === '/' ? 1 : 0.7,
   }));

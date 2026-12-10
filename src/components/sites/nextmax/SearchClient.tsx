@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import type { CatalogueFilter } from '@/lib/classification';
-import { searchCatalogue } from '@/lib/search';
+import { getSearchSuggestionItems, searchCatalogue } from '@/lib/search';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
-import { PosterGridCard, useLatestMovies } from './CatalogueGridClient';
+import { PosterGridCard } from './CatalogueGridClient';
 import { EmptyState } from './EmptyState';
 import { GridSkeleton } from './Skeletons';
 import { useProfile } from './ProfileProvider';
@@ -59,13 +59,6 @@ export function SearchClient() {
   const profileKids = hydrated && Boolean(activeProfile.isKids);
   const profileReady = hydrated;
   const kidsOnly = profileKids;
-  const shouldSearchLatest =
-    profileReady &&
-    !kidsOnly &&
-    activeType !== 'kids' &&
-    (activeType === 'all' || activeType === 'movie') &&
-    Boolean(trimmedQuery);
-  const { result: latest, failed } = useLatestMovies(shouldSearchLatest, 1);
 
   const [draftState, setDraftState] = useState({ forQuery: urlQuery, value: urlQuery });
   const draft = draftState.forQuery === urlQuery ? draftState.value : urlQuery;
@@ -78,37 +71,25 @@ export function SearchClient() {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const blurTimer = useRef<number | null>(null);
 
-  const combinedItems = useMemo(() => {
-    const items = [...ALL_MEDIA_ITEMS];
-    const seen = new Set(items.map(({ type, id }) => `${type}:${id}`));
-    for (const item of latest?.items ?? []) {
-      const key = `${item.type}:${item.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      items.push(item);
-    }
-    return items;
-  }, [latest]);
-
   const result = useMemo(() => {
     if (!trimmedQuery || !profileReady) {
       return { items: [] as MediaItem[], total: 0, query: '', suggestions: [], didYouMean: null };
     }
-    return searchCatalogue(combinedItems, trimmedQuery, {
+    return searchCatalogue(ALL_MEDIA_ITEMS, trimmedQuery, {
       type: activeType as CatalogueFilter,
       kidsOnly,
       limit: 60,
     });
-  }, [trimmedQuery, profileReady, activeType, kidsOnly, combinedItems]);
+  }, [trimmedQuery, profileReady, activeType, kidsOnly]);
 
   const suggestions = useMemo(() => {
     if (!profileReady || draft.trim().length < 2) return [] as MediaItem[];
     if (draft.trim() === trimmedQuery) return [] as MediaItem[];
-    return searchCatalogue(ALL_MEDIA_ITEMS, draft, {
+    return getSearchSuggestionItems(ALL_MEDIA_ITEMS, draft, {
       type: activeType as CatalogueFilter,
       kidsOnly,
       limit: MAX_SUGGESTIONS,
-    }).items;
+    });
   }, [draft, trimmedQuery, profileReady, activeType, kidsOnly]);
 
   const showSuggestions = focused && suggestions.length > 0;
@@ -146,7 +127,7 @@ export function SearchClient() {
     }
   };
 
-  const waitingForResults = !profileReady || (shouldSearchLatest && !latest && !failed);
+  const waitingForResults = !profileReady;
 
   return (
     <>
@@ -233,13 +214,7 @@ export function SearchClient() {
       </div>
 
       {trimmedQuery && profileReady && (
-        <p className="page-intro">
-          {latest
-            ? 'Searching the saved catalogue and the newest live listing page.'
-            : waitingForResults
-              ? 'Checking the newest live listing page…'
-              : 'Searching the saved catalogue.'}
-        </p>
+        <p className="page-intro">Searching the catalogue.</p>
       )}
 
       {trimmedQuery && result.didYouMean && (

@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { ALL_MEDIA_ITEMS, searchCatalogue } from '@/data/catalog';
+import { searchCatalogue } from '@/data/catalog';
 import type { CatalogueFilter } from '@/lib/classification';
 import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
 

@@ -11,6 +11,9 @@ import type {
 } from '@/types/nextmax';
 import {
   CAST_BY_TITLE_KEY,
+  COLLECTION_BY_TITLE_KEY,
+  CREATORS_BY_TITLE_KEY,
+  DIRECTORS_BY_TITLE_KEY,
   RECOMMENDATIONS_BY_TITLE_KEY,
   buildSvuSeasons,
 } from './catalogDetails';
@@ -24,6 +27,8 @@ import {
   type CatalogueFilter,
 } from '../lib/classification';
 import { dedupeHomeShelves } from '../lib/homeRails';
+import { canonicalGenreList } from '../lib/genres';
+import { countryForLanguage } from '../lib/countries';
 import { rankTopRated } from '../lib/ranking';
 import {
   searchCatalogue as searchCatalogueItems,
@@ -46,6 +51,7 @@ export interface RawSeedItem {
   genres: string[];
   status?: string;
   originalLanguage?: string;
+  country?: string;
   poster?: string | null;
   backdrop?: string | null;
   logo?: string | null;
@@ -643,6 +649,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     certification: 'R',
     runtime: 94,
     genres: ['Animation', 'Action', 'Crime'],
+    status: 'Upcoming',
     poster: '360qdtu2hLnqMu8SVHMywn420w1.jpg',
     shelves: ['top-10'],
     popularity: 950,
@@ -660,6 +667,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     certification: 'PG',
     runtime: 118,
     genres: ['Animation', 'Adventure', 'Fantasy'],
+    status: 'Upcoming',
     poster: '3sgnSfNT27Bx5O5ukr7B26mhEQq.jpg',
     shelves: ['top-10'],
     popularity: 948,
@@ -1565,6 +1573,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
     isAnime: true,
+    status: 'Upcoming',
     poster: 'AojgldgsOlzZV8ahyOzaiAjJWvV.jpg',
     shelves: ['top-rated-shows'],
     popularity: 955,
@@ -3066,9 +3075,10 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
     voteCount: item.voteCount ?? 0,
     certification: item.certification,
     runtime: item.runtime,
-    genres: item.genres,
+    genres: canonicalGenreList(item.genres),
     status: item.status ?? '',
     originalLanguage: item.originalLanguage ?? 'en',
+    country: item.country ?? countryForLanguage(item.originalLanguage ?? 'en'),
     posterPath: assetPath(item.poster, 'posters'),
     backdropPath: assetPath(item.backdrop, 'backdrops'),
     logoPath: assetPath(item.logo, 'logos'),
@@ -3103,6 +3113,58 @@ function compareByPopularity(a: MediaItem, b: MediaItem): number {
   if (byPopularity !== 0) return byPopularity;
   const byYear = (b.year ?? 0) - (a.year ?? 0);
   if (byYear !== 0) return byYear;
+  return a.id - b.id;
+}
+
+function posterFirst(a: MediaItem, b: MediaItem): number {
+  return Number(Boolean(b.posterPath)) - Number(Boolean(a.posterPath));
+}
+
+function releaseValue(item: MediaItem): string {
+  return item.releaseDate || (item.year > 0 ? `${item.year}-01-01` : '');
+}
+
+function voteTier(item: MediaItem): number {
+  if (item.voteCount >= 50) return 0;
+  if (item.voteCount > 0) return 1;
+  return 2;
+}
+
+export function compareLatestCatalogue(a: MediaItem, b: MediaItem): number {
+  const byPoster = posterFirst(a, b);
+  if (byPoster !== 0) return byPoster;
+  const byTier = voteTier(a) - voteTier(b);
+  if (byTier !== 0) return byTier;
+  const byRelease = releaseValue(b).localeCompare(releaseValue(a));
+  if (byRelease !== 0) return byRelease;
+  const byVotes = (b.voteCount ?? 0) - (a.voteCount ?? 0);
+  if (byVotes !== 0) return byVotes;
+  const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
+  if (byPopularity !== 0) return byPopularity;
+  return a.id - b.id;
+}
+
+export function comparePopularCatalogue(a: MediaItem, b: MediaItem): number {
+  const byPoster = posterFirst(a, b);
+  if (byPoster !== 0) return byPoster;
+  const byVotes = (b.voteCount ?? 0) - (a.voteCount ?? 0);
+  if (byVotes !== 0) return byVotes;
+  const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
+  if (byPopularity !== 0) return byPopularity;
+  const byYear = (b.year ?? 0) - (a.year ?? 0);
+  if (byYear !== 0) return byYear;
+  return a.id - b.id;
+}
+
+export function compareTrendingCatalogue(a: MediaItem, b: MediaItem): number {
+  const byPoster = posterFirst(a, b);
+  if (byPoster !== 0) return byPoster;
+  const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
+  if (byPopularity !== 0) return byPopularity;
+  const byVotes = (b.voteCount ?? 0) - (a.voteCount ?? 0);
+  if (byVotes !== 0) return byVotes;
+  const byRelease = releaseValue(b).localeCompare(releaseValue(a));
+  if (byRelease !== 0) return byRelease;
   return a.id - b.id;
 }
 
@@ -3345,20 +3407,79 @@ function buildRecommendations(item: MediaItem): RecommendationItem[] {
     if (isGeneralTv(item)) return isGeneralTv(candidate);
     return candidate.type === 'movie' && !isAnimeItem(candidate);
   };
+  const sourceCast = new Set(
+    (CAST_BY_TITLE_KEY[key] ?? []).map((member) => member.name.toLowerCase())
+  );
+  const sourceDirectors = new Set(
+    (DIRECTORS_BY_TITLE_KEY[key] ?? []).map((name) => name.toLowerCase())
+  );
+  const sourceCreators = new Set(
+    (CREATORS_BY_TITLE_KEY[key] ?? []).map((name) => name.toLowerCase())
+  );
+  const STOPWORDS = new Set([
+    'the', 'and', 'with', 'from', 'that', 'this', 'their', 'into', 'when', 'after',
+    'while', 'must', 'have', 'they', 'them', 'about', 'over', 'under', 'through',
+    'against', 'his', 'her', 'its', 'for', 'but', 'not', 'who', 'what', 'where',
+    'will', 'would', 'could', 'been', 'being', 'more', 'than', 'then', 'also',
+    'film', 'films', 'movie', 'written', 'directed', 'produced', 'producer', 'stars',
+    'starring', 'story', 'follows', 'life', 'new', 'one', 'two', 'first', 'last',
+  ]);
+  const keywords = new Set(
+    `${item.tagline} ${item.overview}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .split(' ')
+      .filter((word) => word.length >= 4 && !STOPWORDS.has(word))
+  );
   const genreOverlap = (candidate: MediaItem): number =>
     candidate.genres.filter((genre) => item.genres.includes(genre)).length;
+  const keywordOverlap = (candidate: MediaItem): number =>
+    candidate.overview
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .split(' ')
+      .filter((word) => keywords.has(word)).length;
+  const castOverlap = (candidate: MediaItem): number => {
+    const cast = CAST_BY_TITLE_KEY[`${candidate.type}:${candidate.id}`] ?? [];
+    return cast.filter((member) => sourceCast.has(member.name.toLowerCase())).length;
+  };
+  const directorOverlap = (candidate: MediaItem): number => {
+    const people = [
+      ...(DIRECTORS_BY_TITLE_KEY[`${candidate.type}:${candidate.id}`] ?? []),
+      ...(CREATORS_BY_TITLE_KEY[`${candidate.type}:${candidate.id}`] ?? []),
+    ];
+    return people.filter((name) => sourceDirectors.has(name.toLowerCase()) || sourceCreators.has(name.toLowerCase())).length;
+  };
+  const minimumGenres = item.genres.length >= 2 ? 2 : item.genres.length;
+  const relevance = (candidate: MediaItem): number => {
+    const genres = genreOverlap(candidate);
+    const cast = castOverlap(candidate);
+    const director = directorOverlap(candidate);
+    const words = keywordOverlap(candidate);
+    const sameLanguage = candidate.originalLanguage === item.originalLanguage;
+    if (!sameLanguage && cast === 0 && director === 0) return -1;
+    if (cast === 0 && director === 0) {
+      if (genres < minimumGenres) return -1;
+      if (words < 2) return -1;
+    }
+    return genres * 12 + director * 18 + cast * 10 + Math.min(words, 5) * 3
+      + (sameLanguage ? 3 : 0)
+      + (candidate.popularity ?? 0) / 1000;
+  };
 
   const candidates: MediaItem[] = explicit
     ? pickByIds(explicit).filter(candidateEligible)
     : ALL_MEDIA_ITEMS.filter(candidateEligible)
+        .map((candidate) => ({ candidate, score: relevance(candidate) }))
+        .filter(({ score }) => score >= 0)
         .sort((a, b) => {
-          const byGenres = genreOverlap(b) - genreOverlap(a);
-          if (byGenres !== 0) return byGenres;
-          const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
+          if (b.score !== a.score) return b.score - a.score;
+          const byPopularity = (b.candidate.popularity ?? 0) - (a.candidate.popularity ?? 0);
           if (byPopularity !== 0) return byPopularity;
-          return a.id - b.id;
+          return a.candidate.id - b.candidate.id;
         })
-        .slice(0, 12);
+        .slice(0, 12)
+        .map(({ candidate }) => candidate);
 
   return candidates.map((rec) => ({
     id: rec.id,
@@ -3379,6 +3500,23 @@ function buildCast(item: MediaItem): CastMember[] {
   return [];
 }
 
+function buildCollection(item: MediaItem): TitleDetail['collection'] {
+  const entry = COLLECTION_BY_TITLE_KEY[`${item.type}:${item.id}`];
+  if (!entry) return null;
+  const items = pickByIds(entry.items).map((rec) => ({
+    id: rec.id,
+    type: rec.type,
+    title: rec.title,
+    overview: rec.overview,
+    posterPath: rec.posterPath,
+    backdropPath: rec.backdropPath,
+    year: rec.year,
+    rating: rec.rating,
+    originalLanguage: rec.originalLanguage,
+  }));
+  return items.length > 0 ? { id: entry.id, name: entry.name, overview: '', items } : null;
+}
+
 function buildSeasons(item: MediaItem): SeasonData[] {
   if (item.type !== 'tv') return [];
   if (item.id === 2734) return buildSvuSeasons();
@@ -3393,9 +3531,27 @@ export function getTitleDetail(type: MediaType, id: number): TitleDetail | undef
   return {
     ...item,
     cast: buildCast(item),
+    directors: DIRECTORS_BY_TITLE_KEY[`${item.type}:${item.id}`] ?? [],
+    creators: CREATORS_BY_TITLE_KEY[`${item.type}:${item.id}`] ?? [],
     recommendations: buildRecommendations(item),
     seasons: buildSeasons(item),
+    collection: buildCollection(item),
   };
+}
+
+export function getCataloguePool(options: {
+  category: 'movie' | 'tv' | 'anime';
+  sort?: CatalogueSort;
+  kidsOnly?: boolean;
+}): MediaItem[] {
+  const { category, sort = 'popular', kidsOnly = false } = options;
+  let pool: MediaItem[] = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, category));
+  if (kidsOnly) pool = pool.filter((item) => isKidsEligible(item));
+
+  if (sort === 'top') return rankTopRated(pool);
+  if (sort === 'latest') return [...pool].sort(compareLatestCatalogue);
+  if (sort === 'trending') return [...pool].sort(compareTrendingCatalogue);
+  return [...pool].sort(comparePopularCatalogue);
 }
 
 export function getCataloguePage(options: {
@@ -3410,51 +3566,14 @@ export function getCataloguePage(options: {
   totalPages: number;
   totalItems: number;
 } {
-  const { category, sort = 'popular', page = 1, pageSize = 20, kidsOnly = false } = options;
-
-  let pool: MediaItem[] = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, category));
-  if (kidsOnly) {
-    pool = pool.filter((item) => isKidsEligible(item));
-  }
-
-  const shelfPriorityId: ShelfId | null =
-    category === 'anime'
-      ? 'anime'
-      : category === 'movie'
-        ? sort === 'trending'
-          ? 'trending-movies'
-          : 'popular-movies'
-        : sort === 'trending'
-          ? 'trending-shows'
-          : 'popular-shows';
-
-  const shelf = shelfPriorityId
-    ? HOME_SHELVES.find((s) => s.id === shelfPriorityId)
-    : undefined;
-  const shelfOrder = new Map<string, number>();
-  shelf?.items.forEach((item, index) => {
-    shelfOrder.set(`${item.type}:${item.id}`, index);
-  });
-
-  const sorted = sort === 'top'
-    ? rankTopRated(pool)
-    : [...pool].sort((a, b) => {
-        const idxA = shelfOrder.get(`${a.type}:${a.id}`);
-        const idxB = shelfOrder.get(`${b.type}:${b.id}`);
-        if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
-        if (idxA !== undefined) return -1;
-        if (idxB !== undefined) return 1;
-        return compareByPopularity(a, b);
-      });
-
+  const { page = 1, pageSize = 20 } = options;
+  const sorted = getCataloguePool(options);
   const totalItems = sorted.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const start = (safePage - 1) * pageSize;
-  const items = sorted.slice(start, start + pageSize);
-
   return {
-    items,
+    items: sorted.slice(start, start + pageSize),
     page: safePage,
     totalPages,
     totalItems,

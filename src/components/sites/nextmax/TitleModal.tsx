@@ -415,7 +415,9 @@ function TitleModalDialog({
                     {displayRating.toFixed(1)} <span>/10</span>
                   </strong>
                   <small>
-                    Catalogue rating · {current.voteCount.toLocaleString('en-US')} votes
+                    {current.voteCount > 0
+                      ? `Catalogue rating · ${current.voteCount.toLocaleString('en-US')} votes`
+                      : 'Catalogue rating'}
                   </small>
                 </div>
               )}

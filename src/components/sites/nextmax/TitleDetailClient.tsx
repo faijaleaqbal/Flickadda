@@ -73,6 +73,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [logoBroken, setLogoBroken] = useState(false);
+  const [logoReady, setLogoReady] = useState(false);
 
   useEffect(() => {
     setAmbientColor(detail.ambientColor || '#7c3aed');
@@ -91,6 +92,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const categoryLabel = detail.isAnime ? 'Anime' : detail.type === 'tv' ? 'Shows' : 'Movies';
   const mediaKindLabel = detail.isAnime ? 'Anime' : detail.type === 'tv' ? 'Series' : 'Film';
   const showLogo = Boolean(detail.logoPath) && !logoBroken;
+  const showLogoReady = showLogo && logoReady;
 
   const episodeCount =
     detail.numberOfEpisodes ??
@@ -123,7 +125,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     detail.seasons.find((s) => s.seasonNumber === selectedSeason) ?? detail.seasons[0];
 
   const facts: Array<{ term: string; value: string }> = [
-    { term: 'Language', value: languageLabel(detail.originalLanguage || 'en') },
+    detail.originalLanguage
+      ? { term: 'Language', value: languageLabel(detail.originalLanguage) }
+      : null,
     detail.country ? { term: 'Country', value: detail.country.toUpperCase() } : null,
     detail.status ? { term: 'Status', value: detail.status } : null,
     releaseDate ? { term: 'Release date', value: releaseDate } : null,
@@ -133,7 +137,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     displayRating !== null
       ? {
           term: 'Score',
-          value: `${displayRating.toFixed(1)} / 10 · ${detail.voteCount.toLocaleString('en-US')} votes`,
+          value: detail.voteCount > 0
+            ? `${displayRating.toFixed(1)} / 10 · ${detail.voteCount.toLocaleString('en-US')} votes`
+            : `${displayRating.toFixed(1)} / 10`,
         }
       : null,
     detail.type === 'tv' && seasonCount > 0
@@ -141,6 +147,12 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
       : null,
     detail.type === 'tv' && episodeCount > 0
       ? { term: 'Episodes', value: String(episodeCount) }
+      : null,
+    detail.directors.length > 0
+      ? { term: detail.type === 'tv' ? 'Directed by' : 'Director', value: detail.directors.join(', ') }
+      : null,
+    detail.creators.length > 0
+      ? { term: 'Created by', value: detail.creators.join(', ') }
       : null,
   ].filter((entry): entry is { term: string; value: string } => entry !== null);
 
@@ -168,7 +180,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 transparent logo replaces it visually when it loads; when the
                 logo is missing or 404s the text is what renders.
               */}
-              <h1 data-has-logo={showLogo ? 'true' : 'false'}>
+              <h1 data-has-logo={showLogoReady ? 'true' : 'false'}>
                 {showLogo && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -176,10 +188,12 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                     alt=""
                     aria-hidden="true"
                     className="home-hero-logo"
+                    style={{ visibility: showLogoReady ? 'visible' : 'hidden' }}
+                    onLoad={() => setLogoReady(true)}
                     onError={() => setLogoBroken(true)}
                   />
                 )}
-                <span className={`title-detail-title-text${showLogo ? ' visually-hidden' : ''}`}>
+                <span className={`title-detail-title-text${showLogoReady ? ' visually-hidden' : ''}`}>
                   {detail.title}
                 </span>
               </h1>
@@ -193,7 +207,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 {detail.year > 0 && <span>{detail.year}</span>}
                 {runtimeLabel && <span>{runtimeLabel}</span>}
                 <span>{mediaKindLabel}</span>
-                <span>{languageLabel(detail.originalLanguage || 'en')}</span>
+                {detail.originalLanguage && (
+                  <span>{languageLabel(detail.originalLanguage)}</span>
+                )}
                 {detail.genres.map((genre) => (
                   <span key={genre}>{genre}</span>
                 ))}
@@ -319,7 +335,6 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
           {detail.cast.length > 0 && <a href="#cast">Cast</a>}
           {detail.type === 'tv' && detail.seasons.length > 0 && <a href="#episodes">Episodes</a>}
           {detail.recommendations.length > 0 && <a href="#similar">More like this</a>}
-          <a href="#details">Details</a>
         </nav>
 
         <div className="title-detail-body">
@@ -361,7 +376,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                     {displayRating.toFixed(1)} <span>/10</span>
                   </strong>
                   <small>
-                    Catalogue rating · {detail.voteCount.toLocaleString('en-US')} votes
+                    {detail.voteCount > 0
+                      ? `Catalogue rating · ${detail.voteCount.toLocaleString('en-US')} votes`
+                      : 'Catalogue rating'}
                   </small>
                 </div>
               )}
@@ -450,7 +467,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                           <p>
                             {[
                               ep.airDate ? formatDateLabel(ep.airDate) : null,
-                              ep.runtime ? formatRuntime(ep.runtime) : null,
+                              ep.runtime ? `${ep.runtime} min` : null,
                               ep.overview || null,
                             ]
                               .filter(Boolean)
@@ -478,21 +495,6 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </section>
             )}
 
-            <section id="details" className="title-detail-section">
-              <h2>Details</h2>
-              <dl className="details-grid">
-                {facts.map((fact) => (
-                  <div key={fact.term}>
-                    <dt>{fact.term}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="detail-source-note">
-                Catalogue data and artwork from TMDB. FlickAdda hosts no media; playback opens a
-                third-party player.
-              </p>
-            </section>
           </div>
         </div>
       </main>

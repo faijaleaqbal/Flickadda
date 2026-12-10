@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
-import { DMCA_CONTACT_EMAIL } from '@/lib/siteConfig';
+import { CONTACT_EMAIL } from '@/lib/siteConfig';
 
 const page = LEGAL_PAGES.dmca;
 
@@ -41,8 +41,8 @@ export default function DmcaPage() {
             <h2>Contact for notices</h2>
             <p>
               Submit notices through the <Link href="/contact">contact route</Link>.
-              {DMCA_CONTACT_EMAIL && (
-                <> You can also email <a href={`mailto:${DMCA_CONTACT_EMAIL}`}>{DMCA_CONTACT_EMAIL}</a>.</>
+              {CONTACT_EMAIL && (
+                <> You can also email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</>
               )}
             </p>
           </section>

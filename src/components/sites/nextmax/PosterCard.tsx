@@ -1,7 +1,7 @@
 'use client';
 
 import type { MediaItem } from '@/types/nextmax';
-import { getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import { getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { MediaImage } from './MediaImage';
 import { TitleCardLink } from './TitleCardLink';
@@ -26,12 +26,12 @@ export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
     contextLabel ?? (item.isAnime ? 'Anime' : item.type === 'tv' ? 'TV Show' : 'Movie');
 
   const displayRating = getDisplayRating(item);
-  const upcoming = isUpcomingItem(item);
+  const dateLabel = getCardDateLabel(item);
   const metaParts = [
     kindLabel,
     item.certification || null,
-    item.year ? String(item.year) : null,
-    upcoming ? 'Upcoming' : displayRating !== null ? `★ ${displayRating.toFixed(1)}` : null,
+    dateLabel || null,
+    displayRating !== null ? `★ ${displayRating.toFixed(1)}` : null,
   ].filter(Boolean);
 
   return (
