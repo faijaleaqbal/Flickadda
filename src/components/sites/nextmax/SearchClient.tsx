@@ -74,7 +74,7 @@ export function SearchClient({
 
   const profileKids = hydrated && Boolean(activeProfile.isKids);
   const profileReady = hydrated;
-  const kidsOnly = profileKids;
+  const kidsOnly = hydrated ? profileKids : (initialSearch?.kidsOnly ?? false);
 
   const [draftState, setDraftState] = useState({ forQuery: urlQuery, value: urlQuery });
   const draft = draftState.forQuery === urlQuery ? draftState.value : urlQuery;
@@ -204,8 +204,7 @@ export function SearchClient({
     }
   };
 
-  const waitingForResults =
-    !profileReady || (Boolean(trimmedQuery) && !hasMatchingInitial && !remoteMatch);
+  const waitingForResults = Boolean(trimmedQuery) && !hasMatchingInitial && !remoteMatch;
 
   return (
     <>
@@ -341,8 +340,12 @@ export function SearchClient({
           </div>
 
           <div className="grid">
-            {result.items.map((item) => (
-              <PosterGridCard key={`${item.type}-${item.id}`} item={item} />
+            {result.items.map((item, index) => (
+              <PosterGridCard
+                key={`${item.type}-${item.id}`}
+                item={item}
+                loading={index < 8 ? 'eager' : 'lazy'}
+              />
             ))}
           </div>
         </>

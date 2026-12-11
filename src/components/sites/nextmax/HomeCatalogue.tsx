@@ -10,10 +10,11 @@ import {
   SiteHeader,
   WatchShelf,
   useProfile,
+  type HomeHeroSlide,
 } from '@/components/sites/nextmax';
 import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
 import { syncProfileCookies } from '@/lib/profileStorage';
-import type { HeroSlide, MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
+import type { MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
   'top-rated-shows':
@@ -22,7 +23,7 @@ const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
 
 interface HomeCatalogueProps {
   initialKidsMode: boolean;
-  slides: Array<HeroSlide & { upcoming: boolean; dateLabel?: string }>;
+  slides: HomeHeroSlide[];
   latestItems: MediaItem[];
   shelves: ShelfSection[];
 }
@@ -97,7 +98,7 @@ export function HomeCatalogue({
             </div>
             <div className="grid">
               {latestItems.map((item) => (
-                <PosterGridCard key={`${item.type}-${item.id}`} item={item} />
+                <PosterGridCard key={`${item.type}-${item.id}`} item={item} loading="eager" />
               ))}
             </div>
           </section>

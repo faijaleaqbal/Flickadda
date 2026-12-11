@@ -100,6 +100,41 @@ try {
       .some((key) => key.startsWith('flickadda:progress:'))), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
+    // Dune (2021) movie:438631 must block Filix across default load, reload, Try another player, saved preference, and deep link
+    const duneBefore = external.length;
+    await page.goto(base + '/watch/movie/438631');
+    await mock.waitFor();
+    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'VidSrc', 'Videasy']);
+    assert.equal(await group.getByRole('button', { name: 'Filix', exact: true }).count(), 0);
+    assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
+    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
+    await page.getByRole('button', { name: 'Reload player', exact: true }).click();
+    await mock.waitFor();
+    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
+    await page.getByRole('button', { name: 'Try another player', exact: true }).click();
+    await mock.waitFor();
+    assert.equal(await frame.getAttribute('src'), 'https://nxsha.space/embed/movie/438631?autoplay=false');
+    await page.evaluate(() => localStorage.setItem('flickadda:stream-provider:v1', 'filix'));
+    await page.goto(base + '/watch/movie/438631');
+    await mock.waitFor();
+    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
+    assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
+    await page.evaluate(() => localStorage.removeItem('flickadda:stream-provider:v1'));
+    await page.goto(base + '/watch/movie/438631?provider=filix');
+    await mock.waitFor();
+    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
+    assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
+    assert.equal(external.slice(duneBefore).some((url) => url.includes('nhdapi.com')), false);
+
+    // Same numeric ID (438631) for TV must keep Filix available
+    await page.goto(base + '/watch/tv/438631?season=1&episode=1');
+    await mock.waitFor();
+    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'Filix', 'VidSrc', 'Videasy']);
+    await group.getByRole('button', { name: 'Filix', exact: true }).click();
+    await mock.waitFor();
+    assert.equal(await frame.getAttribute('src'), 'https://nhdapi.com/tv/438631/1/1?autoPlay=false');
+
     for (const path of ['/watch/tv/2734?season=999&episode=1', '/watch/tv/2734?season=1&episode=999', '/watch/tv/2734?season=1&season=2', '/watch/movie/99999999']) {
       await page.goto(base + path);
       await page.getByText('The page you requested is not in the catalogue.').waitFor();

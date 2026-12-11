@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 type MediaImageProps = {
   src?: string | null;
@@ -15,8 +15,6 @@ type MediaImageProps = {
   decorative?: boolean;
   ratio?: 'poster' | 'backdrop' | 'square' | 'wide';
 };
-
-type LoadStatus = 'loading' | 'loaded' | 'failed';
 
 const DEFAULT_DIMENSIONS: Record<NonNullable<MediaImageProps['ratio']>, { width: number; height: number }> = {
   poster: { width: 200, height: 300 },
@@ -51,15 +49,20 @@ function MediaFallback({
   className,
   label,
   decorative,
-  ratio,
-}: Pick<MediaImageProps, 'alt' | 'className' | 'label' | 'decorative' | 'ratio'>) {
+  ratio = 'poster',
+  placeholder = false,
+}: Pick<MediaImageProps, 'alt' | 'className' | 'label' | 'decorative' | 'ratio'> & {
+  placeholder?: boolean;
+}) {
+  const hidden = decorative || placeholder;
   return (
     <span
-      className={`media-fallback media-fallback-${ratio ?? 'poster'}${className ? ` ${className}` : ''}`}
-      role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : alt}
-      aria-hidden={decorative ? true : undefined}
-      data-fallback="true"
+      className={`media-fallback media-fallback-${ratio}${className ? ` ${className}` : ''}`}
+      role={hidden ? undefined : 'img'}
+      aria-label={hidden ? undefined : alt}
+      aria-hidden={hidden || undefined}
+      data-fallback={placeholder ? undefined : 'true'}
+      data-placeholder={placeholder ? 'true' : undefined}
     >
       {ratio === 'poster' && !decorative && (
         <svg
@@ -103,19 +106,13 @@ function MediaImageContent({
   decorative = false,
   ratio = 'poster',
 }: MediaImageProps & { src: string }) {
-  const [status, setStatus] = useState<LoadStatus>('loading');
-  const imgRef = useRef<HTMLImageElement>(null);
-
-  const syncComplete = useCallback((img: HTMLImageElement | null) => {
-    if (!img || !img.complete) return;
-    setStatus(img.naturalWidth > 0 ? 'loaded' : 'failed');
+  const [failed, setFailed] = useState(false);
+  // Hydration may attach after the browser has already reported a broken image.
+  const checkFailure = useCallback((img: HTMLImageElement | null) => {
+    if (img?.complete && img.naturalWidth === 0) setFailed(true);
   }, []);
 
-  useEffect(() => {
-    syncComplete(imgRef.current);
-  }, [syncComplete]);
-
-  if (status === 'failed') {
+  if (failed) {
     return (
       <MediaFallback
         alt={alt}
@@ -134,14 +131,13 @@ function MediaImageContent({
   return (
     <span
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
-      data-state={status}
     >
-      {status === 'loading' && (
-        <span className="media-shimmer skeleton" aria-hidden="true" />
+      {ratio === 'poster' && (
+        <MediaFallback alt={alt} label={label} decorative={decorative} ratio={ratio} placeholder />
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        ref={imgRef}
+        ref={checkFailure}
         src={src}
         alt={decorative ? '' : alt}
         width={imgWidth}
@@ -150,18 +146,16 @@ function MediaImageContent({
         fetchPriority={loading === 'eager' ? 'high' : undefined}
         decoding="async"
         className="media-frame-img"
-        onLoad={(event) =>
-          setStatus(event.currentTarget.naturalWidth > 0 ? 'loaded' : 'failed')
-        }
-        onError={() => setStatus('failed')}
+        style={ratio === 'poster' ? { position: 'relative' } : undefined}
+        onError={() => setFailed(true)}
       />
     </span>
   );
 }
 
 /**
- * Single poster/backdrop renderer with an aspect-locked shimmer placeholder on
- * first paint and a branded fallback tile if the artwork is missing or blocked.
+ * Aspect-locked artwork with a server-rendered placeholder behind each poster.
+ * The browser can paint the image on top as soon as it is ready, before hydration.
  */
 export function MediaImage(props: MediaImageProps) {
   if (!isSafeImageUrl(props.src)) {

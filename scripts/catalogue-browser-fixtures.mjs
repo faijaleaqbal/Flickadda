@@ -9,11 +9,13 @@ const series = (id, title, year, imdb, seasons) => ({
 });
 
 const dune = movie(693134, 'Dune: Part Two', 2024, 'tt15239678');
+const dune2021 = movie(438631, 'Dune', 2021, 'tt1160419');
+const duneSameIdTv = series(438631, 'Dune TV Fixture', 2021, 'tt9999999', [season(1, 2)]);
 const migration = movie(940551, 'Migration', 2023, 'tt6495056');
 const suzume = movie(916224, 'Suzume no Tojimari', 2022, 'tt16428256');
 const loki = series(84958, 'Loki', 2021, 'tt9140554', [season(1, 6), season(2, 6)]);
 const svu = series(2734, 'Law & Order: Special Victims Unit', 1999, 'tt0203259', [season(1, 22), season(2, 21)]);
-const byMediaId = new Map([dune, migration, suzume, loki, svu,
+const byMediaId = new Map([dune, dune2021, duneSameIdTv, migration, suzume, loki, svu,
   movie(1007757, 'A different story', 2026, 'tt1234567')]
   .map(item => [`${item.type}:${item.tmdb_id}`, item]));
 const byImdb = new Map([dune, migration, suzume, loki, svu]

@@ -1,5 +1,7 @@
 import type { MediaItem, MediaType, SeasonData, TitleDetail } from '../types/nextmax';
-import { cleanProviderTitle, isValidProviderPoster } from './metadataSanitize';
+import { cleanProviderTitle, isCleanEnglishOverview, isValidProviderPoster } from './metadataSanitize';
+
+export const LIVE_FEED_ROWS_PER_PAGE = 50;
 
 export const LIVE_MOVIE_STATUS = '';
 export const MOVIE_REFRESH_INTERVAL = 300_000;
@@ -33,7 +35,7 @@ export function parseMovieFeedPage(input: unknown): number | null {
 }
 
 function posterUrl(input: unknown): string | null {
-  if (typeof input !== 'string') return null;
+  if (typeof input !== 'string' || !input.startsWith('https://')) return null;
   return isValidProviderPoster(input) ? input : null;
 }
 
@@ -92,17 +94,17 @@ export function normalizeLiveMoviePage(
   page: number,
   now = new Date(),
   type: MediaType = 'movie',
-  select: (item: MediaItem) => MediaItem | null = item => item,
+  select: (item: MediaItem, hasExplicitYear: boolean) => MediaItem | null = item => item,
 ): LiveMoviePage | null {
   const data = record(input);
   if (!data || !Array.isArray(data.result)) return null;
   const totalPages = positiveInt(data.pages, Number.MAX_SAFE_INTEGER);
   if (!totalPages) return null;
   const byId = new Map<number, MediaItem>();
-  for (const row of data.result.slice(0, 50)) {
+  for (const row of data.result.slice(0, LIVE_FEED_ROWS_PER_PAGE)) {
     const entry = normalizeLiveMovie(row, type);
     if (!entry || byId.has(entry.id)) continue;
-    const selected = select(entry);
+    const selected = select(entry, positiveInt(record(row)?.year, 2199) !== null);
     if (selected) byId.set(entry.id, selected);
   }
   return {
@@ -114,10 +116,23 @@ export function normalizeLiveMoviePage(
   };
 }
 
+/** Normalizes an exact typed provider response. Callers still reconcile its identity with their expected title. */
+export function normalizeConfirmedLiveMovie(input: unknown, id: number, type: MediaType): MediaItem | null {
+  const row = record(input);
+  if (!row || row.status_code !== 200 || row.type !== type) return null;
+  const item = normalizeLiveMovie(row, type);
+  if (!item || item.id !== id) return null;
+  const overview = [row.overview, row.synopsis, row.description].find(
+    (text): text is string => typeof text === 'string' && isCleanEnglishOverview(text)
+  );
+  // A title suffix is an identity hint, not a verified release year.
+  return { ...item, year: positiveInt(row.year, 2199) ?? 0, overview: overview?.trim() ?? '' };
+}
+
 export function normalizeLiveMovieDetail(input: unknown, id: number, type: MediaType = 'movie'): TitleDetail | null {
   const row = record(input);
-  const item = normalizeLiveMovie(input, type);
-  if (!row || row.status_code !== 200 || row.type !== type || !item || item.id !== id) return null;
+  const item = normalizeConfirmedLiveMovie(row, id, type);
+  if (!row || !item) return null;
   const seasons: SeasonData[] = [];
   if (type === 'tv' && Array.isArray(row.seasons)) {
     for (const raw of row.seasons.slice(0, 200)) {

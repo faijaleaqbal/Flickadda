@@ -1,10 +1,11 @@
 'use client';
 
 import type { MediaItem } from '@/types/nextmax';
-import { formatVoteCount, getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
+import { getCardDateLabel, isUpcomingItem } from '@/lib/titleAvailability';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { AddIcon, CheckIcon } from './icons';
 import { MediaImage } from './MediaImage';
+import { formatRatingLabel } from './ratingLabel';
 import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
 
@@ -12,9 +13,10 @@ interface PosterCardProps {
   item: MediaItem;
   rank?: number;
   contextLabel?: string;
+  loading?: 'lazy' | 'eager';
 }
 
-export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
+export function PosterCard({ item, rank, contextLabel, loading = 'lazy' }: PosterCardProps) {
   const { authState, getProgressForTitle, isLiked, setAmbientColor, toggleLike } = useProfile();
 
   const liked = authState !== 'signed-out' && isLiked(item.id, item.type);
@@ -34,16 +36,11 @@ export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
           ? 'TV Show'
           : 'Movie');
 
-  const displayRating = getDisplayRating(item);
-  const dateLabel = getCardDateLabel(item);
-  const votesLabel = displayRating !== null ? formatVoteCount(item.voteCount) : '';
   const metaParts = [
     kindLabel,
-    item.certification || null,
-    dateLabel || null,
-    displayRating !== null
-      ? `★ ${displayRating.toFixed(1)}${votesLabel ? ` (${votesLabel})` : ''}`
-      : null,
+    !isUpcomingItem(item) && item.certification,
+    getCardDateLabel(item),
+    formatRatingLabel(item),
   ].filter(Boolean);
 
   return (
@@ -71,6 +68,7 @@ export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
           label={item.title}
           width={200}
           height={300}
+          loading={loading}
         />
         <AvailabilityBadge item={item} className="availability-badge-card" />
         {progressPct > 0 && (

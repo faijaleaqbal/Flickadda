@@ -1,7 +1,6 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getMediaItem } from '@/data/catalog';
-import { EPISODE_RUNTIME_SOURCE_BY_KEY } from '@/data/catalogDetails';
 import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
@@ -23,7 +22,6 @@ function enrichRecommendationPosters(items: RecommendationItem[]): Recommendatio
 }
 
 function prepareDetailForClient(detail: TitleDetail): TitleDetail {
-  const runtimeOverride = EPISODE_RUNTIME_SOURCE_BY_KEY[`${detail.type}:${detail.id}`];
   const hasRealEpisodes = hasRealEpisodeMetadata(detail.seasons.flatMap((s) => s.episodes));
   return {
     ...detail,
@@ -40,7 +38,7 @@ function prepareDetailForClient(detail: TitleDetail): TitleDetail {
           episodes: hasRealEpisodeMetadata(season.episodes)
             ? season.episodes.map((ep) => ({
                 ...ep,
-                runtime: runtimeOverride ?? ep.runtime ?? null,
+                runtime: ep.runtime ?? null,
               }))
             : [],
         }))

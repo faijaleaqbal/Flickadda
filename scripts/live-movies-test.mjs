@@ -46,7 +46,16 @@ test('live series retain provider season and episode numbers', () => {
 test('latest listings and watch pages load without waiting for enrichment', async (t) => {
   const { loadLatestLibrary, resolveTitleDetail } = await import('../src/lib/movieCatalogue.server.ts');
   const calls = [];
-  const movie = { type: 'movie', tmdb_id: 98765000, imdb_id: 'tt98765000', title: 'Fixture', status_code: 200 };
+  const movie = {
+    type: 'movie',
+    tmdb_id: 98765000,
+    imdb_id: 'tt98765000',
+    title: 'Fixture',
+    year: 2025,
+    imdb_rating: '7.4',
+    poster: 'https://image.tmdb.org/t/p/w500/fixture.jpg',
+    status_code: 200,
+  };
   t.mock.method(globalThis, 'fetch', async url => {
     calls.push(url);
     return Response.json(url.includes('/latest/') ? { result: [movie], pages: 1 } : movie);
@@ -57,6 +66,48 @@ test('latest listings and watch pages load without waiting for enrichment', asyn
     'https://vidsrc.sh/movies/latest/page-1.json',
     'https://vidsrc.sh/info/movie/98765000.json',
   ]);
+});
+
+test('unenriched shells and sparse reviewed titles are held out of latest listings', async (t) => {
+  const { loadLatestLibrary, reviewLatestPage } = await import('../src/lib/movieCatalogue.server.ts');
+  const shell = { type: 'movie', tmdb_id: 98765001, imdb_id: 'tt98765001', title: 'Unenriched Shell', status_code: 200 };
+  const sketch = {
+    type: 'movie',
+    tmdb_id: 1874449,
+    imdb_id: 'tt45579087',
+    title: 'Sketch',
+    year: 2025,
+    imdb_rating: '6.8',
+    poster: 'https://image.tmdb.org/t/p/w500/sketch.jpg',
+    status_code: 200,
+  };
+  const enriched = {
+    type: 'movie',
+    tmdb_id: 98765002,
+    imdb_id: 'tt98765002',
+    title: 'Enriched Latest Film',
+    year: 2025,
+    imdb_rating: '7.6',
+    poster: 'https://image.tmdb.org/t/p/w500/enriched.jpg',
+    status_code: 200,
+  };
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.includes('/latest/page-3.json')) {
+      return Response.json({ result: [shell, sketch], pages: 4 });
+    }
+    if (url.includes('/latest/page-4.json')) {
+      return Response.json({ result: [enriched], pages: 4 });
+    }
+    if (url.includes('98765001')) return Response.json(shell);
+    if (url.includes('1874449')) return Response.json(sketch);
+    return Response.json({ status_code: 404 });
+  });
+  const review = await reviewLatestPage(3, 'movie');
+  assert.equal(review.page.items.length, 0);
+  assert.equal(review.held.some(entry => entry.id === 98765001), true);
+  assert.equal(review.held.some(entry => entry.id === 1874449), true);
+  const lib = await loadLatestLibrary('movie', 11);
+  assert.deepEqual(lib.items.map(item => item.title), ['Enriched Latest Film']);
 });
 test('watch refreshes provider identity and blocks missing or mismatched listings', async (t) => {
   const { resolveWatchTitle } = await import('../src/lib/movieCatalogue.server.ts');

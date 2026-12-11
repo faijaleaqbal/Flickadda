@@ -40,6 +40,45 @@ export function getDisplayRating(
   return item.rating;
 }
 
+/** Released titles keep their certification; upcoming titles omit it everywhere. */
+export function getDisplayCertification(
+  item: Pick<MediaItem, 'certification' | 'releaseDate' | 'status'>,
+  today?: string
+): string {
+  return isUpcomingItem(item, today) ? '' : item.certification;
+}
+
+/** Released titles keep their runtime; upcoming titles omit it everywhere. */
+export function getDisplayRuntime(
+  item: Pick<MediaItem, 'runtime' | 'releaseDate' | 'status'>,
+  today?: string
+): number | null {
+  return isUpcomingItem(item, today) ? null : item.runtime;
+}
+
+/** Strips rating, voteCount, certification, and runtime from upcoming/unreleased titles so hero, rails, cards, search, and detail agree. */
+export function withCanonicalDisplayMetadata<T extends MediaItem>(
+  item: T,
+  today?: string
+): T {
+  if (!isUpcomingItem(item, today)) return item;
+  if (
+    item.rating === null &&
+    item.voteCount === 0 &&
+    item.certification === '' &&
+    item.runtime === null
+  ) {
+    return item;
+  }
+  return {
+    ...item,
+    rating: null,
+    voteCount: 0,
+    certification: '',
+    runtime: null,
+  };
+}
+
 export function getReleaseLabel(
   item: Pick<MediaItem, 'releaseDate' | 'status'>,
   today?: string

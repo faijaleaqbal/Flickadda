@@ -1,4 +1,4 @@
-import { getDisplayRating, getReleaseLabel, isUpcomingItem } from '@/lib/titleAvailability';
+import { getReleaseLabel, isUpcomingItem } from '@/lib/titleAvailability';
 import type { MediaItem } from '@/types/nextmax';
 
 const STATUS_ONLY = /^(planned|in production|post production|rumored|returning series|on hiatus)$/i;
@@ -12,20 +12,18 @@ export function AvailabilityBadge({
   item,
   className,
 }: {
-  item: Pick<MediaItem, 'type' | 'status' | 'releaseDate' | 'rating' | 'voteCount'>;
+  item: Pick<MediaItem, 'status' | 'releaseDate'>;
   className?: string;
 }) {
   const upcoming = isUpcomingItem(item);
   const status = item.status?.trim() ?? '';
-  const label = upcoming ? getReleaseLabel(item) : STATUS_ONLY.test(status) ? status : '';
+  const label = STATUS_ONLY.test(status) ? status : upcoming ? getReleaseLabel(item) : '';
 
   if (!label) return null;
 
-  const rating = getDisplayRating(item);
   return (
     <span
       className={`availability-badge${upcoming ? ' availability-badge-upcoming' : ''}${className ? ` ${className}` : ''}`}
-      title={rating !== null ? `Rated ${rating.toFixed(1)}` : undefined}
     >
       {label}
     </span>

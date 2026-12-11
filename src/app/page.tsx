@@ -1,13 +1,20 @@
 import { cookies } from 'next/headers';
+import type { HomeHeroSlide } from '@/components/sites/nextmax/HeroCarousel';
 import { HomeCatalogue } from '@/components/sites/nextmax/HomeCatalogue';
+import { formatRatingLabel } from '@/components/sites/nextmax/ratingLabel';
 import { buildHomeShelves, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { HERO_SLIDES } from '@/data/heroSlides';
+import { isCataloguePublished, latestMetadataGaps } from '@/lib/catalogueFilters';
 import { isKidsEligible } from '@/lib/classification';
 import { titleKey } from '@/lib/homeRails';
 import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
-import { getCardDateLabel, getDisplayRating, isUpcomingItem } from '@/lib/titleAvailability';
+import {
+  getCardDateLabel,
+  isUpcomingItem,
+  withCanonicalDisplayMetadata,
+} from '@/lib/titleAvailability';
 
 export const metadata = publicMetadata(
   '/',
@@ -18,29 +25,32 @@ export const metadata = publicMetadata(
 export default async function HomePage() {
   const kidsMode = (await cookies()).get(PROFILE_MODE_COOKIE)?.value === 'kids';
 
-  const slides = HERO_SLIDES.flatMap((slide) => {
-    const title = getMediaItem(slide.type, slide.id);
-    if (kidsMode && (!title || !isKidsEligible(title))) return [];
-    const upcoming = title ? isUpcomingItem(title) : false;
+  const today = new Date().toISOString().slice(0, 10);
+  const slides = HERO_SLIDES.flatMap<HomeHeroSlide>((slide) => {
+    const raw = getMediaItem(slide.type, slide.id);
+    if (!raw || (kidsMode && !isKidsEligible(raw))) return [];
+    const item = withCanonicalDisplayMetadata(raw, today);
     return [{
-      ...slide,
-      rating: title ? getDisplayRating(title) : upcoming ? null : slide.rating,
-      upcoming,
-      dateLabel: title ? getCardDateLabel(title) : undefined,
-      eyebrow: upcoming ? 'UPCOMING' : 'FEATURED',
-      detailHref: titlePath(slide.type, slide.id, title?.title ?? slide.title),
+      item,
+      upcoming: isUpcomingItem(item, today),
+      dateLabel: getCardDateLabel(item, today),
+      ratingLabel: formatRatingLabel(item, today),
+      watchHref: slide.watchHref,
+      detailHref: titlePath(item.type, item.id, item.title),
     }];
   });
 
-  const heroKeys = new Set(slides.map((slide) => `${slide.type}:${slide.id}`));
+  const heroKeys = new Set(slides.map(({ item }) => titleKey(item)));
 
   const latestItems = [];
   const seen = new Set(heroKeys);
-  for (const item of getCataloguePool({ category: 'movie', sort: 'latest', kidsOnly: kidsMode })) {
-    const key = titleKey(item);
+  for (const raw of getCataloguePool({ category: 'movie', sort: 'latest', kidsOnly: kidsMode })) {
+    if (!isCataloguePublished(raw)) continue;
+    if (!isUpcomingItem(raw, today) && latestMetadataGaps(raw).length > 0) continue;
+    const key = titleKey(raw);
     if (seen.has(key)) continue;
     seen.add(key);
-    latestItems.push(item);
+    latestItems.push(withCanonicalDisplayMetadata(raw, today));
     if (latestItems.length === 6) break;
   }
 
@@ -50,6 +60,7 @@ export default async function HomePage() {
   const shelves = buildHomeShelves({ kidsOnly: kidsMode, reservedKeys }).map((section) => ({
     ...section,
     title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
+    items: section.items.map((item) => withCanonicalDisplayMetadata(item, today)),
   }));
 
   return (

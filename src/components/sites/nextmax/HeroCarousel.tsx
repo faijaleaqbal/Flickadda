@@ -2,13 +2,23 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { HeroSlide } from '@/types/nextmax';
+import type { MediaItem } from '@/types/nextmax';
 import { FavoriteIcon, InfoIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
+import { formatRatingLabel } from './ratingLabel';
+
+export interface HomeHeroSlide {
+  item: MediaItem;
+  upcoming: boolean;
+  dateLabel: string;
+  ratingLabel: string | null;
+  watchHref: string;
+  detailHref: string;
+}
 
 interface HeroCarouselProps {
-  slides: Array<HeroSlide & { upcoming: boolean; dateLabel?: string }>;
+  slides: HomeHeroSlide[];
 }
 
 function formatRuntime(minutes: number | null): string | null {
@@ -105,11 +115,10 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
   const safeIndex = safeSlides.length > 0 ? Math.min(activeIndex, safeSlides.length - 1) : 0;
   const currentSlide = safeSlides[safeIndex];
 
+  const ambientColor = currentSlide?.item.ambientColor;
   useEffect(() => {
-    if (currentSlide?.ambientColor) {
-      setAmbientColor(currentSlide.ambientColor);
-    }
-  }, [currentSlide?.ambientColor, setAmbientColor]);
+    if (ambientColor) setAmbientColor(ambientColor);
+  }, [ambientColor, setAmbientColor]);
 
   useEffect(() => {
     return () => {
@@ -135,27 +144,6 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
 
   if (safeSlides.length === 0) return null;
 
-  const openHeroModal = (slide: HeroSlide) => {
-    openTitleModal({
-      id: slide.id,
-      type: slide.type,
-      initial: {
-        id: slide.id,
-        type: slide.type,
-        title: slide.title,
-        overview: slide.overview,
-        year: slide.year,
-        certification: slide.certification,
-        runtime: slide.runtime,
-        rating: slide.rating,
-        posterPath: slide.posterPath,
-        backdropPath: slide.backdropPath,
-        logoPath: slide.logoPath,
-        ambientColor: slide.ambientColor,
-      },
-    });
-  };
-
   return (
     <section
       className="home-hero"
@@ -171,13 +159,14 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
           className="hero-track"
           style={{ transform: `translate3d(-${safeIndex * 100}%, 0, 0)` }}
         >
-          {safeSlides.map((slide, index) => {
+          {safeSlides.map(({ item, upcoming, dateLabel, ratingLabel, detailHref, watchHref }, index) => {
             const isHidden = index !== safeIndex;
             const eager = index === 0 || !isHidden;
-            const runtimeLabel = formatRuntime(slide.runtime);
-            const liked = isLiked(slide.id, slide.type);
-            const slideKey = `${slide.type}:${slide.id}`;
-            const detailHref = slide.detailHref;
+            const runtimeLabel = upcoming ? null : formatRuntime(item.runtime);
+            const effectiveRatingLabel = upcoming ? null : (ratingLabel ?? formatRatingLabel(item));
+            const liked = isLiked(item.id, item.type);
+            const slideKey = `${item.type}:${item.id}`;
+            const mediaLabel = item.isAnime ? 'Anime' : item.type === 'tv' ? 'Series' : 'Film';
 
             return (
               <div
@@ -187,7 +176,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 data-active={isHidden ? 'false' : 'true'}
               >
                 <MediaImage
-                  src={slide.backdropPath}
+                  src={item.backdropPath || item.posterPath}
                   alt=""
                   className="hero-backdrop"
                   decorative
@@ -199,13 +188,13 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   <Link
                     href={detailHref}
                     className="home-hero-poster"
-                    aria-label={`Open ${slide.title}`}
+                    aria-label={`Open ${item.title}`}
                     tabIndex={isHidden ? -1 : 0}
                   >
                     <MediaImage
-                      src={slide.posterPath}
-                      alt={slide.title}
-                      label={slide.title}
+                      src={item.posterPath}
+                      alt={item.title}
+                      label={item.title}
                       width={320}
                       height={480}
                       loading={eager ? 'eager' : 'lazy'}
@@ -213,55 +202,44 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   </Link>
 
                   <div className="home-hero-copy">
-                    <span className="home-hero-eyebrow">{slide.eyebrow}</span>
+                    <span className="home-hero-eyebrow">{upcoming ? 'UPCOMING' : 'FEATURED'}</span>
 
                     <HeroTitle
-                      key={`${slideKey}:${slide.logoPath ?? ''}`}
-                      title={slide.title}
-                      logoPath={slide.logoPath}
+                      key={`${slideKey}:${item.logoPath ?? ''}`}
+                      title={item.title}
+                      logoPath={item.logoPath}
                       detailHref={detailHref}
                       isActive={!isHidden}
                       eager={eager}
                     />
 
                     <div className="home-hero-meta">
-                      {!slide.upcoming && slide.rating !== null && slide.rating > 0 && (
-                        <span>★ {slide.rating.toFixed(1)}</span>
+                      {effectiveRatingLabel && <span>{effectiveRatingLabel}</span>}
+                      {!upcoming && item.certification && (
+                        <b className="home-hero-cert">{item.certification}</b>
                       )}
-                      {slide.upcoming && slide.eyebrow.trim().toUpperCase() !== 'UPCOMING' && (
-                        <span className="availability-badge availability-badge-upcoming">
-                          Upcoming
-                        </span>
-                      )}
-                      {slide.certification && (
-                        <b className="home-hero-cert">{slide.certification}</b>
-                      )}
-                      {slide.dateLabel ? (
-                        <span>{slide.dateLabel}</span>
-                      ) : slide.year > 0 ? (
-                        <span>{slide.year}</span>
-                      ) : null}
+                      {dateLabel && <span>{dateLabel}</span>}
                       {runtimeLabel && <span>{runtimeLabel}</span>}
-                      <span>{slide.mediaLabel}</span>
+                      <span>{mediaLabel}</span>
                     </div>
 
-                    <p className="home-hero-lead">{slide.overview}</p>
+                    {item.overview && <p className="home-hero-lead">{item.overview}</p>}
 
                     <div className="home-hero-actions">
                       <Link
-                        href={slide.upcoming ? detailHref : slide.watchHref}
+                        href={upcoming ? detailHref : watchHref}
                         className="hero-play"
                         tabIndex={isHidden ? -1 : 0}
                       >
-                        {slide.upcoming ? <InfoIcon size={20} /> : <PlayArrowIcon size={20} />}
-                        <span>{slide.upcoming ? 'View title' : 'Watch'}</span>
+                        {upcoming ? <InfoIcon size={20} /> : <PlayArrowIcon size={20} />}
+                        <span>{upcoming ? 'View title' : 'Watch'}</span>
                       </Link>
 
                       <button
                         type="button"
                         className="hero-more-info"
                         tabIndex={isHidden ? -1 : 0}
-                        onClick={() => openHeroModal(slide)}
+                        onClick={() => openTitleModal({ id: item.id, type: item.type, initial: item })}
                       >
                         <InfoIcon size={20} />
                         <span>More info</span>
@@ -271,19 +249,19 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                         <button
                           type="button"
                           className="hero-more-info hero-like"
-                          aria-label={liked ? 'Unlike ' + slide.title : 'Like ' + slide.title}
+                          aria-label={liked ? 'Unlike ' + item.title : 'Like ' + item.title}
                           title={liked ? 'Unlike' : 'Like'}
                           aria-pressed={liked}
                           tabIndex={isHidden ? -1 : 0}
                           onClick={() =>
                             toggleLike({
-                              id: slide.id,
-                              type: slide.type,
-                              title: slide.title,
-                              posterPath: slide.posterPath,
-                              backdropPath: slide.backdropPath,
-                              year: slide.year,
-                              rating: slide.rating,
+                              id: item.id,
+                              type: item.type,
+                              title: item.title,
+                              posterPath: item.posterPath,
+                              backdropPath: item.backdropPath,
+                              year: item.year,
+                              rating: item.rating,
                             })
                           }
                         >
@@ -302,14 +280,14 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
       {safeSlides.length > 1 && (
         <div className="hero-controls">
           <div className="hero-dots" role="tablist" aria-label="Choose featured slide">
-            {safeSlides.map((slide, index) => (
+            {safeSlides.map(({ item }, index) => (
               <button
-                key={`dot-${slide.id}`}
+                key={`dot-${item.type}-${item.id}`}
                 type="button"
                 role="tab"
                 className="hero-dot"
                 aria-selected={index === safeIndex}
-                aria-label={`Slide ${index + 1}: ${slide.title}`}
+                aria-label={`Slide ${index + 1}: ${item.title}`}
                 onClick={() => setActiveIndex(index)}
               />
             ))}

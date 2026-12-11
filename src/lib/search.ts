@@ -1,5 +1,13 @@
 import type { MediaItem } from '../types/nextmax';
-import { isKidsEligible, matchesCategory, type CatalogueFilter } from './classification';
+import { TMDB_IDENTITIES } from '../data/tmdbIdentities.generated';
+import { dedupeKidsItems, isKidsEligible, matchesCategory, type CatalogueFilter } from './classification';
+import { isCataloguePublished } from './catalogueFilters';
+import { withCanonicalDisplayMetadata } from './titleAvailability';
+
+// The live-action Mexican series, not the animated adaptation or similarly named shows.
+const EXACT_TITLE_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  'tv:47': ['el chavo', 'el chavo del 8', 'el chavo del ocho', 'chavo del 8', 'chavo del ocho'],
+};
 
 export interface SearchOptions {
   type?: CatalogueFilter;
@@ -86,8 +94,9 @@ function getNormalizedItem(item: MediaItem): NormalizedItemIndex {
 
 function bestTokenSimilarityFromTokens(queryTokens: string[], titleTokens: string[]): number {
   if (queryTokens.length === 0 || titleTokens.length === 0) return 0;
-  let best = 0;
+  let total = 0;
   for (const qt of queryTokens) {
+    let bestForToken = 0;
     for (const tt of titleTokens) {
       let whole = 0;
       if (qt === tt) {
@@ -99,10 +108,28 @@ function bestTokenSimilarityFromTokens(queryTokens: string[], titleTokens: strin
       const prefix = tt.startsWith(qt) || qt.startsWith(tt)
         ? Math.min(qt.length, tt.length) / Math.max(qt.length, tt.length)
         : 0;
-      best = Math.max(best, whole, prefix * 0.92);
+      bestForToken = Math.max(bestForToken, whole, prefix * 0.92);
     }
+    total += bestForToken;
   }
-  return best;
+  return total / queryTokens.length;
+}
+
+function isExactAliasMatch(item: MediaItem, normalizedQuery: string, collapsedQuery: string): boolean {
+  const key = `${item.type}:${item.id}`;
+  const explicit = EXACT_TITLE_ALIASES[key];
+  if (explicit?.some((alias) => {
+    const norm = normalize(alias);
+    return norm === normalizedQuery || (collapsedQuery.length >= 3 && norm.replace(/\s+/g, '') === collapsedQuery);
+  })) {
+    return true;
+  }
+  const official = TMDB_IDENTITIES[key];
+  if (!official) return false;
+  return official.titles.some((alias) => {
+    const norm = normalize(alias);
+    return norm === normalizedQuery || (collapsedQuery.length >= 3 && norm.replace(/\s+/g, '') === collapsedQuery);
+  });
 }
 
 function scoreItemPrepared(
@@ -116,7 +143,10 @@ function scoreItemPrepared(
   const indexed = getNormalizedItem(item);
   const title = indexed.titleNorm;
   if (title === normalizedQuery || (collapsedQuery.length >= 3 && indexed.collapsedTitle === collapsedQuery)) {
-    return 1000;
+    return 1050;
+  }
+  if (isExactAliasMatch(item, normalizedQuery, collapsedQuery)) {
+    return 1025;
   }
   if (title.startsWith(normalizedQuery) || (collapsedQuery.length >= 3 && indexed.collapsedTitle.startsWith(collapsedQuery))) {
     return 850 + Math.min(80, (normalizedQuery.length / Math.max(1, title.length)) * 80);
@@ -156,11 +186,13 @@ function compareHits(
 
 function filterItems(items: MediaItem[], options: SearchOptions): MediaItem[] {
   const type = options.type ?? 'all';
-  return items.filter((item) => {
+  const filtered = items.filter((item) => {
     if (!matchesCategory(item, type)) return false;
     if (options.kidsOnly && !isKidsEligible(item)) return false;
+    if (!isCataloguePublished(item)) return false;
     return true;
   });
+  return options.kidsOnly || type === 'kids' ? dedupeKidsItems(filtered) : filtered;
 }
 
 const ADULT_CERTIFICATIONS = new Set(['R', 'NC-17', 'TV-MA']);
@@ -246,7 +278,7 @@ export function searchCatalogue(
   const chosen = strong.length > 0 ? strong : hits;
   const total = chosen.length;
   const limit = options.limit ?? 60;
-  const resultItems = chosen.slice(0, limit).map(({ item }) => item);
+  const resultItems = chosen.slice(0, limit).map(({ item }) => withCanonicalDisplayMetadata(item));
   const hasStrong = strong.length > 0;
   const suggestionSource = hasStrong ? strong : hits.filter(({ score }) => score >= 300);
   const suggestions = suggestionSource.slice(0, options.limit ?? 8).map(({ item }) => item.title);

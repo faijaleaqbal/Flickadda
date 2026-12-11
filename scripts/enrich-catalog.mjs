@@ -1,11 +1,24 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { TMDB_IDENTITIES } from '../src/data/tmdbIdentities.generated.ts';
+import { canonicalGenreList } from '../src/lib/genres.ts';
+import {
+  cleanProviderTitle,
+  isCleanEnglishOverview,
+  isValidProviderPoster,
+  normalizeMediaStatus,
+  parseRuntimeMinutes,
+} from '../src/lib/metadataSanitize.ts';
+import { isUpcomingItem } from '../src/lib/titleAvailability.ts';
 
-const FILE = 'src/data/catalogExtra.generated.ts';
+const FILE = new URL('../src/data/catalogExtra.generated.ts', import.meta.url);
+const UNENRICHED_REPORT = new URL('../reports/unenriched-titles.json', import.meta.url);
 const INFO = 'https://vidsrc.sh/info';
-const WIKI_SUMMARY = 'https://en.wikipedia.org/api/rest_v1/page/summary/';
+const CINEMETA = 'https://v3-cinemeta.strem.io/meta';
+const TVMAZE = 'https://api.tvmaze.com';
 const CONCURRENCY = 6;
 
-const PORTUGUESE = [
+export const PORTUGUESE = [
   { id: 598, title: 'City of God', year: 2002, genres: ['Crime', 'Drama'] },
   { id: 7347, title: 'Elite Squad', year: 2007, genres: ['Action', 'Crime', 'Drama'] },
   { id: 40423, title: 'Black Orpheus', year: 1959, genres: ['Romance', 'Drama', 'Music'] },
@@ -16,9 +29,8 @@ const PORTUGUESE = [
   { id: 310569, title: 'The Second Mother', year: 2015, genres: ['Drama'] },
   { id: 566221, title: 'The Edge of Democracy', year: 2019, genres: ['Documentary'] },
 ];
-const PORTUGUESE_IDS = new Set(PORTUGUESE.map((item) => item.id));
 
-const CURATED_MOVIES = [
+export const CURATED_MOVIES = [
   { id: 120, title: 'The Lord of the Rings: The Fellowship of the Ring', year: 2001, genres: ['Adventure', 'Fantasy', 'Drama'] },
   { id: 121, title: 'The Lord of the Rings: The Two Towers', year: 2002, genres: ['Adventure', 'Fantasy', 'Drama'] },
   { id: 122, title: 'The Lord of the Rings: The Return of the King', year: 2003, genres: ['Adventure', 'Fantasy', 'Drama'] },
@@ -54,80 +66,219 @@ const CURATED_MOVIES = [
   { id: 280, title: 'Terminator 2: Judgment Day', year: 1991, genres: ['Action', 'Science Fiction'] },
   { id: 329, title: 'Jurassic Park', year: 1993, genres: ['Adventure', 'Science Fiction'] },
   { id: 105, title: 'Back to the Future', year: 1985, genres: ['Adventure', 'Comedy', 'Science Fiction'] },
-  { id: 8587, title: 'The Lion King', year: 1994, genres: ['Animation', 'Family', 'Drama'] },
-  { id: 862, title: 'Toy Story', year: 1995, genres: ['Animation', 'Family', 'Comedy'] },
-  { id: 12, title: 'Finding Nemo', year: 2003, genres: ['Animation', 'Family', 'Adventure'] },
-  { id: 10681, title: 'WALL·E', year: 2008, genres: ['Animation', 'Family', 'Science Fiction'] },
-  { id: 14160, title: 'Up', year: 2009, genres: ['Animation', 'Family', 'Adventure'] },
-  { id: 354912, title: 'Coco', year: 2017, genres: ['Animation', 'Family', 'Music'] },
-  { id: 150540, title: 'Inside Out', year: 2015, genres: ['Animation', 'Family', 'Comedy'] },
+  { id: 8587, title: 'The Lion King', year: 1994, genres: ['Animation', 'Family', 'Drama'], certification: 'G' },
+  { id: 862, title: 'Toy Story', year: 1995, genres: ['Animation', 'Family', 'Comedy'], certification: 'G' },
+  { id: 12, title: 'Finding Nemo', year: 2003, genres: ['Animation', 'Family', 'Adventure'], certification: 'G' },
+  { id: 10681, title: 'WALL·E', year: 2008, genres: ['Animation', 'Family', 'Science Fiction'], certification: 'G' },
+  { id: 14160, title: 'Up', year: 2009, genres: ['Animation', 'Family', 'Adventure'], certification: 'PG' },
+  { id: 354912, title: 'Coco', year: 2017, genres: ['Animation', 'Family', 'Music'], certification: 'PG' },
+  { id: 150540, title: 'Inside Out', year: 2015, genres: ['Animation', 'Family', 'Comedy'], certification: 'PG' },
+  { id: 19, title: 'Metropolis', year: 1927, releaseDate: '1927-02-06', runtime: 148, genres: ['Drama', 'Science Fiction'], originalLanguage: 'de', country: 'DE' },
+  { id: 402431, title: 'Wicked', year: 2024, releaseDate: '2024-11-20', runtime: 162, genres: ['Drama', 'Musical', 'Fantasy', 'Romance'], originalLanguage: 'en', country: 'US' },
 ];
 
-function similar(a, b) {
-  const left = String(a).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const right = String(b).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  if (!left || !right) return 0;
-  if (left === right) return 1;
-  const longest = Math.max(left.length, right.length);
-  let prev = Array.from({ length: right.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= left.length; i += 1) {
-    const cur = [i];
-    for (let j = 1; j <= right.length; j += 1) {
-      cur[j] = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1));
+export const catalogKey = ({ type, id }) => `${type}:${id}`;
+
+const ENCYCLOPEDIC_OPENING_RE =
+  /^[^,.]{2,60}\s+(?:is|was|are|were)\s+(?:a|an|the)\s+(?:\d{4}\b|[^.]{0,50}\b(?:film|movie|television series|TV series|sitcom|anime|manga|common year|species|genus|family|relationship|word|term|concept|offspring|author|poet|playwright|unit|element|organism|branch|process|state|form|type|kind|structure|part|novel|book|poem|painting|song|album|play|magazine|newspaper article|video game)\b)/i;
+const ENCYCLOPEDIC_PHRASE_RE =
+  /\b(?:directed by|written by|produced by|starring|adapted from a play|box office|grossed)\b/i;
+
+export function isEncyclopedicOverview(text) {
+  if (typeof text !== 'string' || !text.trim()) return false;
+  const trimmed = text.trim();
+  return ENCYCLOPEDIC_OPENING_RE.test(trimmed) || ENCYCLOPEDIC_PHRASE_RE.test(trimmed);
+}
+
+export function stripHtml(value) {
+  if (!value) return '';
+  return String(value)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeTitle(title) {
+  return title.normalize('NFKD').toLowerCase()
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .replace(/['’]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+    .trim();
+}
+
+export function isAuditedTitle(identity, rawTitle, year) {
+  if (typeof rawTitle !== 'string' || !rawTitle.trim()) return false;
+  const title = normalizeTitle(cleanProviderTitle(rawTitle, year).title);
+  return Boolean(title) && identity.titles.some((alias) => normalizeTitle(alias) === title);
+}
+
+export function isAuditedYear(identity, year) {
+  return Number.isInteger(year) && year > 0 &&
+    (year === identity.year || identity.alternateYears?.includes(year) === true);
+}
+
+export function getAuditedIdentity(item) {
+  const identity = TMDB_IDENTITIES[catalogKey(item)];
+  if (!identity || !isAuditedTitle(identity, item.title, item.year)) return null;
+  if (item.imdbId && identity.imdbId && item.imdbId !== identity.imdbId) return null;
+  if (item.year && !isAuditedYear(identity, item.year) &&
+      !(item.imdbId && item.imdbId === identity.imdbId)) return null;
+  return identity;
+}
+
+export async function fetchJson(url, timeout = 15_000) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'FlickAdda catalogue metadata' },
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (response.status === 429 || response.status === 503) {
+        await new Promise((r) => setTimeout(r, 2_000 + attempt * 2_000));
+        continue;
+      }
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
     }
-    prev = cur;
   }
-  return Math.max(0, 1 - prev[right.length] / longest);
+  return null;
 }
 
-// Public vote snapshots used only where a source exposes a rating but no count.
-// Exact values require a licensed metadata API.
-const VOTE_SNAPSHOT = new Map([
-  [27205, 2_500_000],
-  [155, 2_800_000],
-  [680, 2_200_000],
-  [13, 2_200_000],
-  [550, 2_300_000],
-  [603, 2_000_000],
-  [157336, 2_000_000],
-  [496243, 1_000_000],
-  [129, 800_000],
-]);
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+// The IMDb bridge must come from the audited TMDB identity, never from a title search
+// or from the same upstream record whose identity is being checked.
+export async function fetchCinemetaMeta(item) {
+  const identity = getAuditedIdentity(item);
+  const imdbId = identity?.imdbId ?? (typeof item.imdbId === 'string' && /^tt\d{5,12}$/.test(item.imdbId) ? item.imdbId : null);
+  if (!imdbId) return null;
+  const kind = item.type === 'movie' ? 'movie' : 'series';
+  const result = await fetchJson(`${CINEMETA}/${kind}/${imdbId}.json`);
+  const meta = result?.meta;
+  return meta?.id === imdbId && meta.imdb_id === imdbId && meta.type === kind
+    ? meta : null;
 }
 
-async function fetchJson(url, timeout = 15_000) {
-  const response = await fetch(url, {
-    headers: { 'User-Agent': 'FlickAdda metadata enrichment' },
-    signal: AbortSignal.timeout(timeout),
-  });
-  if (!response.ok) return null;
-  return response.json().catch(() => null);
+export async function fetchProviderInfo(item) {
+  const identity = getAuditedIdentity(item);
+  let row = await fetchJson(`${INFO}/${item.type}/${item.id}.json`);
+  if ((!row || row.status_code !== 200) && (identity?.imdbId || item.imdbId)) {
+    const imdbLookup = identity?.imdbId ?? item.imdbId;
+    const byImdb = await fetchJson(`${INFO}/${item.type}/${imdbLookup}.json`);
+    if (byImdb?.status_code === 200 && byImdb.type === item.type && Number(byImdb.tmdb_id) === item.id) {
+      row = byImdb;
+    }
+  }
+  if (row?.status_code !== 200 || row.type !== item.type || Number(row.tmdb_id) !== item.id) return null;
+  if (identity) {
+    if (identity.imdbId && row.imdb_id !== identity.imdbId) return null;
+    return isAuditedYear(identity, Number(row.year)) && isAuditedTitle(identity, row.title, Number(row.year))
+      ? row : null;
+  }
+  // Fallback identity verification when item is not yet in TMDB_IDENTITIES
+  const liveTitle = cleanProviderTitle(String(row.title ?? ''), Number(row.year)).title;
+  const localTitle = cleanProviderTitle(String(item.title ?? ''), item.year).title;
+  if (!liveTitle || normalizeTitle(liveTitle) !== normalizeTitle(localTitle)) return null;
+  if (item.year && row.year && Math.abs(item.year - Number(row.year)) > 1) return null;
+  return row;
 }
 
-async function info(type, id) {
-  return fetchJson(`${INFO}/${type}/${id}.json`);
+export async function fetchTvmazeShow(item) {
+  if (item.type !== 'tv') return null;
+  const identity = getAuditedIdentity(item);
+  const imdbId = item.imdbId ?? identity?.imdbId;
+  if (imdbId) {
+    const show = await fetchJson(`${TVMAZE}/lookup/shows?imdb=${imdbId}`);
+    return show?.externals?.imdb === imdbId ? show : null;
+  }
+  return null;
 }
 
-async function summary(title) {
-  await sleep(400);
-  const data = await fetchJson(`${WIKI_SUMMARY}${encodeURIComponent(title.replace(/\s+/g, '_'))}`);
-  if (!data || data.type === 'disambiguation') return { overview: '', poster: null };
-  return {
-    overview: String(data.extract ?? '').replace(/\s+/g, ' ').trim().slice(0, 1200),
-    poster: data.originalimage?.source ?? data.thumbnail?.source ?? null,
-  };
+export function providerOverview(meta) {
+  if (!meta?.description) return '';
+  const cleaned = stripHtml(meta.description);
+  if (!isCleanEnglishOverview(cleaned) || isEncyclopedicOverview(cleaned)) return '';
+  return cleaned.slice(0, 1200);
 }
 
-function poster(value) {
-  return typeof value === 'string' && value.startsWith('https://image.tmdb.org/') ? value : null;
-}
-
-function validRating(value) {
+export function validRating(value) {
   const rating = Number(value);
-  return Number.isFinite(rating) && rating > 0 && rating <= 10 ? rating : null;
+  return Number.isFinite(rating) && rating > 0 && rating <= 10 ? Math.round(rating * 10) / 10 : null;
+}
+
+export function hasMetadataValue(value) {
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0;
+  return value !== undefined && value !== null;
+}
+
+/**
+ * Non-destructive merge: never overwrites an existing non-empty field with
+ * an empty/null value. Preserves existing valid fields across re-ingestion.
+ */
+export function fillMissingMetadata(existing, incoming) {
+  const merged = { ...existing };
+  for (const [field, value] of Object.entries(incoming)) {
+    if (!hasMetadataValue(value)) continue;
+    if (field === 'poster' && !isValidProviderPoster(value)) continue;
+    if (field === 'poster' && !isValidProviderPoster(merged.poster)) {
+      merged.poster = value;
+      continue;
+    }
+    if (field === 'genres' && Array.isArray(value) && Array.isArray(merged.genres) && value.length > merged.genres.length) {
+      merged.genres = value;
+      continue;
+    }
+    if (!hasMetadataValue(merged[field]) || (field === 'year' && merged.year === 0 && value > 0)) {
+      merged[field] = value;
+    }
+  }
+  return merged;
+}
+
+export function getIngestionGateFailures(entry, today) {
+  const reasons = [];
+  const cleaned = cleanProviderTitle(String(entry.title ?? ''), entry.year).title;
+  if (!cleaned) reasons.push('title_missing');
+  if (!Number.isInteger(entry.year) || entry.year <= 0) reasons.push('year_missing');
+  if (!isValidProviderPoster(entry.poster ?? entry.posterPath)) reasons.push('poster_missing');
+  const upcoming = isUpcomingItem(
+    { year: entry.year ?? 0, releaseDate: entry.releaseDate ?? '', status: entry.status ?? '' },
+    today
+  );
+  if (!upcoming && validRating(entry.rating) === null) reasons.push('rating_missing');
+  if (upcoming && validRating(entry.rating) !== null) reasons.push('rating_present_for_upcoming');
+  return reasons;
+}
+
+export function passesIngestionGate(entry, today) {
+  return getIngestionGateFailures(entry, today).length === 0;
+}
+
+export function isMain(moduleUrl) {
+  return process.argv[1] && pathToFileURL(process.argv[1]).href === moduleUrl;
+}
+
+export async function writeIfChanged(file, source, previous) {
+  if (source === previous) return false;
+  await writeFile(file, source, 'utf8');
+  return true;
+}
+
+export function serializeExtraCatalog(entries) {
+  return `import type { RawSeedItem } from './catalog';
+
+// Maintained by scripts/ingest-catalog.mjs and scripts/enrich-catalog.mjs.
+// Overviews and artwork are sourced strictly by verified provider ID (never title-based Wikipedia lookups).
+export const EXTRA_CATALOG: RawSeedItem[] = ${JSON.stringify(entries, null, 2)};
+`;
 }
 
 async function mapLimit(items, limit, worker) {
@@ -143,127 +294,132 @@ async function mapLimit(items, limit, worker) {
   return output;
 }
 
-async function main() {
-  const source = await readFile(FILE, 'utf8');
-  const start = source.indexOf('= [') + 2;
-  const end = source.lastIndexOf('];');
-  const entries = JSON.parse(source.slice(start, end + 1));
-
-  for (let index = entries.length - 1; index >= 0; index -= 1) {
-    const entry = entries[index];
-    if (entry.originalLanguage === 'pt' && !PORTUGUESE_IDS.has(entry.id)) entries.splice(index, 1);
+export async function enrichExtraEntry(entry) {
+  const cleanEntry = { ...entry };
+  // Never preserve foreign (Wikipedia/metahub) posters or encyclopedic overviews.
+  if (cleanEntry.poster && !isValidProviderPoster(cleanEntry.poster)) {
+    cleanEntry.poster = null;
   }
-  const byKey = new Map(entries.map((entry) => [`${entry.type}:${entry.id}`, entry]));
+  if (cleanEntry.overview && (!isCleanEnglishOverview(cleanEntry.overview) || isEncyclopedicOverview(cleanEntry.overview))) {
+    cleanEntry.overview = '';
+  }
 
-  let done = 0;
-  await mapLimit(entries, CONCURRENCY, async (entry) => {
-    const needsInfo = entry.rating === null || !entry.poster;
-    if (needsInfo) {
-      const data = await info(entry.type, entry.id);
-      if (data?.status_code === 200) {
-        entry.rating = entry.rating ?? validRating(data.imdb_rating);
-        entry.poster = entry.poster ?? poster(data.poster);
-        if (!entry.year && Number(data.year) > 0) entry.year = Number(data.year);
-      }
-    }
-    const snapshot = VOTE_SNAPSHOT.get(entry.id);
-    if (snapshot && entry.voteCount === 0) entry.voteCount = snapshot;
-    done += 1;
-    if (done % 40 === 0) console.log(`Enriched ${done}/${entries.length}`);
+  const upcoming = isUpcomingItem({
+    year: cleanEntry.year ?? 0,
+    releaseDate: cleanEntry.releaseDate ?? '',
+    status: cleanEntry.status ?? '',
   });
+  const needsInfo = !validRating(cleanEntry.rating) || !isValidProviderPoster(cleanEntry.poster) || !cleanEntry.year;
+  const needsMeta = !hasMetadataValue(cleanEntry.overview) || !hasMetadataValue(cleanEntry.runtime) ||
+    !Array.isArray(cleanEntry.genres) || cleanEntry.genres.length === 0 || !hasMetadataValue(cleanEntry.country);
 
-  for (const item of PORTUGUESE) {
-    const key = `movie:${item.id}`;
-    if (byKey.has(key)) continue;
-    const [data, wiki] = await Promise.all([info('movie', item.id), summary(item.title)]);
-    if (data?.status_code !== 200 || similar(data.title, item.title) < 0.6) {
-      console.log(`Skipped Portuguese ${item.title}: no matching metadata`);
-      continue;
-    }
-    const entry = {
-      id: item.id,
-      type: 'movie',
-      title: String(data.title ?? item.title),
-      overview: wiki.overview,
-      year: Number(data.year) || item.year,
-      releaseDate: '',
-      rating: validRating(data.imdb_rating),
-      voteCount: 0,
-      certification: '',
-      runtime: null,
-      genres: item.genres,
-      status: '',
-      originalLanguage: 'pt',
-      poster: poster(data.poster) ?? wiki.poster,
-      backdrop: null,
-      logo: null,
-      ambientColor: '#7c3aed',
-      isAnime: false,
-      trailerKey: null,
-      shelves: [],
-      popularity: 820,
-    };
-    entries.push(entry);
-    byKey.set(key, entry);
-    console.log(`Added Portuguese ${entry.title}`);
+  const [info, meta, tvmaze] = await Promise.all([
+    needsInfo ? fetchProviderInfo(cleanEntry) : null,
+    needsMeta ? fetchCinemetaMeta(cleanEntry) : null,
+    cleanEntry.type === 'tv' && needsMeta ? fetchTvmazeShow(cleanEntry) : null,
+  ]);
+
+  const metaGenres = Array.isArray(meta?.genres) && meta.genres.length > 0
+    ? canonicalGenreList(meta.genres.filter((g) => typeof g === 'string'))
+    : undefined;
+  const tvmOverview = tvmaze?.summary ? stripHtml(tvmaze.summary).slice(0, 1200) : '';
+  const syn = providerOverview(meta) || (isCleanEnglishOverview(tvmOverview) && !isEncyclopedicOverview(tvmOverview) ? tvmOverview : '');
+
+  const incoming = {
+    imdbId: info?.imdb_id ?? meta?.imdb_id ?? undefined,
+    rating: upcoming ? null : (validRating(info?.imdb_rating) ?? validRating(meta?.imdbRating) ?? validRating(tvmaze?.rating?.average)),
+    poster: isValidProviderPoster(info?.poster) ? info.poster : null,
+    year: info?.year ? Number(info.year) : undefined,
+    overview: syn,
+    runtime: upcoming ? null : (parseRuntimeMinutes(meta?.runtime) ?? parseRuntimeMinutes(tvmaze?.averageRuntime ?? tvmaze?.runtime)),
+    genres: metaGenres,
+    certification: cleanEntry.certification || undefined,
+    status: cleanEntry.type === 'tv'
+      ? normalizeMediaStatus(meta?.status ?? tvmaze?.status, 'tv', upcoming)
+      : undefined,
+  };
+
+  const merged = fillMissingMetadata(cleanEntry, incoming);
+  if (upcoming) {
+    merged.rating = null;
+    merged.voteCount = 0;
+    merged.runtime = null;
+    merged.certification = '';
   }
-
-  for (const item of CURATED_MOVIES) {
-    const key = `movie:${item.id}`;
-    if (byKey.has(key)) continue;
-    const [data, wiki] = await Promise.all([info('movie', item.id), summary(item.title)]);
-    if (data?.status_code !== 200 || similar(data.title, item.title) < 0.55) {
-      console.log(`Skipped curated ${item.title}: no matching metadata`);
-      continue;
-    }
-    const entry = {
-      id: item.id,
-      type: 'movie',
-      title: String(data.title ?? item.title),
-      overview: wiki.overview,
-      year: Number(data.year) || item.year,
-      releaseDate: '',
-      rating: validRating(data.imdb_rating),
-      voteCount: 0,
-      certification: '',
-      runtime: null,
-      genres: item.genres,
-      status: '',
-      originalLanguage: 'en',
-      poster: poster(data.poster) ?? wiki.poster,
-      backdrop: null,
-      logo: null,
-      ambientColor: '#7c3aed',
-      isAnime: false,
-      trailerKey: null,
-      shelves: [],
-      popularity: 860,
-    };
-    entries.push(entry);
-    byKey.set(key, entry);
-    console.log(`Added curated ${entry.title}`);
-  }
-
-  entries.sort((a, b) => {
-    if (a.type !== b.type) return a.type.localeCompare(b.type);
-    const byLanguage = a.originalLanguage.localeCompare(b.originalLanguage);
-    if (byLanguage !== 0) return byLanguage;
-    return a.title.localeCompare(b.title);
-  });
-
-  const output = `import type { RawSeedItem } from './catalog';
-
-// Generated by scripts/ingest-catalog.mjs, then enriched from the catalogue's
-// existing metadata endpoint by scripts/enrich-catalog.mjs. Missing fields stay
-// empty on purpose; no playback source is added.
-export const EXTRA_CATALOG: RawSeedItem[] = ${JSON.stringify(entries, null, 2)};
-`;
-  await writeFile(FILE, output, 'utf8');
-  const withPoster = entries.filter((entry) => entry.poster).length;
-  console.log(`Wrote ${entries.length} entries (${withPoster} with posters)`);
+  return merged;
 }
 
-main().catch((error) => {
+function newMovie(item, originalLanguage, popularity) {
+  return {
+    ...item,
+    type: 'movie',
+    originalLanguage,
+    popularity,
+    overview: '',
+    releaseDate: item.releaseDate ?? '',
+    rating: null,
+    voteCount: 0,
+    certification: item.certification ?? '',
+    runtime: item.runtime ?? null,
+    status: '',
+    poster: null,
+    backdrop: null,
+    logo: null,
+    ambientColor: '#7c3aed',
+    isAnime: false,
+    trailerKey: null,
+    shelves: [],
+  };
+}
+
+export function parseExtraCatalog(source) {
+  const start = source.indexOf('= [');
+  const end = source.lastIndexOf('];');
+  if (start < 0 || end < start) throw new Error('Unable to read existing extra catalogue');
+  return JSON.parse(source.slice(start + 2, end + 1));
+}
+
+export async function writeHeldUnenrichedReport(held) {
+  await mkdir(new URL('../reports/', import.meta.url), { recursive: true });
+  await writeFile(UNENRICHED_REPORT, JSON.stringify({
+    generatedAt: new Date().toISOString(),
+    heldCount: held.length,
+    items: held,
+  }, null, 2), 'utf8');
+}
+
+async function main() {
+  const source = await readFile(FILE, 'utf8');
+  const existing = parseExtraCatalog(source);
+  const enrichedExisting = await mapLimit(existing, CONCURRENCY, enrichExtraEntry);
+  const byKey = new Map(enrichedExisting.map((entry) => [catalogKey(entry), entry]));
+  const candidates = [
+    ...PORTUGUESE.map((item) => newMovie(item, 'pt', 820)),
+    ...CURATED_MOVIES.map((item) => newMovie(item, item.originalLanguage ?? 'en', 860)),
+  ].filter((item) => !byKey.has(catalogKey(item)));
+  const additions = await mapLimit(candidates, CONCURRENCY, enrichExtraEntry);
+
+  const published = [];
+  const held = [];
+  for (const entry of [...enrichedExisting, ...additions]) {
+    const failures = getIngestionGateFailures(entry);
+    if (failures.length === 0) {
+      published.push(entry);
+    } else {
+      held.push({ key: catalogKey(entry), title: entry.title, year: entry.year, type: entry.type, reasons: failures });
+    }
+  }
+
+  await writeHeldUnenrichedReport(held);
+  if (JSON.stringify(existing) === JSON.stringify(published)) {
+    console.log(`Extra catalogue unchanged (${published.length} published, ${held.length} held)`);
+    return;
+  }
+  await writeIfChanged(FILE, serializeExtraCatalog(published), source);
+  console.log(`Wrote ${published.length} entries (${held.length} held out in reports/unenriched-titles.json)`);
+}
+
+if (isMain(import.meta.url)) main().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

@@ -3,9 +3,19 @@
 import { recordOpening } from '@/lib/accountClient';
 import { buildProgressKey } from '@/lib/profileStorage';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '@/data/providers';
-import { isUpcomingMovie } from '@/lib/titleAvailability';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  BLOCKED_PROVIDER_STREAMS,
+  STREAM_PROVIDERS,
+  buildAllowedProviderEmbedUrl,
+  getAllowedProvidersForTitle,
+  getNextAllowedProvider,
+  resolveAllowedProvider,
+  type BlockedStreamRule,
+  type StreamProviderId,
+} from '@/data/providers';
+import { formatReleaseDate, isUpcomingItem } from '@/lib/titleAvailability';
+import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { titlePath, watchPath } from '@/lib/slug';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import type { TitleDetail } from '@/types/nextmax';
@@ -20,6 +30,8 @@ interface WatchPlayerClientProps {
   available: boolean;
   season: number;
   episode: number;
+  initialProvider?: string;
+  blockedRules?: readonly BlockedStreamRule[];
 }
 
 type PlayerStatus = 'loading' | 'opened' | 'slow' | 'error';
@@ -106,11 +118,25 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
   );
 }
 
+const PROVIDER_PREFERENCE_KEY = 'flickadda:stream-provider:v1';
+const noopSubscribe = () => () => {};
+
+function readSavedProviderPreference(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(PROVIDER_PREFERENCE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function WatchPlayerClient({
   detail,
   available,
   season,
   episode,
+  initialProvider,
+  blockedRules = BLOCKED_PROVIDER_STREAMS,
 }: WatchPlayerClientProps) {
   const { activeProfile, hydrated } = useProfile();
   return (
@@ -120,6 +146,8 @@ export function WatchPlayerClient({
       available={available}
       season={season}
       episode={episode}
+      initialProvider={initialProvider}
+      blockedRules={blockedRules}
       isKids={Boolean(activeProfile?.isKids)}
       profileReady={hydrated}
     />
@@ -131,15 +159,31 @@ function WatchSession({
   available,
   season,
   episode,
+  initialProvider,
+  blockedRules = BLOCKED_PROVIDER_STREAMS,
   isKids,
   profileReady,
 }: WatchPlayerClientProps & { isKids: boolean; profileReady: boolean }) {
   const { setAmbientColor, activeProfile, isGuestAccount, getProgressForTitle, recordProgress } = useProfile();
 
-  const [providerId, setProviderId] =
-    useState<(typeof STREAM_PROVIDERS)[number]['id']>(DEFAULT_STREAM_PROVIDER.id);
+  const streamTarget = {
+    type: detail.type,
+    id: detail.id,
+    season: detail.type === 'tv' ? season : undefined,
+    episode: detail.type === 'tv' ? episode : undefined,
+  };
+  const allowedProviders = getAllowedProvidersForTitle(streamTarget, blockedRules);
+  const savedProvider = useSyncExternalStore(noopSubscribe, readSavedProviderPreference, () => null);
+  const [manualProviderId, setManualProviderId] = useState<StreamProviderId | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const isUpcoming = isUpcomingMovie(detail);
+  const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
+  const isUpcoming = isUpcomingItem(detail) || inProduction;
+  const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
+  const currentSeason =
+    detail.type === 'tv'
+      ? seasons.find((s) => s.seasonNumber === season) ?? seasons[0]
+      : undefined;
+  const currentEpisode = currentSeason?.episodes?.find((ep) => ep.episodeNumber === episode);
 
   useEffect(() => {
     if (!profileReady || isKids || isUpcoming || !available) return;
@@ -153,7 +197,10 @@ function WatchSession({
       detail.type === 'tv' ? episode : undefined
     );
     if (!existing || existing.progressRatio <= 0.01) {
-      const durationSeconds = (detail.runtime && detail.runtime > 0 ? detail.runtime : 60) * 60;
+      const epOrSeriesRuntime =
+        (currentEpisode?.runtime && currentEpisode.runtime > 0 ? currentEpisode.runtime : null) ??
+        (detail.runtime && detail.runtime > 0 ? detail.runtime : null);
+      const durationSeconds = (epOrSeriesRuntime ?? 60) * 60;
       recordProgress({
         id: detail.id,
         type: detail.type,
@@ -174,31 +221,32 @@ function WatchSession({
     detail.id,
     detail.title,
     detail.runtime,
+    currentEpisode?.runtime,
     season,
     episode,
     getProgressForTitle,
     recordProgress,
   ]);
 
-  const selectedProvider = STREAM_PROVIDERS.find(({ id }) => id === providerId) ?? DEFAULT_STREAM_PROVIDER;
+  const selectedProvider = resolveAllowedProvider(
+    manualProviderId ?? initialProvider ?? savedProvider,
+    streamTarget,
+    blockedRules
+  );
   function tryAnotherProvider() {
-    const index = STREAM_PROVIDERS.findIndex(({ id }) => id === selectedProvider.id);
-    const next = STREAM_PROVIDERS[(index + 1) % STREAM_PROVIDERS.length];
-    setProviderId(next.id);
+    if (!selectedProvider) return;
+    const next = getNextAllowedProvider(selectedProvider.id, streamTarget, blockedRules);
+    if (next) setManualProviderId(next.id);
   }
 
-  const externalEmbedUrl = buildProviderEmbedUrl(
-    selectedProvider,
-    detail.type,
-    detail.id,
-    season,
-    episode
-  );
-  const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
-  const currentSeason =
-    detail.type === 'tv'
-      ? seasons.find((s) => s.seasonNumber === season) ?? seasons[0]
-      : undefined;
+  const externalEmbedUrl = selectedProvider
+    ? buildAllowedProviderEmbedUrl(selectedProvider, streamTarget, blockedRules)
+    : null;
+  const hasUsableSource = available && Boolean(selectedProvider && externalEmbedUrl);
+  const hasRealEpisodes =
+    detail.type === 'tv' &&
+    !inProduction &&
+    Boolean(currentSeason && Array.isArray(currentSeason.episodes) && hasRealEpisodeMetadata(currentSeason.episodes));
 
   useEffect(() => {
     setAmbientColor(detail.ambientColor || '#7c3aed');
@@ -225,10 +273,14 @@ function WatchSession({
             <p className="watch-disclosure">External players and their ads are not available in Kids profiles.</p>
           ) : isUpcoming ? (
             <div className="watch-unavailable">
-              <p>This title is marked as upcoming. No player is available yet.</p>
+              <p>
+                {inProduction
+                  ? 'This title is currently in production. No player is available yet.'
+                  : 'This title is marked as upcoming. No player is available yet.'}
+              </p>
               <Link href={titlePath(detail.type, detail.id, detail.title)} className="btn btn-ghost">View title details</Link>
             </div>
-          ) : !available ? (
+          ) : !hasUsableSource || !selectedProvider || !externalEmbedUrl ? (
             <div className="watch-unavailable" role="status">
               <p>Source unavailable. A matching source for {detail.title} could not be confirmed right now.</p>
               <a href="" className="btn btn-ghost">Check again</a>
@@ -236,7 +288,7 @@ function WatchSession({
           ) : (
             <>
               <div className="provider-grid" role="group" aria-label="Stream providers">
-                {STREAM_PROVIDERS.map((provider) => (
+                {allowedProviders.map((provider) => (
                   <button
                     key={provider.id}
                     type="button"
@@ -244,13 +296,13 @@ function WatchSession({
                     aria-label={provider.label}
                     title={provider.host}
                     aria-pressed={selectedProvider.id === provider.id}
-                    onClick={() => setProviderId(provider.id)}
+                    onClick={() => setManualProviderId(provider.id)}
                   >
                     {provider.label}
                   </button>
                 ))}
               </div>
-              {profileReady && providerId === 'vidsrc' ? (
+              {profileReady && selectedProvider.id === 'vidsrc' ? (
                 <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Open VidSrc in a new tab
                 </a>
@@ -270,7 +322,7 @@ function WatchSession({
                   ? 'VidSrc opens in its own tab for playback.'
                   : 'Availability varies by title and provider. External players do not sync your watch position.'}
               </p>
-              {profileReady && providerId === 'filix' && (
+              {profileReady && selectedProvider.id === 'filix' && (
                 <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Open {selectedProvider.label} in a new tab
                 </a>
@@ -278,7 +330,7 @@ function WatchSession({
             </>
           )}
 
-          {detail.type === 'tv' && seasons.length > 0 && (
+          {detail.type === 'tv' && hasRealEpisodes && seasons.length > 0 && (
             <nav className="season-tabs" aria-label="Seasons">
               {seasons.map((s) => (
                 <Link
@@ -296,12 +348,14 @@ function WatchSession({
             </nav>
           )}
 
-          {detail.type === 'tv' && currentSeason && Array.isArray(currentSeason.episodes) && (
+          {detail.type === 'tv' && hasRealEpisodes && currentSeason && (
             <>
               <h2>Episodes</h2>
               <div className="episode-list">
                 {currentSeason.episodes.map((ep) => {
                   const isCurrent = ep.episodeNumber === episode;
+                  const epRuntime = typeof ep.runtime === 'number' && ep.runtime > 0 ? ep.runtime : null;
+                  const airDateLabel = ep.airDate ? formatReleaseDate(ep.airDate) || ep.airDate : null;
                   return (
                     <Link
                       prefetch={false}
@@ -316,10 +370,13 @@ function WatchSession({
                         <strong>
                           {ep.episodeNumber}. {ep.name}
                         </strong>
-                        <p>
-                          {ep.airDate ? `${ep.airDate} · ` : ''}
-                          {ep.overview}
-                        </p>
+                        {(airDateLabel || epRuntime || ep.overview) && (
+                          <p>
+                            {[airDateLabel, epRuntime ? `${epRuntime} min` : null, ep.overview || null]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
                       </div>
                       {isCurrent && (
                         <span className="episode-now-playing">Selected</span>

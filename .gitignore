@@ -48,4 +48,7 @@ next-env.d.ts
 # Local temp files
 temp/
 
+# Generated validation reports
+reports/
+
 .account-data/

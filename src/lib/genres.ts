@@ -13,6 +13,7 @@ export const PUBLIC_GENRES = [
   'History',
   'Horror',
   'Music',
+  'Musical',
   'Mystery',
   'Reality',
   'Romance',

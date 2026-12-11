@@ -1,6 +1,8 @@
 import type { MediaItem, ShelfId, ShelfSection } from '../types/nextmax';
-import { isAnimeItem, isGeneralMovie, isGeneralTv, isKidsEligible } from './classification';
+import { isCataloguePublished, latestMetadataGaps } from './catalogueFilters';
+import { dedupeKidsItems, isAnimeItem, isGeneralMovie, isGeneralTv, isKidsEligible } from './classification';
 import { compareTopRated, rankTopRated } from './ranking';
+import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 export interface DedupeOptions {
   kidsOnly?: boolean;
@@ -62,14 +64,17 @@ export function dedupeHomeShelves(
   for (const { section } of claimOrder) {
     const desiredLength = section.items.length;
     const eligible = (item: MediaItem) =>
-      shelfMatches(section.id, item) && (!kidsOnly || isKidsEligible(item));
+      isCataloguePublished(item) &&
+      (isUpcomingItem(item) || latestMetadataGaps(item).length === 0) &&
+      shelfMatches(section.id, item) &&
+      (!kidsOnly || isKidsEligible(item));
 
     const items: MediaItem[] = [];
     for (const item of section.items) {
       const key = titleKey(item);
       if (!eligible(item) || seen.has(key)) continue;
       seen.add(key);
-      items.push(item);
+      items.push(withCanonicalDisplayMetadata(item));
     }
 
     if (items.length < desiredLength) {
@@ -78,15 +83,16 @@ export function dedupeHomeShelves(
         const key = titleKey(item);
         if (!eligible(item) || seen.has(key)) continue;
         seen.add(key);
-        items.push(item);
+        items.push(withCanonicalDisplayMetadata(item));
       }
     }
 
+    const finalItems = kidsOnly ? dedupeKidsItems(items) : items;
     if (isRankedShelf(section)) {
-      items.sort(compareTopRated);
+      finalItems.sort(compareTopRated);
     }
 
-    assigned.set(section.id, items);
+    assigned.set(section.id, finalItems);
   }
 
   return shelves

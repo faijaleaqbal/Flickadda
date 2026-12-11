@@ -9,6 +9,7 @@ interface TmdbIdentity {
 export const TMDB_IDENTITIES: Record<string, TmdbIdentity | undefined> = {
   'movie:12': { titles: ["Finding Nemo"], year: 2003, imdbId: "tt0266543" },
   'movie:13': { titles: ["Forrest Gump"], year: 1994, imdbId: "tt0109830" },
+  'movie:19': { titles: ["Metropolis"], year: 1927, imdbId: "tt0017136" },
   'movie:38': { titles: ["Eternal Sunshine of the Spotless Mind"], year: 2004, imdbId: "tt0338013" },
   'movie:62': { titles: ["2001: A Space Odyssey"], year: 1968, imdbId: "tt0062622" },
   'movie:77': { titles: ["Memento"], year: 2000, imdbId: "tt0209144" },
@@ -116,6 +117,7 @@ export const TMDB_IDENTITIES: Record<string, TmdbIdentity | undefined> = {
   'movie:37165': { titles: ["The Truman Show"], year: 1998, imdbId: "tt0120382" },
   'movie:37797': { titles: ["Whisper of the Heart", "耳をすませば"], year: 1995, imdbId: "tt0113824" },
   'movie:37799': { titles: ["The Social Network"], year: 2010, imdbId: "tt1285016" },
+  'movie:402431': { titles: ["Wicked"], year: 2024, imdbId: "tt1262426" },
   'movie:40423': { titles: ["Black Orpheus", "Orfeu Negro"], year: 1959, imdbId: "tt0053146" },
   'movie:41498': { titles: ["One Piece Film: Strong World", "ONE PIECE FILM STRONG WORLD", "One Piece: Strong World"], year: 2010, imdbId: "tt1485763", alternateYears: [2009] },
   'movie:41781': { titles: ["The Stranger", "আগন্তুক"], year: 1991, imdbId: "tt0101279" },
@@ -344,7 +346,7 @@ export const TMDB_IDENTITIES: Record<string, TmdbIdentity | undefined> = {
   'movie:1078446': { titles: ["Violent Night 2"], year: 2026, imdbId: "tt32432428" },
   'movie:1078572': { titles: ["The Unfailing Mission of Renildo Salvador"], year: 2019, imdbId: "tt13299798" },
   'movie:1081000': { titles: ["Dollhouse"], year: 2023, imdbId: "tt15731330" },
-  'movie:1083637': { titles: ["Kantara - A Legend: Chapter 1", "ಕಾಂತಾರ: ಅಧ್ಯಾಯ - ೧", "Kantara 2 (film)"], year: 2025, imdbId: "tt26439764" },
+  'movie:1083637': { titles: ["Kantara - A Legend: Chapter 1", "ಕಾಂತಾರ: ಅಧ್ಯಾಯ - ೧", "Kantara 2", "Kantara 2 (film)"], year: 2025, imdbId: "tt26439764" },
   'movie:1086037': { titles: ["Long Day's Journey Into Night", "Long Day's Journey into Night"], year: 2026, imdbId: "tt23130254", alternateYears: [2025] },
   'movie:1094138': { titles: ["Jackpot!"], year: 2024, imdbId: "tt26940324" },
   'movie:1096831': { titles: ["Maserati: The Brothers"], year: 2026, imdbId: "tt27052307" },
@@ -1007,6 +1009,10 @@ export const TMDB_IDENTITIES: Record<string, TmdbIdentity | undefined> = {
   'tv:343798': { titles: ["World War II: Behind Enemy Lines"], year: 2026, imdbId: "tt50986405" },
   'tv:343835': { titles: ["The Linares Files", "Expediente Linares"], year: 2026, imdbId: "tt52592145" },
   'tv:344334': { titles: ["The Advent Calendar"], year: 2026, imdbId: "tt39075924" },
+  'tv:47': { titles: ["El Chavo del 8", "El Chavo del Ocho", "El Chavo"], year: 1973, alternateYears: [1972], imdbId: "tt0229889" },
+  'tv:12225': { titles: ["Peppa Pig"], year: 2004, imdbId: "tt0426769" },
+  'tv:79352': { titles: ["Sacred Games"], year: 2018, imdbId: "tt6077448" },
+  'tv:82728': { titles: ["Bluey"], year: 2018, imdbId: "tt7678620" },
   'tv:345210': { titles: ["Overkill: What Happened to Todd Stermer?"], year: 2026, imdbId: "tt52829160" },
 };
 

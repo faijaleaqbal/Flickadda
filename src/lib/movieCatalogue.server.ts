@@ -4,9 +4,18 @@ import path from 'node:path';
 import { getMediaItem, getTitleDetail } from '@/data/catalog';
 import type { EpisodeItem, MediaItem, MediaType, SeasonData, TitleDetail } from '@/types/nextmax';
 import { hasKnownIdentityConflict, officialDisplayTitle, sameCatalogueIdentity } from './catalogueIdentity';
+import {
+  catalogueHoldReasons,
+  hasCatalogueRating,
+  hasCatalogueYear,
+  isCataloguePublished,
+  latestMetadataGaps,
+  type CatalogueMetadataGap,
+} from './catalogueFilters';
 import { canonicalGenreList } from './genres';
 import {
   MOVIE_REFRESH_INTERVAL,
+  normalizeConfirmedLiveMovie,
   normalizeLiveMovie,
   normalizeLiveMovieDetail,
   normalizeLiveMoviePage,
@@ -21,7 +30,7 @@ import {
   parseRuntimeMinutes,
 } from './metadataSanitize';
 import { BoundedTtlCache } from './serverCache';
-import { isUpcomingItem } from './titleAvailability';
+import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 const origin = 'https://vidsrc.sh';
 const MAX_JSON_BYTES = 2_000_000;
@@ -29,12 +38,28 @@ const MAX_INDEX_BYTES = 5_000_000;
 const UPSTREAM_TIMEOUT_MS = 5000;
 const SYNOPSIS_TIMEOUT_MS = 3000;
 const SEARCH_TIMEOUT_MS = 2500;
+const LATEST_INFO_TIMEOUT_MS = 2500;
+const LATEST_INFO_CONCURRENCY = 12;
+const LATEST_LIBRARY_PAGE_SIZE = 10;
+const LATEST_LIBRARY_MAX_FEED_PAGES = 5;
+
+export interface HeldLatestTitle {
+  type: MediaType;
+  id: number;
+  title: string;
+  reasons: Array<CatalogueMetadataGap | 'identity-conflict' | 'identity-unverified' | 'info-unavailable' | 'upcoming'>;
+}
+
+interface LatestPageReview {
+  page: LiveMoviePage;
+  held: HeldLatestTitle[];
+}
 
 const jsonCache = new BoundedTtlCache<Record<string, unknown>>({
   maxSize: 500,
   defaultTtlMs: MOVIE_REFRESH_INTERVAL,
 });
-const latestPageCache = new BoundedTtlCache<LiveMoviePage>({
+const latestPageCache = new BoundedTtlCache<LatestPageReview>({
   maxSize: 100,
   defaultTtlMs: MOVIE_REFRESH_INTERVAL,
 });
@@ -87,30 +112,31 @@ async function fetchJson(
   );
 }
 
-const fetchInfo = cache((type: MediaType, id: number) => fetchJson(origin + `/info/${type}/${id}.json`));
+const fetchInfo = cache((type: MediaType, id: number, timeoutMs = UPSTREAM_TIMEOUT_MS) =>
+  fetchJson(origin + `/info/${type}/${id}.json`, timeoutMs));
 
 function consistentProviderItem(item: MediaItem, local = getMediaItem(item.type, item.id)) {
   return !hasKnownIdentityConflict(item) && (!local || sameCatalogueIdentity(local, item));
 }
 
-function displayProviderCard(item: MediaItem): MediaItem | null {
-  const local = getMediaItem(item.type, item.id);
-  if (!consistentProviderItem(item, local)) return null;
-  return { ...item, title: local?.title ?? officialDisplayTitle(item) };
+function mergeCardMetadata<T extends MediaItem>(local: T, live: MediaItem): T {
+  return {
+    ...local,
+    imdbId: live.imdbId ?? local.imdbId,
+    year: hasCatalogueYear(local.year) ? local.year : live.year,
+    rating: hasCatalogueRating(local.rating) ? local.rating : live.rating,
+    posterPath: isValidProviderPoster(local.posterPath) ? local.posterPath : live.posterPath,
+    overview: isCleanEnglishOverview(local.overview) ? local.overview : live.overview,
+  };
+}
+
+function displayProviderCard(item: MediaItem, local = getMediaItem(item.type, item.id)): MediaItem {
+  const card = local ? mergeCardMetadata(local, item) : { ...item, title: officialDisplayTitle(item) };
+  return withCanonicalDisplayMetadata(card);
 }
 
 function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDetail {
-  const detail: TitleDetail =
-    local
-      ? {
-          ...local,
-          imdbId: live.imdbId,
-          rating: local.rating ?? live.rating,
-          posterPath: isValidProviderPoster(local.posterPath)
-            ? local.posterPath
-            : live.posterPath ?? local.posterPath,
-        }
-      : { ...live, title: officialDisplayTitle(live) };
+  const detail = local ? mergeCardMetadata(local, live) : { ...live, title: officialDisplayTitle(live) };
   if (local && live.seasons.length > 0 && detail.seasons.length === 0) {
     detail.seasons = live.seasons;
   } else if (local && live.seasons.length > 0) {
@@ -127,7 +153,7 @@ function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDet
       };
     });
   }
-  return detail;
+  return withCanonicalDisplayMetadata(detail);
 }
 
 // Check the selected title on each watch request, including visits from saved links.
@@ -146,19 +172,85 @@ export const resolveWatchTitle = cache(async (type: MediaType, id: number) => {
   return { detail, available };
 });
 
-export async function loadLatestMovies(page: number, type: MediaType = 'movie'): Promise<LiveMoviePage | null> {
+function latestHoldReasons(item: MediaItem): HeldLatestTitle['reasons'] {
+  const reasons: HeldLatestTitle['reasons'] = [...new Set([...latestMetadataGaps(item), ...catalogueHoldReasons(item)])];
+  if (isUpcomingItem(item)) reasons.push('upcoming');
+  return reasons;
+}
+
+/** Report and runtime use the same publication decisions. Held titles never enter the API response. */
+export async function reviewLatestPage(page: number, type: MediaType = 'movie'): Promise<LatestPageReview | null> {
   if (!parseMovieFeedPage(page)) return null;
   return latestPageCache.getOrLoad(`${type}:${page}`, async () => {
     const feedPath = type === 'movie' ? 'movies' : 'tvshows';
     const data = await fetchJson(origin + `/${feedPath}/latest/page-${page}.json`);
-    return normalizeLiveMoviePage(data, page, new Date(), type, displayProviderCard);
+    const held: HeldLatestTitle[] = [];
+    const explicitYears = new Set<number>();
+    const feed = normalizeLiveMoviePage(data, page, new Date(), type, (entry, hasExplicitYear) => {
+      if (!consistentProviderItem(entry)) {
+        held.push({ type, id: entry.id, title: entry.title, reasons: ['identity-conflict'] });
+        return null;
+      }
+      if (hasExplicitYear) explicitYears.add(entry.id);
+      return entry;
+    });
+    if (!feed) return null;
+
+    async function publish(entry: MediaItem): Promise<MediaItem | null> {
+      const local = getMediaItem(type, entry.id);
+      const card = displayProviderCard(explicitYears.has(entry.id) ? entry : { ...entry, year: 0 }, local);
+      const gaps = latestHoldReasons(card);
+      if (!gaps.length) return card;
+      const hold = (reasons: HeldLatestTitle['reasons']) => {
+        held.push({ type, id: entry.id, title: card.title, reasons });
+        return null;
+      };
+      if (gaps.includes('upcoming')) return hold(gaps);
+
+      const row = await fetchInfo(type, entry.id, LATEST_INFO_TIMEOUT_MS);
+      if (!row) return hold([...gaps, 'info-unavailable']);
+      const info = normalizeConfirmedLiveMovie(row, entry.id, type);
+      if (!info) return hold([...gaps, 'identity-unverified']);
+      if (!consistentProviderItem(info, local) || !sameCatalogueIdentity(entry, info)) {
+        return hold([...gaps, 'identity-conflict']);
+      }
+
+      const enriched = displayProviderCard({
+        ...info,
+        year: hasCatalogueYear(info.year) ? info.year : explicitYears.has(entry.id) ? entry.year : 0,
+        rating: info.rating ?? entry.rating,
+        posterPath: info.posterPath ?? entry.posterPath,
+      }, local);
+      const remaining = latestHoldReasons(enriched);
+      return remaining.length ? hold(remaining) : enriched;
+    }
+
+    const items: MediaItem[] = [];
+    for (let i = 0; i < feed.items.length; i += LATEST_INFO_CONCURRENCY) {
+      const cards = await Promise.all(feed.items.slice(i, i + LATEST_INFO_CONCURRENCY).map(publish));
+      items.push(...cards.filter((item): item is MediaItem => item !== null));
+    }
+    // A rejected duplicate is not held if a later, identity-correct row could be published.
+    const published = new Set(items.map(({ id }) => id));
+    return {
+      page: { ...feed, items },
+      held: held.filter(({ id }) => !published.has(id)).sort((a, b) => a.id - b.id),
+    };
   });
+}
+
+export async function loadLatestMovies(page: number, type: MediaType = 'movie'): Promise<LiveMoviePage | null> {
+  return (await reviewLatestPage(page, type))?.page ?? null;
 }
 
 async function loadCard(type: MediaType, id: number) {
   const row = await fetchInfo(type, id);
-  const item = normalizeLiveMovie(row, type);
-  return row?.status_code === 200 && row.type === type && item?.id === id ? displayProviderCard(item) : null;
+  const item = normalizeConfirmedLiveMovie(row, id, type);
+  if (!item || !consistentProviderItem(item)) return null;
+  const card = displayProviderCard(item);
+  return isCataloguePublished(card) && latestHoldReasons(card).filter((r) => r !== 'upcoming').length === 0
+    ? card
+    : null;
 }
 
 export async function resolveTitleCard(type: MediaType, id: number) {
@@ -168,16 +260,36 @@ export async function resolveTitleCard(type: MediaType, id: number) {
 
 export async function loadLatestLibrary(type: MediaType, page: number) {
   if (!Number.isSafeInteger(page) || page < 1) return null;
-  const feedPage = Math.ceil(page / 5);
-  const feed = await loadLatestMovies(feedPage, type);
-  if (!feed) return null;
-  const offset = ((page - 1) % 5) * 10;
-  const items = feed.items.slice(offset, offset + 10);
-  const lastPage = feedPage >= feed.totalPages;
+  const startFeedPage = Math.ceil(page / 5);
+  const firstFeed = await loadLatestMovies(startFeedPage, type);
+  if (!firstFeed) return null;
+  const offset = ((page - 1) % 5) * LATEST_LIBRARY_PAGE_SIZE;
+  const collected = [...firstFeed.items];
+  const seenIds = new Set(collected.map((item) => item.id));
+  let nextFeedPage = startFeedPage + 1;
+  let scannedPages = 1;
+  while (
+    collected.length < offset + LATEST_LIBRARY_PAGE_SIZE &&
+    nextFeedPage <= firstFeed.totalPages &&
+    scannedPages < LATEST_LIBRARY_MAX_FEED_PAGES
+  ) {
+    const extra = await loadLatestMovies(nextFeedPage, type);
+    if (!extra) break;
+    for (const item of extra.items) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        collected.push(item);
+      }
+    }
+    nextFeedPage += 1;
+    scannedPages += 1;
+  }
+  const items = collected.slice(offset, offset + LATEST_LIBRARY_PAGE_SIZE);
+  const lastPage = startFeedPage >= firstFeed.totalPages;
   const totalPages = lastPage
-    ? (feed.totalPages - 1) * 5 + Math.max(1, Math.ceil(feed.items.length / 10))
-    : feed.totalPages * 5;
-  return { ...feed, items, page, totalPages };
+    ? (firstFeed.totalPages - 1) * 5 + Math.max(1, Math.ceil(collected.length / LATEST_LIBRARY_PAGE_SIZE))
+    : firstFeed.totalPages * 5;
+  return { ...firstFeed, items, page, totalPages };
 }
 
 // The bundled provider ID lists from 2026-12-10 cover a cold start during an upstream outage.
@@ -363,9 +475,9 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
         applyCinemetaMetadata(detail, meta as Record<string, unknown>, type);
       }
     }
-    return detail;
+    return withCanonicalDisplayMetadata(detail);
   });
-  return result ?? (local ? { ...local, sourceUnavailable: true } : null);
+  return result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
 });
 
 export async function searchProviderTitles(type: MediaType, query: string): Promise<MediaItem[]> {
@@ -399,7 +511,8 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
         if (!item || (meta.moviedb_id && Number(meta.moviedb_id) !== item.id)) return null;
         const year = typeof meta.releaseInfo === 'string' ? Number(/^\d{4}/.exec(meta.releaseInfo)?.[0]) || 0 : 0;
         if (!sameCatalogueIdentity({ type: resolvedType, id: item.id, title: meta.name, year }, item)) return null;
-        return displayProviderCard(item);
+        const card = displayProviderCard(item);
+        return latestHoldReasons(card).filter((r) => r !== 'upcoming').length === 0 ? card : null;
       })
     );
     const cards = hits.filter((item): item is MediaItem => item !== null && item !== undefined);

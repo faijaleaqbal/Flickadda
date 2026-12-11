@@ -76,7 +76,11 @@ export function FilterBar({
       key: 'decade',
       label: 'Year',
       value: filters.decade,
-      choices: options.decades.map((decade) => ({ value: decade, label: decadeLabel(decade) })),
+      choices: (
+        filters.decade && !options.decades.includes(filters.decade)
+          ? [...options.decades, filters.decade].sort((a, b) => Number(b) - Number(a))
+          : options.decades
+      ).map((decade) => ({ value: decade, label: decadeLabel(decade) })),
     },
     {
       key: 'language',

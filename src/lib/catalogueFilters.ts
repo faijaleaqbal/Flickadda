@@ -1,7 +1,73 @@
-import type { MediaItem } from '@/types/nextmax';
-import { isUpcomingItem } from '@/lib/titleAvailability';
-import { countryForItem, countryLabel, normalizeCountryCode } from '@/lib/countries';
-import { isPublicGenre } from '@/lib/genres';
+import type { MediaItem } from '../types/nextmax';
+import { isUpcomingItem } from './titleAvailability';
+import { countryForItem, countryLabel, normalizeCountryCode } from './countries';
+import { isPublicGenre } from './genres';
+import { isCleanEnglishOverview, isValidProviderPoster } from './metadataSanitize';
+
+// Identity-scoped review list: other titles named Sketch, Marcos or Overkill are unaffected.
+export const CATALOGUE_METADATA_REVIEW = [
+  { type: 'movie', id: 1874449, imdbId: 'tt45579087', title: 'Sketch' },
+  { type: 'movie', id: 1841173, imdbId: 'tt50986427', title: 'Marcos: Another World Is Possible' },
+  { type: 'tv', id: 337058, imdbId: 'tt46082558', title: 'Chefs Ahoy' },
+  { type: 'tv', id: 345210, imdbId: 'tt52829160', title: 'Overkill: What Happened to Todd Stermer?' },
+  { type: 'movie', id: 1860468, imdbId: 'tt43354802', title: 'Alan Jackson: The Last Show' },
+  { type: 'movie', id: 1860352, imdbId: 'tt52219324', title: 'Jagun Jagun 2 (War of Warriors)' },
+] as const;
+
+const reviewedKeys: ReadonlySet<string> = new Set(CATALOGUE_METADATA_REVIEW.map(({ type, id }) => `${type}:${id}`));
+const reviewedImdbIds: ReadonlySet<string> = new Set(CATALOGUE_METADATA_REVIEW.map(({ imdbId }) => imdbId));
+
+type ListingMetadata = Pick<
+  MediaItem,
+  'type' | 'id' | 'imdbId' | 'posterPath' | 'rating' | 'year' | 'overview' | 'runtime' | 'genres'
+> & {
+  releaseDate?: string;
+  status?: string;
+};
+export type CatalogueMetadataGap = 'poster' | 'rating' | 'year' | 'overview' | 'runtime' | 'genres';
+
+export function hasCatalogueYear(year: number): boolean {
+  return Number.isInteger(year) && year >= 1800 && year <= 2199;
+}
+
+export function hasCatalogueRating(rating: number | null): rating is number {
+  return rating !== null && Number.isFinite(rating) && rating > 0 && rating <= 10;
+}
+
+export function latestMetadataGaps(item: Pick<MediaItem, 'posterPath' | 'rating' | 'year'>): CatalogueMetadataGap[] {
+  const missing: CatalogueMetadataGap[] = [];
+  if (!isValidProviderPoster(item.posterPath)) missing.push('poster');
+  if (!hasCatalogueRating(item.rating)) missing.push('rating');
+  if (!hasCatalogueYear(item.year)) missing.push('year');
+  return missing;
+}
+
+export function catalogueHoldReasons(item: ListingMetadata): CatalogueMetadataGap[] {
+  if (!reviewedKeys.has(`${item.type}:${item.id}`) && !(item.imdbId && reviewedImdbIds.has(item.imdbId))) return [];
+  const missing = latestMetadataGaps(item);
+  if (!isCleanEnglishOverview(item.overview)) missing.push('overview');
+  if (item.runtime === null || !Number.isFinite(item.runtime) || item.runtime <= 0) missing.push('runtime');
+  if (!item.genres.some(isPublicGenre)) missing.push('genres');
+  return missing;
+}
+
+/** Public discovery only; direct title and watch lookups must retain their normal identity checks. */
+export function isCataloguePublished(item: ListingMetadata): boolean {
+  if (catalogueHoldReasons(item).length > 0) return false;
+  if (!hasCatalogueYear(item.year)) return false;
+  const upcoming = isUpcomingItem({
+    releaseDate: item.releaseDate ?? '',
+    status: item.status ?? '',
+  });
+  if (upcoming) {
+    return isValidProviderPoster(item.posterPath);
+  }
+  if (!hasCatalogueRating(item.rating)) return false;
+  if (!isValidProviderPoster(item.posterPath) && !isCleanEnglishOverview(item.overview) && item.genres.length === 0) {
+    return false;
+  }
+  return true;
+}
 
 /**
  * Presentation-only filter model for catalogue pages. It never mutates
@@ -54,10 +120,14 @@ function clean(value: string, maxLength = 40): string {
   return value.trim().slice(0, maxLength);
 }
 
+function normalizeDecade(value: string): string {
+  return /^((?:18|19|20|21)\d0)s?$/i.exec(value)?.[1] ?? value;
+}
+
 export function parseFilters(source: ParamSource): CatalogueFilterState {
   return {
     genre: clean(readParam(source, 'genre')),
-    decade: clean(readParam(source, 'decade'), 8),
+    decade: normalizeDecade(clean(readParam(source, 'decade'), 8)),
     language: clean(readParam(source, 'language'), 8),
     country: clean(readParam(source, 'country'), 8),
     rating: clean(readParam(source, 'rating'), 4),
@@ -92,6 +162,25 @@ export const RELEASE_OPTIONS = [
   { value: 'released', label: 'Released' },
   { value: 'upcoming', label: 'Upcoming' },
 ] as const;
+
+export const CATALOGUE_DECADES = [
+  '2020',
+  '2010',
+  '2000',
+  '1990',
+  '1980',
+  '1970',
+  '1960',
+  '1950',
+  '1940',
+  '1930',
+  '1920',
+] as const;
+
+export const DECADE_OPTIONS = CATALOGUE_DECADES.map((value) => ({
+  value,
+  label: `${value}s`,
+}));
 
 export const RATING_OPTIONS = [
   { value: '9', label: '9.0+' },
@@ -135,7 +224,8 @@ export function languageLabel(code: string): string {
 }
 
 export function decadeLabel(decade: string): string {
-  return /^\d{4}$/.test(decade) ? `${decade}s` : decade;
+  const normalized = normalizeDecade(decade);
+  return /^\d{4}$/.test(normalized) ? `${normalized}s` : decade;
 }
 
 export function matchesFilters(
@@ -149,9 +239,9 @@ export function matchesFilters(
   }
 
   if (filters.decade) {
-    const decade = Number(filters.decade);
-    if (!Number.isFinite(decade)) return false;
-    if (item.year < decade || item.year > decade + 9) return false;
+    const decade = Number(normalizeDecade(filters.decade));
+    if (!hasCatalogueYear(decade) || decade % 10 !== 0) return false;
+    if (!hasCatalogueYear(item.year) || item.year < decade || item.year > decade + 9) return false;
   }
 
   if (filters.language) {
@@ -199,9 +289,10 @@ export function filterItems(
   filters: CatalogueFilterState,
   today?: string
 ): MediaItem[] {
-  if (!hasActiveFilters(filters)) return items;
+  const published = items.filter(isCataloguePublished);
+  if (!hasActiveFilters(filters)) return published;
   const resolvedToday = filters.release ? (today ?? new Date().toISOString().slice(0, 10)) : today;
-  return items.filter((item) => matchesFilters(item, filters, resolvedToday));
+  return published.filter((item) => matchesFilters(item, filters, resolvedToday));
 }
 
 export interface PaginatedItems<T> {
@@ -249,14 +340,19 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
   const languages = new Set<string>();
   const countryCountMap = new Map<string, number>();
 
-  for (const item of items) {
+  const published = items.filter(isCataloguePublished);
+  for (const item of published) {
     item.genres.filter(isPublicGenre).forEach((genre) => genres.add(genre));
-    if (item.year > 0) decades.add(String(Math.floor(item.year / 10) * 10));
+    if (hasCatalogueYear(item.year)) decades.add(String(Math.floor(item.year / 10) * 10));
     if (item.originalLanguage) languages.add(item.originalLanguage.toLowerCase());
     const country = countryForItem(item);
     if (country) {
       countryCountMap.set(country, (countryCountMap.get(country) ?? 0) + 1);
     }
+  }
+  if (published.length > 0) {
+    decades.add('1940');
+    decades.add('1920');
   }
 
   const countryOptions: CountryOption[] = [...countryCountMap.entries()]
