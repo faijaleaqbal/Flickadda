@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildProviderEmbedUrl, DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS } from '../src/data/providers.ts';
+import {
+  BLOCKED_PROVIDER_STREAMS,
+  DEFAULT_STREAM_PROVIDER,
+  STREAM_PROVIDERS,
+  buildAllowedProviderEmbedUrl,
+  buildProviderEmbedUrl,
+  getAllowedProvidersForTitle,
+  getNextAllowedProvider,
+  isProviderStreamBlocked,
+  resolveAllowedProvider,
+} from '../src/data/providers.ts';
 import { getMediaItem, searchCatalogue } from '../src/data/catalog.ts';
 import { normalizeIdentityTitle } from '../src/lib/catalogueIdentity.ts';
 import { legacyCatalogueId } from '../src/lib/legacyCatalogue.ts';
@@ -17,6 +27,65 @@ const paths = [
 test('registry contains only the four requested providers and defaults to Videasy', () => {
   assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc', 'videasy']);
   assert.equal(DEFAULT_STREAM_PROVIDER.id, 'videasy');
+});
+
+test('wrong-stream blocklist blocks only movie:438631 on Filix and supports optional TV season/episode rules', () => {
+  assert.deepEqual(
+    BLOCKED_PROVIDER_STREAMS.map(({ type, id, provider }) => ({ type, id, provider })),
+    [{ type: 'movie', id: 438631, provider: 'filix' }]
+  );
+
+  // Blocked combination: movie:438631 + filix
+  const duneMovie = { type: 'movie', id: 438631 };
+  assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'filix' }), true);
+  assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'videasy' }), false);
+  assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'nexus' }), false);
+  assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'vidsrc' }), false);
+
+  const filix = STREAM_PROVIDERS.find((p) => p.id === 'filix');
+  assert.ok(filix);
+  assert.equal(buildAllowedProviderEmbedUrl(filix, duneMovie), null);
+  assert.deepEqual(
+    getAllowedProvidersForTitle(duneMovie).map((p) => p.id),
+    ['nexus', 'vidsrc', 'videasy']
+  );
+  assert.equal(resolveAllowedProvider('filix', duneMovie)?.id, 'videasy');
+  assert.equal(getNextAllowedProvider('nexus', duneMovie)?.id, 'vidsrc');
+
+  // Other movies keep Filix available
+  const otherMovie = { type: 'movie', id: 693134 };
+  assert.equal(isProviderStreamBlocked({ ...otherMovie, provider: 'filix' }), false);
+  assert.equal(resolveAllowedProvider('filix', otherMovie)?.id, 'filix');
+  assert.ok(buildAllowedProviderEmbedUrl(filix, otherMovie)?.startsWith('https://nhdapi.com/movie/693134'));
+
+  // Same numeric ID on TV is unaffected by movie:438631 rule
+  const tvSameId = { type: 'tv', id: 438631, season: 1, episode: 1 };
+  assert.equal(isProviderStreamBlocked({ ...tvSameId, provider: 'filix' }), false);
+  assert.equal(resolveAllowedProvider('filix', tvSameId)?.id, 'filix');
+  assert.deepEqual(
+    getAllowedProvidersForTitle(tvSameId).map((p) => p.id),
+    ['nexus', 'filix', 'vidsrc', 'videasy']
+  );
+
+  // Optional TV season/episode matching
+  const episodeRules = [
+    { type: 'tv', id: 2734, provider: 'filix', season: 2, episode: 3, reason: 'Episode test' },
+    { type: 'tv', id: 84958, provider: 'nexus', season: 2, reason: 'Season test' },
+  ];
+  assert.equal(isProviderStreamBlocked({ type: 'tv', id: 2734, provider: 'filix', season: 2, episode: 3 }, episodeRules), true);
+  assert.equal(isProviderStreamBlocked({ type: 'tv', id: 2734, provider: 'filix', season: 2, episode: 4 }, episodeRules), false);
+  assert.equal(isProviderStreamBlocked({ type: 'tv', id: 84958, provider: 'nexus', season: 2, episode: 1 }, episodeRules), true);
+  assert.equal(isProviderStreamBlocked({ type: 'tv', id: 84958, provider: 'nexus', season: 1, episode: 1 }, episodeRules), false);
+
+  // All-blocked title resolves to null (Source unavailable state)
+  const allBlockedRules = STREAM_PROVIDERS.map((p) => ({
+    type: 'movie',
+    id: 999,
+    provider: p.id,
+    reason: 'All blocked fixture',
+  }));
+  assert.equal(resolveAllowedProvider('videasy', { type: 'movie', id: 999 }, allBlockedRules), null);
+  assert.equal(getNextAllowedProvider('videasy', { type: 'movie', id: 999 }, allBlockedRules), null);
 });
 
 for (const [index, [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}]] of paths.entries()) {

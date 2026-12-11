@@ -10,7 +10,11 @@ import type { MediaType } from '@/types/nextmax';
 interface WatchPageProps {
   params: Promise<{ type: string; id: string }>;
   searchParams: Promise<{
-    season?: string | string[]; episode?: string | string[]; title?: string | string[]; year?: string | string[];
+    season?: string | string[];
+    episode?: string | string[];
+    title?: string | string[];
+    year?: string | string[];
+    provider?: string | string[];
   }>;
 }
 
@@ -113,6 +117,7 @@ export default async function WatchPage({
       available={available}
       season={season}
       episode={episode}
+      initialProvider={typeof resolvedSearch.provider === 'string' ? resolvedSearch.provider : undefined}
     />
   );
 }
