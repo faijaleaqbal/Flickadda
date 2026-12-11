@@ -22,6 +22,7 @@ import type { TitleDetail } from '@/types/nextmax';
 import { useProfile } from './ProfileProvider';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
+import { WatchProgressEditor } from './WatchProgressEditor';
 
 interface WatchPlayerClientProps {
   detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime'> & {
@@ -148,7 +149,6 @@ export function WatchPlayerClient({
       episode={episode}
       initialProvider={initialProvider}
       blockedRules={blockedRules}
-      isKids={Boolean(activeProfile?.isKids)}
       profileReady={hydrated}
     />
   );
@@ -161,10 +161,9 @@ function WatchSession({
   episode,
   initialProvider,
   blockedRules = BLOCKED_PROVIDER_STREAMS,
-  isKids,
   profileReady,
-}: WatchPlayerClientProps & { isKids: boolean; profileReady: boolean }) {
-  const { setAmbientColor, activeProfile, isGuestAccount, getProgressForTitle, recordProgress } = useProfile();
+}: WatchPlayerClientProps & { profileReady: boolean }) {
+  const { setAmbientColor, activeProfile, isGuestAccount } = useProfile();
 
   const streamTarget = {
     type: detail.type,
@@ -186,46 +185,21 @@ function WatchSession({
   const currentEpisode = currentSeason?.episodes?.find((ep) => ep.episodeNumber === episode);
 
   useEffect(() => {
-    if (!profileReady || isKids || isUpcoming || !available) return;
-    if (!isGuestAccount) {
-      recordOpening(activeProfile.id, buildProgressKey(detail.type, detail.id, season, episode), detail.title);
-    }
-    const existing = getProgressForTitle(
-      detail.type,
-      detail.id,
-      detail.type === 'tv' ? season : undefined,
-      detail.type === 'tv' ? episode : undefined
-    );
-    if (!existing || existing.progressRatio <= 0.01) {
-      const epOrSeriesRuntime =
-        (currentEpisode?.runtime && currentEpisode.runtime > 0 ? currentEpisode.runtime : null) ??
-        (detail.runtime && detail.runtime > 0 ? detail.runtime : null);
-      const durationSeconds = (epOrSeriesRuntime ?? 60) * 60;
-      recordProgress({
-        id: detail.id,
-        type: detail.type,
-        season: detail.type === 'tv' ? season : undefined,
-        episode: detail.type === 'tv' ? episode : undefined,
-        positionSeconds: Math.max(60, Math.round(durationSeconds * 0.05)),
-        durationSeconds,
-      });
-    }
+    if (!profileReady || isUpcoming || !available || isGuestAccount) return;
+    // History records only that this page was opened. Playback percentage is
+    // saved explicitly by the viewer; iframes cannot report it cross-origin.
+    recordOpening(activeProfile.id, buildProgressKey(detail.type, detail.id, season, episode), detail.title);
   }, [
     available,
     isGuestAccount,
     profileReady,
-    isKids,
     isUpcoming,
     activeProfile.id,
     detail.type,
     detail.id,
     detail.title,
-    detail.runtime,
-    currentEpisode?.runtime,
     season,
     episode,
-    getProgressForTitle,
-    recordProgress,
   ]);
 
   const selectedProvider = resolveAllowedProvider(
@@ -269,9 +243,7 @@ function WatchSession({
             </p>
           )}
 
-          {isKids ? (
-            <p className="watch-disclosure">External players and their ads are not available in Kids profiles.</p>
-          ) : isUpcoming ? (
+          {isUpcoming ? (
             <div className="watch-unavailable">
               <p>
                 {inProduction
@@ -328,6 +300,20 @@ function WatchSession({
                 </a>
               )}
             </>
+          )}
+
+          {!isUpcoming && profileReady && (
+            <WatchProgressEditor
+              id={detail.id}
+              type={detail.type}
+              season={detail.type === 'tv' ? season : undefined}
+              episode={detail.type === 'tv' ? episode : undefined}
+              runtimeMinutes={
+                (currentEpisode?.runtime && currentEpisode.runtime > 0
+                  ? currentEpisode.runtime
+                  : null) ?? detail.runtime
+              }
+            />
           )}
 
           {detail.type === 'tv' && hasRealEpisodes && seasons.length > 0 && (

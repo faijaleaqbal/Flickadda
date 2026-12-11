@@ -43,7 +43,6 @@ function validProfiles(value: unknown): value is UserProfile[] {
       typeof p.name === 'string' && p.name.trim().length > 0 && p.name.length <= 64 &&
       typeof p.avatarStyle === 'string' && p.avatarStyle.length <= 64 &&
       typeof p.avatarSeed === 'string' && p.avatarSeed.length <= 128 &&
-      typeof p.isKids === 'boolean' &&
       typeof p.preferences?.locale === 'string' && p.preferences.locale.length <= 32);
 }
 
@@ -94,7 +93,7 @@ export async function POST(request: NextRequest) {
     const { key, value, previous, profile, item, title } = parsed as Record<string, unknown>;
     const current = profiles(account);
     if (key === 'history') {
-      if (!current.some(p => p.id === profile && !p.isKids) || typeof item !== 'string' ||
+      if (!current.some(p => p.id === profile) || typeof item !== 'string' ||
         !/^(movie:\d{1,12}|tv:\d{1,12}:s\d{1,5}:e\d{1,5})$/.test(item) || typeof title !== 'string' || title.length > 500) {
         return new Response(null, { status: 400 });
       }

@@ -13,7 +13,6 @@ export const ACTIVE_PROFILE_KEY = 'flickadda:active-profile:v1';
 export const WATCHLISTS_STORAGE_PREFIX = 'flickadda:watchlists:v1:';
 export const PROGRESS_STORAGE_PREFIX = 'flickadda:progress:v1:';
 export const PROFILE_SKIP_KEY = 'flickadda:profile-skip:v1';
-export const PROFILE_MODE_COOKIE = 'flickadda_profile_mode';
 export const LOCALE_COOKIE = 'flickadda_locale';
 export const GUEST_WATCHLISTS_KEY = 'flickadda:guest:watchlists:v1';
 export const GUEST_PROGRESS_KEY = 'flickadda:guest:progress:v1';
@@ -25,7 +24,6 @@ export const DEFAULT_PROFILE: UserProfile = {
   name: 'You',
   avatarSeed: 'flickadda-default',
   avatarStyle: 'lorelei',
-  isKids: false,
   preferences: {
     locale: 'en-US',
   },
@@ -36,7 +34,6 @@ export const GUEST_PROFILE: UserProfile = {
   name: 'Guest',
   avatarSeed: 'flickadda-guest',
   avatarStyle: 'lorelei',
-  isKids: false,
   preferences: {
     locale: 'en-US',
   },
@@ -234,7 +231,6 @@ export function getActiveProfile(): UserProfile {
 }
 
 export function syncProfileCookies(profile: UserProfile): void {
-  setCookie(PROFILE_MODE_COOKIE, profile.isKids ? 'kids' : 'regular');
   setCookie(LOCALE_COOKIE, profile.preferences?.locale || 'en-US');
 }
 
@@ -253,7 +249,6 @@ export function commitProfileSelection(profile: UserProfile, allProfiles?: UserP
 
 export function createNewProfile(input: {
   name: string;
-  isKids?: boolean;
   avatarStyle?: string;
   avatarSeed?: string;
   locale?: string;
@@ -269,7 +264,6 @@ export function createNewProfile(input: {
     name: cleanName,
     avatarSeed: input.avatarSeed?.trim() || `${slug || 'flickadda'}-${Math.floor(Math.random() * 10000)}`,
     avatarStyle: input.avatarStyle?.trim() || 'lorelei',
-    isKids: Boolean(input.isKids),
     preferences: {
       locale: input.locale || getStoredLocale(),
     },

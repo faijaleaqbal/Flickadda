@@ -122,7 +122,7 @@ export default function CalendarPage() {
                           </Link>
                           <p className="calendar-meta">
                             {[
-                              item.isAnime ? 'Anime' : item.type === 'tv' ? 'Series' : 'Film',
+                              item.type === 'tv' ? 'Series' : 'Film',
                               ...item.genres.slice(0, 2),
                             ]
                               .filter(Boolean)
@@ -170,7 +170,7 @@ export default function CalendarPage() {
                         </Link>
                         <p className="calendar-meta">
                           {[
-                            item.isAnime ? 'Anime' : item.type === 'tv' ? 'Series' : 'Film',
+                            item.type === 'tv' ? 'Series' : 'Film',
                             ...item.genres.slice(0, 2),
                           ]
                             .filter(Boolean)

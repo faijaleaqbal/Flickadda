@@ -1,11 +1,10 @@
 import type { MediaItem, ShelfId, ShelfSection } from '../types/nextmax';
 import { isCataloguePublished, latestMetadataGaps } from './catalogueFilters';
-import { dedupeKidsItems, isAnimeItem, isGeneralMovie, isGeneralTv, isKidsEligible } from './classification';
 import { compareTopRated, rankTopRated } from './ranking';
+import { isAnimeItem } from './classification';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 export interface DedupeOptions {
-  kidsOnly?: boolean;
   reservedKeys?: ReadonlySet<string>;
 }
 
@@ -13,12 +12,17 @@ export function titleKey(item: Pick<MediaItem, 'type' | 'id'>): string {
   return `${item.type}:${item.id}`;
 }
 
+const SHOW_SHELVES: ReadonlySet<ShelfId> = new Set<ShelfId>([
+  'trending-shows',
+  'popular-shows',
+  'top-rated-shows',
+  'on-the-air',
+]);
+
 function shelfMatches(shelfId: ShelfId, item: MediaItem): boolean {
   if (shelfId === 'anime') return isAnimeItem(item);
-  if (shelfId === 'trending-shows' || shelfId === 'popular-shows' || shelfId === 'top-rated-shows' || shelfId === 'on-the-air') {
-    return isGeneralTv(item);
-  }
-  return isGeneralMovie(item);
+  if (isAnimeItem(item)) return false;
+  return item.type === (SHOW_SHELVES.has(shelfId) ? 'tv' : 'movie');
 }
 
 function isRankedShelf(section: Pick<ShelfSection, 'id' | 'ranked'>): boolean {
@@ -51,7 +55,6 @@ export function dedupeHomeShelves(
   options: DedupeOptions = {}
 ): ShelfSection[] {
   const seen = new Set<string>(options.reservedKeys ?? []);
-  const kidsOnly = Boolean(options.kidsOnly);
   const assigned = new Map<ShelfId, MediaItem[]>();
 
   // Ranked rails (Top 10 movies and Top Rated TV) claim their titles first so
@@ -66,8 +69,7 @@ export function dedupeHomeShelves(
     const eligible = (item: MediaItem) =>
       isCataloguePublished(item) &&
       (isUpcomingItem(item) || latestMetadataGaps(item).length === 0) &&
-      shelfMatches(section.id, item) &&
-      (!kidsOnly || isKidsEligible(item));
+      shelfMatches(section.id, item);
 
     const items: MediaItem[] = [];
     for (const item of section.items) {
@@ -87,7 +89,7 @@ export function dedupeHomeShelves(
       }
     }
 
-    const finalItems = kidsOnly ? dedupeKidsItems(items) : items;
+    const finalItems = items;
     if (isRankedShelf(section)) {
       finalItems.sort(compareTopRated);
     }

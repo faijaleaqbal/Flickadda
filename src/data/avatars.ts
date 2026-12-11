@@ -71,7 +71,6 @@ export const AVATAR_STYLES: AvatarStyleOption[] = [
   { id: 'personas', name: 'Personas', category: 'Characters', license: 'DiceBear · CC BY 4.0' },
   { id: 'pixel-art', name: 'Pixel Art', category: 'Characters', license: 'DiceBear · CC0-1.0' },
   { id: 'pixel-art-neutral', name: 'Pixel Art Neutral', category: 'Characters', license: 'DiceBear · CC0-1.0' },
-  { id: 'anime-hero', name: 'Anime Hero', category: 'Characters', license: 'DiceBear · CC BY 4.0' },
   { id: 'astro', name: 'Astro', category: 'Characters', license: 'DiceBear · MIT' },
   { id: 'chibi', name: 'Chibi', category: 'Characters', license: 'DiceBear · CC BY 4.0' },
   { id: 'cyber-punk', name: 'Cyber Punk', category: 'Characters', license: 'DiceBear · CC BY 4.0' },

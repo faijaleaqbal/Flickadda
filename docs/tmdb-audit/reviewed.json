@@ -391,21 +391,6 @@
   },
   {
     "type": "tv",
-    "oldId": 4057,
-    "titles": [
-      "Criminal Minds: Evolution"
-    ],
-    "year": 2005,
-    "status": "matched",
-    "action": "Retain ID after reviewing continuation of the original show",
-    "evidence": [
-      "https://www.themoviedb.org/tv/4057",
-      "https://www.themoviedb.org/tv/4057/titles",
-      "https://www.imdb.com/title/tt0452046/"
-    ]
-  },
-  {
-    "type": "tv",
     "oldId": 22204,
     "newId": 22980,
     "titles": [

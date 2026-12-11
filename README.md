@@ -1,12 +1,12 @@
 # FlickAdda
 
-A streaming catalog and watch interface for movies, TV shows, anime, and kids programming, built with Next.js App Router, React, TypeScript, and Tailwind CSS.
+A streaming catalog and watch interface for movies and TV shows, built with Next.js App Router, React, TypeScript, and Tailwind CSS.
 
 ## Features
 
-- **Home & Category Browsing** — Hero spotlight carousel, curated horizontal shelves, and dedicated browse pages for Movies, Shows, Anime, and Kids.
+- **Home & Category Browsing** — Hero spotlight carousel, curated horizontal shelves, and dedicated browse pages for Movies and Shows.
 - **Live Movie Feed** — The Movies catalog fetches paginated latest-added releases via `/api/movies/latest` with local catalog fallback when offline or unavailable.
-- **Profiles & Kids Mode** — A curated Kids allowlist combined with certification and genre checks; unknown or unrated titles are denied by default.
+- **Profiles** — Guest and account profiles with independent watchlists, likes, and playback progress.
 - **Title Details & Search** — Readable detail URLs (`/movie/27205-inception`, `/tv/1396-breaking-bad`), ID-only redirects, fuzzy search with autocomplete and did-you-mean suggestions, and quick-view modals.
 - **Metadata & Discovery** — Weighted Top Rated ranking, deterministic rails, real episode records where available, dynamic `robots.txt` and `sitemap.xml`, canonical/OG metadata, and a configurable contact route.
 - **Multi-Provider Player** — Watch route (`/watch/[type]/[id]`) with four embed providers (`Nexus`, `Filix`, `VidSrc`, `Videasy`), season/episode selection for series, and intro-skip markers (`/api/intros`). No new playback provider is added.
@@ -74,8 +74,6 @@ src/
     page.tsx                  # Home page
     movies/                   # Movies catalog (live + saved lists)
     shows/                    # TV shows catalog
-    anime/                    # Anime catalog
-    kids/                     # Kids-filtered catalog
     search/                   # Search page
     profiles/                 # Profile management
     movie/[slug]/             # Movie detail page (readable slug)

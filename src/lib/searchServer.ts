@@ -1,35 +1,61 @@
 import { ALL_MEDIA_ITEMS } from '@/data/catalog';
-import type { CatalogueFilter } from '@/lib/classification';
+import { matchesCategory, type CatalogueFilter } from '@/lib/classification';
 import { searchProviderTitles } from '@/lib/movieCatalogue.server';
-import { isCataloguePublished } from '@/lib/catalogueFilters';
+import {
+  collectFilterOptions,
+  isCataloguePublished,
+  type CatalogueFilterState,
+  type FilterOptions,
+} from '@/lib/catalogueFilters';
 import { searchCatalogue, type SearchResult } from '@/lib/search';
 import type { MediaItem } from '@/types/nextmax';
 
 const PUBLIC_LOCAL_ITEMS = ALL_MEDIA_ITEMS.filter(isCataloguePublished);
 
+export function getSearchFilterOptions(type: CatalogueFilter): FilterOptions {
+  return collectFilterOptions(
+    PUBLIC_LOCAL_ITEMS.filter((item) => matchesCategory(item, type))
+  );
+}
+
 export async function executeSearch(
   query: string,
-  options: { type?: CatalogueFilter; kidsOnly?: boolean; limit?: number } = {}
+  options: {
+    type?: CatalogueFilter;
+    limit?: number;
+    filters?: CatalogueFilterState;
+    page?: number;
+    pageSize?: number;
+  } = {}
 ): Promise<SearchResult> {
   const trimmed = query.trim().slice(0, 100);
   const type = options.type ?? 'all';
-  const kidsOnly = Boolean(options.kidsOnly);
   const limit = options.limit ?? 60;
 
   if (!trimmed) {
-    return { query: '', total: 0, items: [], suggestions: [], didYouMean: null };
+    return { query: '', total: 0, items: [], suggestions: [], didYouMean: null, page: 1, totalPages: 1 };
   }
 
-  const types = (['movie', 'tv'] as const).filter(
-    (kind) => type === 'all' || type === kind
-  );
+  const types = type === 'anime' || type === 'all'
+    ? (['movie', 'tv'] as const)
+    : type === 'movie' || type === 'tv'
+      ? ([type] as const)
+      : [];
   const live =
-    kidsOnly || type === 'kids' || trimmed.length < 2
+    trimmed.length < 2
       ? []
       : (await Promise.all(types.map((kind) => searchProviderTitles(kind, trimmed)))).flat();
 
+  const searchOptions = {
+    type,
+    limit,
+    filters: options.filters,
+    page: options.page,
+    pageSize: options.pageSize,
+  };
+
   if (live.length === 0) {
-    return searchCatalogue(PUBLIC_LOCAL_ITEMS, trimmed, { type, kidsOnly, limit });
+    return searchCatalogue(PUBLIC_LOCAL_ITEMS, trimmed, searchOptions);
   }
 
   // Provider cards have already reconciled identity and merged trusted local fields.
@@ -43,5 +69,5 @@ export async function executeSearch(
     ...mergedLive.values(),
     ...PUBLIC_LOCAL_ITEMS.filter((item) => !mergedLive.has(`${item.type}:${item.id}`)),
   ];
-  return searchCatalogue(pool, trimmed, { type, kidsOnly, limit });
+  return searchCatalogue(pool, trimmed, searchOptions);
 }

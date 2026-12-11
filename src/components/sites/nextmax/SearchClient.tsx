@@ -2,21 +2,33 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
-import { syncProfileCookies } from '@/lib/profileStorage';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { SearchResult } from '@/lib/search';
+import type { CatalogueFilter } from '@/lib/classification';
+import {
+  EMPTY_FILTERS,
+  parseFilters,
+  type FilterOptions,
+} from '@/lib/catalogueFilters';
+import {
+  parseSearchPage,
+  parseSearchType,
+  SEARCH_PAGE_SIZE,
+  searchHref,
+  searchQueryKey,
+} from '@/lib/searchQuery';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
 import { PosterGridCard } from './CatalogueGridClient';
 import { EmptyState } from './EmptyState';
+import { FilterBar } from './FilterBar';
+import { Pagination } from './Pagination';
 import { GridSkeleton } from './Skeletons';
-import { useProfile } from './ProfileProvider';
 
-type SearchTab = 'all' | 'movie' | 'tv' | 'anime' | 'kids';
+type SearchTab = CatalogueFilter;
 
 export interface InitialSearchPayload {
   key: string;
-  kidsOnly: boolean;
   result: SearchResult;
 }
 
@@ -37,17 +49,18 @@ const EMPTY_RESULT: SearchResult = {
   didYouMean: null,
 };
 
-function buildSearchHref(query: string, tab: SearchTab): string {
-  const params = new URLSearchParams();
-  if (query.trim()) params.set('q', query.trim());
-  if (tab !== 'all') params.set('type', tab);
-  const qs = params.toString();
-  return qs ? `/search?${qs}` : '/search';
+function buildSearchHref(
+  query: string,
+  tab: SearchTab,
+  filters = EMPTY_FILTERS,
+  page = 1
+): string {
+  return searchHref(query, tab, filters, page);
 }
 
 function suggestionMeta(item: MediaItem): string {
   return [
-    item.isAnime ? 'Anime' : item.type === 'tv' ? 'Series' : 'Film',
+    item.type === 'tv' ? 'Series' : 'Film',
     item.year ? String(item.year) : null,
   ]
     .filter(Boolean)
@@ -56,25 +69,20 @@ function suggestionMeta(item: MediaItem): string {
 
 export function SearchClient({
   initialSearch = null,
+  options,
 }: {
   initialSearch?: InitialSearchPayload | null;
+  options: FilterOptions;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { activeProfile, hydrated } = useProfile();
   const listboxId = useId();
 
   const urlQuery = (searchParams.get('q') ?? '').slice(0, 100);
   const trimmedQuery = urlQuery.trim();
-  const rawType = searchParams.get('type');
-  const activeType: SearchTab =
-    rawType === 'movie' || rawType === 'tv' || rawType === 'anime' || rawType === 'kids'
-      ? rawType
-      : 'all';
-
-  const profileKids = hydrated && Boolean(activeProfile.isKids);
-  const profileReady = hydrated;
-  const kidsOnly = hydrated ? profileKids : (initialSearch?.kidsOnly ?? false);
+  const activeType = parseSearchType(searchParams.get('type') ?? '');
+  const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
+  const page = parseSearchPage(searchParams.get('page') ?? '1');
 
   const [draftState, setDraftState] = useState({ forQuery: urlQuery, value: urlQuery });
   const draft = draftState.forQuery === urlQuery ? draftState.value : urlQuery;
@@ -88,28 +96,22 @@ export function SearchClient({
   const blurTimer = useRef<number | null>(null);
 
   const queryKey = trimmedQuery
-    ? new URLSearchParams({ q: trimmedQuery, type: activeType }).toString()
+    ? searchQueryKey(trimmedQuery, activeType, filters, page)
     : '';
-  const resultStateKey = queryKey ? `${queryKey}:${kidsOnly ? '1' : '0'}` : '';
+  const resultStateKey = queryKey;
 
   const hasMatchingInitial = Boolean(
     initialSearch &&
       queryKey &&
-      initialSearch.key === queryKey &&
-      initialSearch.kidsOnly === kidsOnly
+      initialSearch.key === queryKey
   );
 
   const [remote, setRemote] = useState<{ stateKey: string; result: SearchResult } | null>(null);
 
-  const shouldFetchResults = Boolean(
-    profileReady &&
-      queryKey &&
-      !hasMatchingInitial
-  );
+  const shouldFetchResults = Boolean(queryKey && !hasMatchingInitial);
 
   useEffect(() => {
     if (!shouldFetchResults || !queryKey || !resultStateKey) return;
-    syncProfileCookies(activeProfile);
     const controller = new AbortController();
     fetch(`/api/search?${queryKey}`, { signal: controller.signal })
       .then(async (response) => {
@@ -123,15 +125,15 @@ export function SearchClient({
         // Fallback to SSR initial results if available
       });
     return () => controller.abort();
-  }, [shouldFetchResults, queryKey, resultStateKey, activeProfile]);
+  }, [shouldFetchResults, queryKey, resultStateKey]);
 
   const remoteMatch = remote?.stateKey === resultStateKey ? remote.result : null;
   const result = remoteMatch ?? (hasMatchingInitial && initialSearch ? initialSearch.result : EMPTY_RESULT);
 
   const draftTrimmed = draft.trim();
   const suggestionKey =
-    profileReady && focused && draftTrimmed.length >= 2 && draftTrimmed !== trimmedQuery
-      ? `${new URLSearchParams({ q: draftTrimmed, type: activeType }).toString()}:${kidsOnly ? '1' : '0'}`
+    focused && draftTrimmed.length >= 2 && draftTrimmed !== trimmedQuery
+      ? searchQueryKey(draftTrimmed, activeType, filters, 1)
       : '';
 
   const [suggestionState, setSuggestionState] = useState<{
@@ -141,11 +143,9 @@ export function SearchClient({
 
   useEffect(() => {
     if (!suggestionKey) return;
-    syncProfileCookies(activeProfile);
     const controller = new AbortController();
-    const qs = new URLSearchParams({ q: draftTrimmed, type: activeType }).toString();
     const timer = window.setTimeout(() => {
-      fetch(`/api/search?${qs}`, { signal: controller.signal })
+      fetch(`/api/search?${suggestionKey}`, { signal: controller.signal })
         .then(async (response) => {
           if (!response.ok) return;
           const data: SearchResult = await response.json();
@@ -165,7 +165,7 @@ export function SearchClient({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [suggestionKey, draftTrimmed, activeType, activeProfile]);
+  }, [suggestionKey, draftTrimmed, activeType]);
 
   const suggestions =
     suggestionKey && suggestionState?.key === suggestionKey ? suggestionState.items : [];
@@ -179,7 +179,7 @@ export function SearchClient({
 
   const submit = (value: string) => {
     setFocused(false);
-    router.push(buildSearchHref(value, activeType));
+    router.push(buildSearchHref(value, activeType, filters));
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -229,7 +229,7 @@ export function SearchClient({
               blurTimer.current = window.setTimeout(() => setFocused(false), 120);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search movies, shows and anime"
+            placeholder="Search movies and shows"
             maxLength={100}
             autoComplete="off"
             role="combobox"
@@ -280,7 +280,7 @@ export function SearchClient({
           return (
             <Link
               key={tab.value}
-              href={buildSearchHref(trimmedQuery, tab.value)}
+              href={buildSearchHref(trimmedQuery, tab.value, filters)}
               className="sort-pill"
               aria-current={isActive ? 'page' : undefined}
             >
@@ -290,6 +290,20 @@ export function SearchClient({
         })}
       </div>
 
+      {trimmedQuery && (
+        <FilterBar
+          basePath="/search"
+          filters={filters}
+          options={options}
+          resultCount={result.total}
+          scopeLabel={activeType === 'all' ? 'All titles' : SEARCH_TABS.find((tab) => tab.value === activeType)?.label}
+          preserve={{
+            q: trimmedQuery,
+            ...(activeType !== 'all' ? { type: activeType } : {}),
+          }}
+        />
+      )}
+
       {trimmedQuery && waitingForResults && (
         <p className="page-intro" role="status">Searching the catalogue.</p>
       )}
@@ -297,7 +311,7 @@ export function SearchClient({
       {trimmedQuery && !waitingForResults && result.didYouMean && (
         <p className="did-you-mean" role="status">
           Did you mean{' '}
-          <Link href={buildSearchHref(result.didYouMean, activeType)} className="did-you-mean-link">
+          <Link href={buildSearchHref(result.didYouMean, activeType, filters)} className="did-you-mean-link">
             {result.didYouMean}
           </Link>
           ?
@@ -307,12 +321,12 @@ export function SearchClient({
       {!trimmedQuery ? (
         <div className="search-idle">
           <h2>Find something to watch</h2>
-          <p>Search across every film, series and anime in the catalogue.</p>
+          <p>Search across every film and series in the catalogue.</p>
           <div className="search-idle-links">
             {SEARCH_TABS.filter((tab) => tab.value !== 'all').map((tab) => (
               <Link
                 key={tab.value}
-                href={`/${tab.value === 'kids' ? 'kids' : tab.value === 'tv' ? 'shows' : tab.value === 'movie' ? 'movies' : 'anime'}`}
+                href={tab.value === 'movie' ? '/movies' : tab.value === 'tv' ? '/shows' : `/${tab.value}`}
                 className="sort-pill"
               >
                 Browse {tab.label}
@@ -327,7 +341,7 @@ export function SearchClient({
           <EmptyState
             title={`No titles matched “${trimmedQuery}”`}
             description="Try a shorter title, check the spelling, or switch tabs to widen the search."
-            action={{ href: kidsOnly ? '/kids' : '/movies', label: kidsOnly ? 'Browse Kids titles' : 'Browse latest movies' }}
+            action={{ href: '/movies', label: 'Browse latest movies' }}
           />
         )
       ) : (
@@ -348,6 +362,21 @@ export function SearchClient({
               />
             ))}
           </div>
+
+          <Pagination
+            basePath="/search"
+            filters={filters}
+            page={result.page ?? page}
+            totalPages={result.totalPages ?? 1}
+            totalItems={result.total}
+            pageSize={SEARCH_PAGE_SIZE}
+            pageItemCount={result.items.length}
+            itemNoun="results"
+            extra={{
+              q: trimmedQuery,
+              ...(activeType !== 'all' ? { type: activeType } : {}),
+            }}
+          />
         </>
       )}
     </>

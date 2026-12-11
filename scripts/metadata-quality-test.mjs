@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ALL_MEDIA_ITEMS, getCataloguePool, getKidsCatalogue, getMediaItem, getTitleDetail } from '../src/data/catalog.ts';
-import { collectFilterOptions } from '../src/lib/catalogueFilters.ts';
+import { ALL_MEDIA_ITEMS, getCataloguePool, getMediaItem } from '../src/data/catalog.ts';
 import { normalizeLiveMovie } from '../src/lib/liveMovies.ts';
 import { cleanProviderTitle, isCleanEnglishOverview, isValidProviderPoster } from '../src/lib/metadataSanitize.ts';
 import { loadFullLibrary, resolveTitleDetail } from '../src/lib/movieCatalogue.server.ts';
@@ -90,11 +89,7 @@ test('search correctness: Bluey, Peppa Pig, El Chavo, W*A*L*T*E*R, Toy Story', a
   assert.ok(toy1.total >= 1);
 });
 
-test('anime country filter excludes US and genre accuracy holds', () => {
-  const animePool = getCataloguePool({ category: 'anime' });
-  const options = collectFilterOptions(animePool);
-  assert.equal(options.countryOptions.some((c) => c.code === 'US'), false);
-
+test('animated titles carry accurate genres inside Movies', () => {
   const spirited = getMediaItem('movie', 129);
   assert.ok(spirited && spirited.genres.length > 1 && spirited.genres.includes('Animation'));
 
@@ -105,15 +100,13 @@ test('anime country filter excludes US and genre accuracy holds', () => {
   assert.ok(aot && !aot.genres.includes('Horror'));
 });
 
-test('60-title sample audit across Movies, Shows, Anime, Kids, and Full Library', async () => {
-  const movies = getCataloguePool({ category: 'movie' }).slice(0, 15);
-  const shows = getCataloguePool({ category: 'tv' }).slice(0, 15);
-  const anime = getCataloguePool({ category: 'anime' }).slice(0, 10);
-  const kids = [...getKidsCatalogue().movies, ...getKidsCatalogue().shows].slice(0, 10);
+test('55-title sample audit across Movies, Shows, and Full Library', async () => {
+  const movies = getCataloguePool({ category: 'movie' }).slice(0, 20);
+  const shows = getCataloguePool({ category: 'tv' }).slice(0, 20);
   const deepLibrary = (await loadFullLibrary('movie', 25))?.items.slice(0, 10) ?? [];
 
-  const sample = [...movies, ...shows, ...anime, ...kids, ...deepLibrary];
-  assert.ok(sample.length >= 55);
+  const sample = [...movies, ...shows, ...deepLibrary];
+  assert.ok(sample.length >= 45);
 
   let matched = 0;
   let withCast = 0;

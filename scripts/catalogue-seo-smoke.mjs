@@ -4,7 +4,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const browser = await chromium.launch({ headless: true });
 const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
 const origin = 'https://flickadda.duckdns.org';
-const categories = ['/movies', '/shows', '/anime', '/kids'];
+const categories = ['/movies', '/shows'];
 const movie = '/title/movie/693134';
 const show = '/title/tv/2734';
 
@@ -47,15 +47,10 @@ try {
     await page.goto(base + '/profiles?next=%2Fmovies');
     await page.getByRole('button', { name: 'Add profile' }).click();
     await page.getByLabel('Profile name').fill('Family');
-    await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Create profile' }).click();
     await page.locator('.profile-entry-continue').click();
     await page.waitForURL(base + '/movies');
     await page.getByLabel('Profile menu for Family').waitFor();
-    assert.equal(await page.getByRole('link', { name: 'LATEST ADDED' }).count(), 0);
-    await page.goto(base + '/watch/tv/2734');
-    await page.getByText(/External players and their ads are not available/).waitFor();
-    assert.equal(await page.locator('main iframe').count(), 0);
     await page.goto(base + show);
     await page.getByRole('button', { name: 'Save for later' }).waitFor();
     await page.getByLabel('Profile menu for Family').click();
@@ -114,6 +109,19 @@ try {
   }
   await page.goto(base + '/shows?sort=top');
   assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), origin + '/shows');
+
+  // Retired sections must 301 to a live page instead of 404.
+  for (const [from, to] of [
+    ['/anime', '/shows'],
+    ['/anime/anything', '/shows'],
+    ['/kids', '/'],
+    ['/kids/anything', '/'],
+  ]) {
+    const response = await context.request.get(base + from, { maxRedirects: 0 });
+    assert.equal(response.status(), 301, `${from} must 301`);
+    assert.equal(new URL(response.headers()['location'], base).pathname, to, `${from} must land on ${to}`);
+  }
+  console.log('Retired /anime and /kids 301 redirects passed');
   console.log(urls.length + ' unique sitemap URLs, sampled canonicals, robots and structured data passed');
 } finally {
   await browser.close();

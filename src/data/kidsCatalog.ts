@@ -6,10 +6,7 @@ export interface KidsAllowlistEntry {
   title: string;
 }
 
-/**
- * Curated Kids allowlist. Adding a title here is an editorial decision:
- * certification and genre checks still apply on top of membership.
- */
+/** Editorial allowlist; certification and genre checks still apply. */
 export const KIDS_ALLOWLIST: KidsAllowlistEntry[] = [
   { type: 'movie', id: 862, title: 'Toy Story' },
   { type: 'movie', id: 354912, title: 'Coco' },
@@ -41,13 +38,12 @@ export const KIDS_ALLOWED_KEYS: ReadonlySet<string> = new Set(
   KIDS_ALLOWLIST.map(({ type, id }) => `${type}:${id}`)
 );
 
-/** Titles that must never enter Kids, regardless of certification. */
 export const KIDS_BLOCKED_TITLES: readonly string[] = [
-  'wwe raw',
-  'coronation street',
-  'eastenders',
-  'jeopardy',
-  'naruto shippuden',
+  'WWE Raw',
+  'Coronation Street',
+  'EastEnders',
+  'Jeopardy!',
+  'Naruto Shippūden',
 ];
 
 export const KIDS_BLOCKED_KEYS: ReadonlySet<string> = new Set([
@@ -67,19 +63,6 @@ export const KIDS_TV_CERTIFICATIONS: ReadonlySet<string> = new Set([
   'TV-PG',
 ]);
 
-export const KIDS_INELIGIBLE_CERTIFICATIONS: ReadonlySet<string> = new Set([
-  '',
-  'NR',
-  'UR',
-  'UNRATED',
-  'NOT RATED',
-  'TV-MA',
-  'R',
-  'NC-17',
-  'PG-13',
-]);
-
-/** Genres that make a title unsuitable for the Kids catalogue. */
 export const KIDS_BLOCKED_GENRES: ReadonlySet<string> = new Set([
   'soap',
   'reality',
@@ -94,7 +77,6 @@ export const KIDS_BLOCKED_GENRES: ReadonlySet<string> = new Set([
   'erotic',
 ]);
 
-/** At least one explicitly child-appropriate genre is required. */
 export const KIDS_ALLOWED_GENRES: ReadonlySet<string> = new Set([
   'animation',
   'family',
@@ -102,6 +84,7 @@ export const KIDS_ALLOWED_GENRES: ReadonlySet<string> = new Set([
   'comedy',
   'adventure',
   'fantasy',
+  'music',
   'musical',
   'science fiction',
   'sci fi fantasy',

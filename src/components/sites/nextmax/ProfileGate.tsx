@@ -10,7 +10,6 @@ import {
   ArrowForwardIcon,
   CheckIcon,
   ChevronDownIcon,
-  SmileyIcon,
 } from './icons';
 import { useProfile } from './ProfileProvider';
 
@@ -51,7 +50,6 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newIsKids, setNewIsKids] = useState(false);
 
   const [showGallery, setShowGallery] = useState(false);
   const [galleryFilter, setGalleryFilter] =
@@ -93,11 +91,9 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
     if (!newName.trim()) return;
     addProfile({
       name: newName,
-      isKids: newIsKids,
       avatarStyle: activeProfile.avatarStyle,
     });
     setNewName('');
-    setNewIsKids(false);
     setShowCreate(false);
   };
 
@@ -168,9 +164,6 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
                   )}
                 </span>
                 <span className="profile-entry-card-name">{profile.name}</span>
-                {profile.isKids && (
-                  <span className="profile-kids-tag">Kids</span>
-                )}
               </button>
             );
           })}
@@ -208,23 +201,6 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
                 CREATE PROFILE
               </button>
             </div>
-
-            <label className="profile-entry-kids">
-              <input
-                type="checkbox"
-                checked={newIsKids}
-                onChange={(e) => setNewIsKids(e.target.checked)}
-                style={{ marginTop: 3, accentColor: 'var(--accent)' }}
-              />
-              <SmileyIcon size={20} style={{ flexShrink: 0, marginTop: 1 }} />
-              <div className="profile-entry-kids-text">
-                <strong>Kids profile</strong>
-                <span>
-                  Only certified G/PG films and TV-Y through TV-PG titles are
-                  shown.
-                </span>
-              </div>
-            </label>
           </form>
         )}
 
@@ -339,8 +315,8 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
         )}
 
         <p className="profile-entry-footnote">
-          Kids profiles filter out mature titles using age certifications and genre
-          checks. These filters are not a guarantee of suitability.
+          Profiles keep separate watchlists, ratings and playback progress on this
+          account.
         </p>
       </section>
     </div>

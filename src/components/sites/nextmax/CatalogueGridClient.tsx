@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
 import { getCardDateLabel } from '@/lib/titleAvailability';
-import { syncProfileCookies } from '@/lib/profileStorage';
+import { isAnimeItem } from '@/lib/classification';
 import { weightedRating } from '@/lib/ranking';
 import {
   TV_RUNTIME_BUCKETS,
@@ -20,10 +20,9 @@ import { FilterBar } from './FilterBar';
 import { MediaImage } from './MediaImage';
 import { Pagination } from './Pagination';
 import { TitleCardLink } from './TitleCardLink';
-import { useProfile } from './ProfileProvider';
 import { formatRatingLabel } from './ratingLabel';
 
-export type CatalogueCategory = 'movie' | 'tv' | 'anime';
+export type CatalogueCategory = 'movie' | 'tv' | 'anime' | 'kids';
 
 export type ListingSort = CatalogueSort | 'library';
 
@@ -62,9 +61,15 @@ const CATEGORY_META: Record<
   },
   anime: {
     heading: 'Anime',
-    intro: 'Browse anime films and series across the catalogue.',
+    intro: 'Japanese animated films and series, classified consistently across FlickAdda.',
     basePath: '/anime',
     badge: 'ANIME',
+  },
+  kids: {
+    heading: 'Kids',
+    intro: 'A curated allowlist with certification and family-safe genre checks. Unknown and unrated titles are excluded.',
+    basePath: '/kids',
+    badge: 'KIDS',
   },
 };
 
@@ -72,7 +77,7 @@ const PAGE_SIZE = 20;
 
 function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
   if (forcedBadge) return forcedBadge;
-  if (item.isAnime) return 'ANIME';
+  if (isAnimeItem(item)) return 'ANIME';
   if (item.type === 'tv' && item.id === 111110) return 'LIVE ACTION';
   return item.type === 'tv' ? 'SERIES' : 'FILM';
 }
@@ -149,7 +154,7 @@ export function CatalogueGridClient({
   paged,
   options,
   filters,
-  initialKidsMode,
+  languageDiscovery,
 }: {
   category: CatalogueCategory;
   sorts: SortOption[];
@@ -160,22 +165,11 @@ export function CatalogueGridClient({
   paged: PagedItems;
   options: FilterOptions;
   filters: CatalogueFilterState;
-  initialKidsMode: boolean;
+  languageDiscovery?: Array<{ code: string; label: string; count: number }>;
 }) {
-  const { activeProfile, hydrated } = useProfile();
-  const kidsOnly = hydrated ? Boolean(activeProfile.isKids) : initialKidsMode;
   const meta = CATEGORY_META[category];
   const router = useRouter();
   const lastRefreshAt = useRef(0);
-  const refreshedMode = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    if (!hydrated || kidsOnly === initialKidsMode) return;
-    if (refreshedMode.current === kidsOnly) return;
-    refreshedMode.current = kidsOnly;
-    syncProfileCookies(activeProfile);
-    router.refresh();
-  }, [hydrated, kidsOnly, initialKidsMode, activeProfile, router]);
 
   useEffect(() => {
     if (!providerView) return;
@@ -238,13 +232,33 @@ export function CatalogueGridClient({
           : SORT_INTROS[activeSort]}
       </p>
 
+      {languageDiscovery && languageDiscovery.length > 0 && (
+        <section className="language-discovery" aria-labelledby="indian-cinema-title">
+          <div className="language-discovery-head">
+            <h2 id="indian-cinema-title">Indian cinema</h2>
+            <span>Browse by original language</span>
+          </div>
+          <div className="language-discovery-links">
+            {languageDiscovery.map((entry) => (
+              <Link
+                key={entry.code}
+                href={`/movies?sort=popular&language=${entry.code}`}
+                className="sort-pill"
+              >
+                {entry.label} <span>{entry.count}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {!providerView && (
         <FilterBar
           basePath={meta.basePath}
           filters={filters}
           options={options}
           resultCount={paged.totalItems ?? paged.items.length}
-          scopeLabel={category !== 'anime' ? 'Curated catalogue (use Full Library for all titles)' : undefined}
+          scopeLabel="Curated catalogue (use Full Library for all titles)"
           runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
           preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
         />
@@ -286,96 +300,6 @@ export function CatalogueGridClient({
           extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
         />
       )}
-    </>
-  );
-}
-
-export function KidsCatalogueClient({
-  paged,
-  options,
-  filters,
-}: {
-  paged: PagedItems;
-  options: FilterOptions;
-  filters: CatalogueFilterState;
-}) {
-  const basePath = '/kids';
-  const movies = paged.items.filter((item) => item.type === 'movie');
-  const shows = paged.items.filter((item) => item.type === 'tv');
-
-  return (
-    <>
-      <div className="page-head">
-        <div>
-          <p className="eyebrow">FLICKADDA · KIDS</p>
-          <h1>Kids</h1>
-        </div>
-
-        <Link href="/profiles" className="sort-pill">
-          SWITCH PROFILE
-        </Link>
-      </div>
-
-      <p className="page-intro">
-        Family-friendly movies and shows rated G/PG or TV-Y through TV-PG with
-        family-safe genres. Mature and unrated titles are excluded.
-      </p>
-
-      <FilterBar
-        basePath={basePath}
-        filters={filters}
-        options={options}
-        resultCount={paged.totalItems ?? paged.items.length}
-      />
-
-      {paged.items.length === 0 && (
-        <EmptyState
-          title="No Kids titles match these filters"
-          description="Clear the filters to see every family title in the catalogue."
-          action={{ href: basePath, label: 'Clear filters' }}
-        />
-      )}
-
-      {movies.length > 0 && (
-        <section aria-labelledby="kids-movies-heading" className="kids-section">
-          <h2 id="kids-movies-heading">Movies</h2>
-          <div className="grid">
-            {movies.map((item, index) => (
-              <PosterGridCard
-                key={`movie-${item.id}`}
-                item={item}
-                badgeLabel="FILM"
-                loading={index < 8 ? 'eager' : 'lazy'}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {shows.length > 0 && (
-        <section aria-labelledby="kids-shows-heading" className="kids-section">
-          <h2 id="kids-shows-heading">Shows</h2>
-          <div className="grid">
-            {shows.map((item, index) => (
-              <PosterGridCard
-                key={`tv-${item.id}`}
-                item={item}
-                badgeLabel="SERIES"
-                loading={movies.length === 0 && index < 8 ? 'eager' : 'lazy'}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <Pagination
-        basePath={basePath}
-        filters={filters}
-        page={paged.page}
-        totalPages={paged.totalPages}
-        totalItems={paged.totalItems}
-        pageSize={PAGE_SIZE}
-      />
     </>
   );
 }

@@ -1,13 +1,10 @@
-import { cookies } from 'next/headers';
 import type { HomeHeroSlide } from '@/components/sites/nextmax/HeroCarousel';
 import { HomeCatalogue } from '@/components/sites/nextmax/HomeCatalogue';
 import { formatRatingLabel } from '@/components/sites/nextmax/ratingLabel';
 import { buildHomeShelves, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { HERO_SLIDES } from '@/data/heroSlides';
 import { isCataloguePublished, latestMetadataGaps } from '@/lib/catalogueFilters';
-import { isKidsEligible } from '@/lib/classification';
 import { titleKey } from '@/lib/homeRails';
-import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
 import {
@@ -23,12 +20,10 @@ export const metadata = publicMetadata(
 );
 
 export default async function HomePage() {
-  const kidsMode = (await cookies()).get(PROFILE_MODE_COOKIE)?.value === 'kids';
-
   const today = new Date().toISOString().slice(0, 10);
   const slides = HERO_SLIDES.flatMap<HomeHeroSlide>((slide) => {
     const raw = getMediaItem(slide.type, slide.id);
-    if (!raw || (kidsMode && !isKidsEligible(raw))) return [];
+    if (!raw) return [];
     const item = withCanonicalDisplayMetadata(raw, today);
     return [{
       item,
@@ -47,7 +42,7 @@ export default async function HomePage() {
 
   const latestItems = [];
   const seen = new Set(heroKeys);
-  for (const raw of getCataloguePool({ category: 'movie', sort: 'latest', kidsOnly: kidsMode })) {
+  for (const raw of getCataloguePool({ category: 'movie', sort: 'latest' })) {
     if (!isCataloguePublished(raw)) continue;
     if (!isUpcomingItem(raw, today) && latestMetadataGaps(raw).length > 0) continue;
     const key = titleKey(raw);
@@ -60,7 +55,7 @@ export default async function HomePage() {
   const reservedKeys = new Set(heroKeys);
   latestItems.forEach((item) => reservedKeys.add(titleKey(item)));
 
-  const shelves = buildHomeShelves({ kidsOnly: kidsMode, reservedKeys }).map((section) => ({
+  const shelves = buildHomeShelves({ reservedKeys }).map((section) => ({
     ...section,
     title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
     items: section.items.map((item) => withCanonicalDisplayMetadata(item, today)),
@@ -70,7 +65,6 @@ export default async function HomePage() {
     <>
       <JsonLd data={{ '@type': 'WebSite', name: 'FlickAdda', url: SITE_ORIGIN + '/' }} />
       <HomeCatalogue
-        initialKidsMode={kidsMode}
         slides={slides}
         latestItems={latestItems}
         shelves={shelves}

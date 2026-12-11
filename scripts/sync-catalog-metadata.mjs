@@ -163,7 +163,6 @@ async function enrichItem(item) {
       }
       if ((!item.genres || item.genres.length <= 1) && Array.isArray(meta.genres) && meta.genres.length > 0) {
         const genres = canonicalGenreList(meta.genres.filter((g) => typeof g === 'string'));
-        if (item.isAnime && !genres.includes('Animation')) genres.unshift('Animation');
         if (genres.length > item.genres.length) incoming.genres = genres;
       }
       if (!item.overview && typeof meta.description === 'string') {
@@ -180,7 +179,7 @@ async function enrichItem(item) {
         const cc = normalizeCountryName(meta.country);
         if (cc) incoming.country = cc;
       }
-      if (!item.isAnime && !(CAST_BY_TITLE_KEY[key]?.length > 0) && Array.isArray(meta.cast) && meta.cast.length > 0) {
+      if (!(CAST_BY_TITLE_KEY[key]?.length > 0) && Array.isArray(meta.cast) && meta.cast.length > 0) {
         const cast = meta.cast
           .filter((n) => typeof n === 'string' && n.trim().length > 0)
           .slice(0, 12)

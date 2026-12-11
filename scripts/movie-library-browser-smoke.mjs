@@ -8,17 +8,10 @@ const browser = await chromium.launch(packaged
   : { headless: true });
 const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
 
-async function start(page, isKids = false) {
-  await page.addInitScript((kids) => {
+async function start(page) {
+  await page.addInitScript(() => {
     sessionStorage.setItem('flickadda:profile-session:v1', '1');
-    if (kids) {
-      localStorage.setItem('flickadda:active-profile:v1', 'kid');
-      localStorage.setItem('flickadda:profiles:v1', JSON.stringify([{
-        id: 'kid', name: 'Kids test', avatarSeed: 'kid', avatarStyle: 'lorelei', isKids: true,
-        preferences: { locale: 'en-US' },
-      }]));
-    }
-  }, isKids);
+  });
 }
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 868 } });
@@ -63,18 +56,6 @@ try {
   assert.ok(await savedPage.locator('.grid .poster').count() > 0);
   console.log('Refresh outage retains a usable movie list');
   await offline.close();
-
-  const kidsContext = await browser.newContext();
-  const kidsPage = await kidsContext.newPage();
-  await start(kidsPage, true);
-  let called = false;
-  kidsPage.on('request', r => { if (r.url().includes('/api/movies/latest')) called = true; });
-  await kidsPage.goto(base + '/movies?sort=latest');
-  await kidsPage.getByRole('link', { name: 'LATEST ADDED' }).waitFor({ state: 'hidden' });
-  assert.equal(called, false);
-  assert.ok(await kidsPage.locator('.grid .poster').count() > 0);
-  console.log('Kids profile cannot fetch live listings, including via a direct Latest Added URL');
-  await kidsContext.close();
 } finally {
   await browser.close();
 }

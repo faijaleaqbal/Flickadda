@@ -39,7 +39,6 @@ function add(source, item, reference, context = item) {
 const catalogueFile = 'src/data/catalog.ts';
 const generatedFile = 'src/data/catalogExtra.generated.ts';
 const detailsFile = 'src/data/catalogDetails.ts';
-const kidsFile = 'src/data/kidsCatalog.ts';
 const ingestionFile = 'scripts/ingest-catalog.mjs';
 const base = literal(catalogueFile, 'BASE_CATALOG');
 const extra = literal(generatedFile, 'EXTRA_CATALOG');
@@ -51,7 +50,7 @@ function addReference(file, label, item) {
 
 base.forEach((item, index) => add(catalogueFile, item, `BASE_CATALOG[${index}]`));
 extra.forEach((item, index) => add(generatedFile, item, `EXTRA_CATALOG[${index}]`));
-for (const [file, name] of [['src/data/heroSlides.ts', 'HERO_SLIDES'], [kidsFile, 'KIDS_ALLOWLIST']]) {
+for (const [file, name] of [['src/data/heroSlides.ts', 'HERO_SLIDES']]) {
   literal(file, name).forEach((item, index) => addReference(file, `${name}[${index}]`, item));
 }
 
@@ -60,9 +59,6 @@ function idReference(file, label, typedId) {
   addReference(file, label, { type, id: Number(id) });
 }
 
-for (const match of read(kidsFile).matchAll(/'(tv|movie):([0-9]+)'/g)) {
-  idReference(kidsFile, 'KIDS_BLOCKED_KEYS', match[0].slice(1, -1));
-}
 const shelfSource = read(catalogueFile);
 const shelfStart = shelfSource.indexOf('const RAW_HOME_SHELVES');
 const shelfEnd = shelfSource.indexOf('export const HOME_SHELVES', shelfStart);
