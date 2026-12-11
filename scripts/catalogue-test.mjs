@@ -4,6 +4,7 @@ import {
   ALL_MEDIA_ITEMS,
   buildHomeShelves,
   getCataloguePage,
+  getCataloguePool,
   getKidsCatalogue,
   getLibrarySummary,
   getMediaItem,
@@ -13,7 +14,6 @@ import {
   searchCatalogue,
 } from '../src/data/catalog.ts';
 import {
-  dedupeKidsItems,
   isAnimeItem,
   isGeneralTv,
   isKidsEligible,
@@ -46,7 +46,6 @@ import {
   parseFilters,
 } from '../src/lib/catalogueFilters.ts';
 import { getUnifiedSeasons, resolveEpisodeRuntime } from '../src/data/catalogDetails.ts';
-import { dedupeHomeShelves } from '../src/lib/homeRails.ts';
 import { LEGAL_PAGES } from '../src/data/legal.ts';
 import { normalizeLiveMovie } from '../src/lib/liveMovies.ts';
 import {
@@ -56,40 +55,51 @@ import {
 } from '../src/lib/ranking.ts';
 import { parseTitleSegment, slugifyTitle, titlePath } from '../src/lib/slug.ts';
 
-const KIDS_BLOCKED = ['WWE Raw', 'Coronation Street', 'EastEnders', 'Jeopardy!', 'Naruto Shippūden'];
-
-test('Kids default-denies the blocked titles even when their certification is TV-PG/TV-G', () => {
-  const kids = getKidsCatalogue();
-  const keys = new Set([...kids.movies, ...kids.shows].map(({ type, id }) => `${type}:${id}`));
-  for (const title of KIDS_BLOCKED) {
-    const item = ALL_MEDIA_ITEMS.find((entry) => entry.title === title);
-    assert.ok(item, `${title} should exist in the catalogue fixture`);
-    assert.equal(item.isKids, false, `${title} must not be flagged as Kids`);
-    assert.equal(isKidsEligible(item), false, `${title} must fail the Kids allowlist`);
-    assert.equal(keys.has(`${item.type}:${item.id}`), false, `${title} must not be listed in Kids`);
+test('every catalogue title has exactly one primary Movies, Shows or Anime category', () => {
+  const summary = getLibrarySummary();
+  assert.equal(summary.movies + summary.shows + summary.anime, summary.total);
+  for (const item of ALL_MEDIA_ITEMS) {
+    const matches = ['movie', 'tv', 'anime'].filter((category) => matchesCategory(item, category));
+    assert.equal(matches.length, 1, `${item.title} matched ${matches.join(', ') || 'no primary category'}`);
+    if (isAnimeItem(item)) {
+      assert.equal(matches[0], 'anime', `${item.title} must be classified as Anime`);
+      assert.equal(matchesCategory(item, item.type), false, `${item.title} must not leak into general ${item.type}`);
+    } else {
+      assert.equal(matches[0], item.type, `${item.title} must match its media type`);
+    }
   }
 });
 
-test('Kids defaults to deny for unrated, non-allowlisted and genre-blocked titles', () => {
-  const inception = getMediaItem('movie', 27205);
-  assert.ok(inception);
-  assert.equal(inception.certification, '');
-  assert.equal(isKidsEligible(inception), false);
+test('anime films and series use shared classification without general TV leakage', () => {
+  const demonSlayer = getMediaItem('movie', 635302);
+  assert.ok(demonSlayer);
+  assert.equal(matchesCategory(demonSlayer, 'anime'), true);
+  assert.equal(matchesCategory(demonSlayer, 'movie'), false);
+  assert.ok(getCataloguePool({ category: 'anime' }).some((item) => item.id === 635302));
 
-  const unlistedFamilyShow = ALL_MEDIA_ITEMS.find((item) => item.title === 'Pride and Prejudice');
-  assert.ok(unlistedFamilyShow);
-  assert.equal(isKidsEligible(unlistedFamilyShow), false);
+  const frieren = getMediaItem('tv', 209867);
+  assert.ok(frieren);
+  assert.equal(matchesCategory(frieren, 'anime'), true);
+  assert.equal(matchesCategory(frieren, 'tv'), false);
+  assert.ok(getCataloguePool({ category: 'anime' }).some((item) => item.id === 209867));
 
-  const soap = ALL_MEDIA_ITEMS.find((item) => item.title === 'Coronation Street');
-  assert.ok(soap);
-  assert.equal(isKidsEligible(soap), false);
+  const toyStory = getMediaItem('movie', 862);
+  assert.ok(toyStory);
+  assert.equal(isAnimeItem(toyStory), false);
+  assert.equal(matchesCategory(toyStory, 'movie'), true);
+
+  const bluey = getMediaItem('tv', 82728);
+  assert.ok(bluey);
+  assert.equal(isAnimeItem(bluey), false);
+  assert.equal(matchesCategory(bluey, 'tv'), true);
 });
 
-test('library pagination is no longer capped at Movies 3, Shows 6 or Anime 2 pages', () => {
+test('library pagination reflects the full Movies, Shows and Anime counts', () => {
   const summary = getLibrarySummary();
   assert.ok(summary.movies > 60, `movies=${summary.movies}`);
   assert.ok(summary.shows > 120, `shows=${summary.shows}`);
   assert.ok(summary.anime > 40, `anime=${summary.anime}`);
+  assert.ok(summary.kids > 0, `kids=${summary.kids}`);
 
   assert.ok(getCataloguePage({ category: 'movie' }).totalPages > 3);
   assert.ok(getCataloguePage({ category: 'tv' }).totalPages > 6);
@@ -178,30 +188,23 @@ test('home rails dedupe by media type and ID and reserve hero titles', () => {
   }
 });
 
-test('anime never leaks into general TV rails and anime films classify into Anime', () => {
-  for (const item of ALL_MEDIA_ITEMS) {
-    if (matchesCategory(item, 'tv')) {
-      assert.equal(isAnimeItem(item), false, `${item.title} leaked into TV`);
-      assert.equal(isGeneralTv(item), true);
-    }
-    if (isAnimeItem(item)) {
-      assert.equal(matchesCategory(item, 'anime'), true);
+test('home rails keep anime out of general TV and include anime films in the Anime rail', () => {
+  const animeShelf = HOME_SHELVES.find((section) => section.id === 'anime');
+  assert.ok(animeShelf, 'Home must include an Anime rail');
+  assert.ok(animeShelf.items.length > 0);
+  assert.ok(animeShelf.items.every(isAnimeItem));
+  assert.ok(animeShelf.items.some((item) => item.type === 'movie'), 'Anime rail must include films');
+
+  for (const section of HOME_SHELVES) {
+    if (section.id === 'anime') continue;
+    assert.ok(section.items.every((item) => !isAnimeItem(item)), `${section.id} contains an anime title`);
+    if (/shows|on-the-air/.test(section.id)) {
+      assert.ok(section.items.every(isGeneralTv), `${section.id} must contain only general TV`);
     }
   }
 
-  const animeFilm = getMediaItem('movie', 1311031);
-  assert.ok(animeFilm);
-  assert.equal(isAnimeItem(animeFilm), true);
-  assert.equal(matchesCategory(animeFilm, 'anime'), true);
-  assert.equal(matchesCategory(animeFilm, 'movie'), false);
-
-  const animePage = searchCatalogue('Demon Slayer', { type: 'anime' });
-  assert.ok(animePage.items.some((item) => item.id === 1311031));
-
-  const generalTvRail = HOME_SHELVES.filter((section) =>
-    /shows|on-the-air/.test(section.id)
-  ).flatMap((section) => section.items);
-  assert.equal(generalTvRail.some((item) => isAnimeItem(item)), false);
+  const demonSlayer = searchCatalogue('Demon Slayer', { type: 'anime' });
+  assert.ok(demonSlayer.items.some((item) => item.id === 635302 && item.type === 'movie'));
 });
 
 test('Top Rated uses weighted votes, excludes upcoming titles and has stable tie-breakers', () => {
@@ -246,12 +249,11 @@ test('search supports fuzzy matches, autocomplete and did-you-mean', () => {
   assert.equal(suggestions.didYouMean, null);
 });
 
-test('live listing rows do not invent overviews or Kids eligibility', () => {
+test('live listing rows do not invent overviews or eligibility flags', () => {
   const item = normalizeLiveMovie({ tmdb_id: '27205', title: 'Inception 2010', imdb_rating: '8.8' });
   assert.ok(item);
   assert.equal(item.overview, '');
   assert.equal(item.certification, '');
-  assert.equal(item.isKids, false);
   assert.equal(item.voteCount, 0);
   assert.equal(getDisplayRating(item), 8.8);
 });
@@ -339,13 +341,6 @@ test('Top Rated TV rail follows deterministic weighted ranking and preserves lib
     expectedTopTv.map((item) => item.id)
   );
   assert.deepEqual([...tvShelf.items].sort(compareTopRated), tvShelf.items);
-
-  // Kids mode backfill also stays strictly weighted-ranked for Top Rated TV.
-  const kidsShelves = dedupeHomeShelves(HOME_SHELVES, ALL_MEDIA_ITEMS, { kidsOnly: true });
-  const kidsTopTv = kidsShelves.find((section) => section.id === 'top-rated-shows');
-  if (kidsTopTv) {
-    assert.deepEqual([...kidsTopTv.items].sort(compareTopRated), kidsTopTv.items);
-  }
 });
 
 test('Breaking Bad episode runtime, Inception vote formatting, and sitemap lastModified dates are polished', () => {
@@ -353,10 +348,11 @@ test('Breaking Bad episode runtime, Inception vote formatting, and sitemap lastM
   assert.ok(breakingBad);
   assert.equal(breakingBad.runtime, 47);
   const unifiedSeasons = getUnifiedSeasons(breakingBad);
+  assert.equal(unifiedSeasons[0].episodes[0].runtime, 58);
   for (const season of unifiedSeasons) {
     for (const episode of season.episodes) {
-      assert.equal(episode.runtime, null);
-      assert.equal(resolveEpisodeRuntime(breakingBad, episode), null);
+      assert.equal(resolveEpisodeRuntime(breakingBad, episode), episode.runtime);
+      assert.equal(resolveEpisodeRuntime(breakingBad, { ...episode, runtime: null }), null);
     }
   }
 
@@ -486,21 +482,41 @@ test('unenriched shells are rejected from publication and 1920s/1940s decades fi
   assert.ok(filtered1940s.some((item) => item.title === '1940s Classic Fixture'));
 });
 
-test('Kids curation deduplicates Doraemon and blocks non-allowlisted anime overlap', () => {
-  const kids = getKidsCatalogue();
-  const kidsTitles = new Set([...kids.movies, ...kids.shows].map((item) => item.title));
-  for (const expected of ['Bluey', 'Peppa Pig', 'Toy Story', 'Coco']) {
-    assert.ok(kidsTitles.has(expected), `Kids must include ${expected}`);
+test('family titles use the curated Kids allowlist while Japanese animation stays in Anime', () => {
+  for (const title of ['Bluey', 'Toy Story', 'Coco', 'Doraemon']) {
+    const item = ALL_MEDIA_ITEMS.find((entry) => entry.title === title);
+    assert.ok(item, `${title} must stay in the catalogue`);
+    assert.equal(isKidsEligible(item), true, `${title} must be allowlisted for Kids`);
   }
-  const doraemons = [...kids.movies, ...kids.shows].filter((item) =>
-    item.title.toLowerCase().includes('doraemon')
-  );
-  assert.equal(doraemons.length, 1);
-  assert.equal(doraemons[0].id, 65733);
+  const bluey = ALL_MEDIA_ITEMS.find((item) => item.title === 'Bluey');
+  assert.equal(matchesCategory(bluey, 'tv'), true);
+  const toyStory = ALL_MEDIA_ITEMS.find((item) => item.title === 'Toy Story');
+  assert.equal(matchesCategory(toyStory, 'movie'), true);
 
-  const deduped = dedupeKidsItems([
-    { type: 'tv', id: 57911, title: 'Doraemon (1979)' },
-    { type: 'tv', id: 65733, title: 'Doraemon' },
-  ]);
-  assert.deepEqual(deduped.map((item) => item.id), [65733]);
+  const doraemon = ALL_MEDIA_ITEMS.find((item) => item.id === 65733);
+  assert.ok(doraemon);
+  assert.equal(matchesCategory(doraemon, 'anime'), true);
+  assert.equal(matchesCategory(doraemon, 'tv'), false);
+});
+
+test('Kids default-denies blocked, unknown, unrated and non-allowlisted titles', () => {
+  const blocked = ['WWE Raw', 'Coronation Street', 'EastEnders', 'Jeopardy!', 'Naruto Shippūden'];
+  const kids = getKidsCatalogue();
+  const kidsKeys = new Set([...kids.movies, ...kids.shows].map((item) => `${item.type}:${item.id}`));
+  for (const title of blocked) {
+    const item = ALL_MEDIA_ITEMS.find((entry) => entry.title === title);
+    assert.ok(item, `${title} fixture must exist`);
+    assert.equal(isKidsEligible(item), false, `${title} must be blocked`);
+    assert.equal(matchesCategory(item, 'kids'), false, `${title} must not match Kids`);
+    assert.equal(kidsKeys.has(`${item.type}:${item.id}`), false, `${title} must not be listed in Kids`);
+    assert.equal(searchCatalogue(title, { type: 'kids' }).total, 0, `${title} must not appear in Kids search`);
+  }
+
+  const inception = getMediaItem('movie', 27205);
+  assert.ok(inception);
+  assert.equal(isKidsEligible({ ...inception, certification: 'PG', genres: ['Family'] }), false);
+  const toyStory = getMediaItem('movie', 862);
+  assert.ok(toyStory);
+  assert.equal(isKidsEligible({ ...toyStory, certification: '' }), false);
+  assert.equal(isKidsEligible({ ...toyStory, genres: ['Horror'] }), false);
 });

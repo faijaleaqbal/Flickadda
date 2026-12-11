@@ -14,7 +14,7 @@ export function SiteFooter() {
               height={56}
             />
             <p>
-              A catalogue of films, series and anime. Open any poster for
+              A catalogue of films and series. Open any poster for
               the full record, then play it in a third-party player.
             </p>
           </div>
@@ -31,6 +31,9 @@ export function SiteFooter() {
                 </li>
                 <li>
                   <Link href="/anime">Anime</Link>
+                </li>
+                <li>
+                  <Link href="/kids">Kids</Link>
                 </li>
                 <li>
                   <Link href="/my-list">My List</Link>

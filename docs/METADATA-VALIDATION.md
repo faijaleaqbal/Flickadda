@@ -143,7 +143,7 @@ compare a provider show's season numbers and episode totals against each other.
 - `duplicate_provider_id` - the same provider id in both seed files.
 - `duplicate_title_year` - the same title and year stored twice.
 - `sequel_misfiled_year` - a sequel filed under the original's year, for example
-  Criminal Minds: Evolution stored as the 2005 original.
+  a later franchise instalment stored under the first film's release year.
 
 ## Tiers
 

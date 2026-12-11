@@ -262,7 +262,7 @@ async function runSlow3gAudit(browser) {
 
   const t0 = performance.now();
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.getByRole('heading', { name: 'Explore movies, TV shows and anime' }).waitFor({ timeout: 30000 });
+  await page.getByRole('heading', { name: 'Explore movies and TV shows' }).waitFor({ timeout: 30000 });
   const homeMs = Number((performance.now() - t0).toFixed(1));
 
   const t1 = performance.now();
@@ -280,31 +280,28 @@ async function runSlow3gAudit(browser) {
   };
 }
 
-async function runKidsWatchCheck(browser) {
+async function runSecondProfileWatchCheck(browser) {
   const { context, page, consoleErrors, pageErrors, failedSameOrigin } =
     await createAuthenticatedContext(browser, { viewport: { width: 1280, height: 720 } });
 
-  // Register a throwaway account (non-guest) so Kids profile creation & persistence can be tested
+  // Register a throwaway account (non-guest) so secondary profile playback can be verified
   const regRes = await context.request.post(`${BASE}/api/auth/password`, {
     headers: { Origin: BASE, 'x-flickadda-login': '1', 'Content-Type': 'application/json' },
-    data: { mode: 'register', email: `qa_kids_${Date.now().toString(36)}@gmail.com`, password: 'qa_password_123' },
+    data: { mode: 'register', email: `qa_profile_${Date.now().toString(36)}@gmail.com`, password: 'qa_password_123' },
   });
   assert.equal(regRes.status(), 200, `Password register failed with ${regRes.status()}`);
 
   await page.goto(`${BASE}/profiles?next=%2Fwatch%2Fmovie%2F693134`, { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Add profile' }).click();
-  await page.getByLabel('Profile name').fill('Kids QA');
-  await page.getByRole('checkbox').check();
+  await page.getByLabel('Profile name').fill('Profile two');
   await page.getByRole('button', { name: 'Create profile' }).click();
   await page.locator('.profile-entry-continue').click();
   await page.waitForURL('**/watch/movie/693134');
-  await page.getByText('External players and their ads are not available in Kids profiles.').waitFor();
-  const iframeCount = await page.locator('main iframe').count();
+  await page.getByRole('group', { name: 'Stream providers' }).waitFor();
   const providerGroupCount = await page.getByRole('group', { name: 'Stream providers' }).count();
-  assert.equal(iframeCount, 0);
-  assert.equal(providerGroupCount, 0);
+  assert.equal(providerGroupCount, 1);
   await context.close();
-  return { kidsBlocked: true, iframeCount, providerGroupCount, consoleErrors, pageErrors, failedSameOrigin };
+  return { secondaryProfileReady: true, providerGroupCount, consoleErrors, pageErrors, failedSameOrigin };
 }
 
 async function main() {
@@ -317,16 +314,16 @@ async function main() {
       hasTouch: true,
     });
     const slow3g = await runSlow3gAudit(browser);
-    const kidsWatch = await runKidsWatchCheck(browser);
+    const secondProfile = await runSecondProfileWatchCheck(browser);
 
-    const summary = { baseUrl: BASE, desktop, mobile, slow3g, kidsWatch };
+    const summary = { baseUrl: BASE, desktop, mobile, slow3g, secondProfile };
     console.log(JSON.stringify(summary, null, 2));
 
     const allErrors = [
       ...desktop.pageErrors,
       ...mobile.pageErrors,
       ...slow3g.pageErrors,
-      ...kidsWatch.pageErrors,
+      ...secondProfile.pageErrors,
     ];
     assert.equal(allErrors.length, 0, `Page errors detected: ${JSON.stringify(allErrors)}`);
     assert.equal(desktop.failedSameOrigin.length, 0);

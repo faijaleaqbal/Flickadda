@@ -1,19 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
 import {
   ContinueWatching,
   HeroCarousel,
   SiteFooter,
   SiteHeader,
   WatchShelf,
-  useProfile,
   type HomeHeroSlide,
 } from '@/components/sites/nextmax';
 import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
-import { syncProfileCookies } from '@/lib/profileStorage';
 import type { MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
@@ -22,37 +18,18 @@ const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
 };
 
 interface HomeCatalogueProps {
-  initialKidsMode: boolean;
   slides: HomeHeroSlide[];
   latestItems: MediaItem[];
   shelves: ShelfSection[];
 }
 
-export function HomeCatalogue({
-  initialKidsMode,
-  slides,
-  latestItems,
-  shelves,
-}: HomeCatalogueProps) {
-  const router = useRouter();
-  const { activeProfile, hydrated } = useProfile();
-  const kidsMode = hydrated ? Boolean(activeProfile.isKids) : initialKidsMode;
-  const refreshedMode = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    if (!hydrated || kidsMode === initialKidsMode) return;
-    if (refreshedMode.current === kidsMode) return;
-    refreshedMode.current = kidsMode;
-    syncProfileCookies(activeProfile);
-    router.refresh();
-  }, [hydrated, kidsMode, initialKidsMode, activeProfile, router]);
-
+export function HomeCatalogue({ slides, latestItems, shelves }: HomeCatalogueProps) {
   return (
     <>
       <SiteHeader />
 
       <main className="home-discovery-page">
-        <HeroCarousel key={String(initialKidsMode)} slides={slides} />
+        <HeroCarousel slides={slides} />
 
         <section className="home-discovery" aria-labelledby="find-title">
           <p className="eyebrow">FLICKADDA</p>
@@ -74,8 +51,14 @@ export function HomeCatalogue({
             </div>
           </form>
           <div className="home-discovery-links">
-            <Link href={kidsMode ? '/kids' : '/movies'} className="home-discovery-link">
-              {kidsMode ? 'Browse Kids titles' : 'Browse latest movies'}
+            <Link href="/movies" className="home-discovery-link">
+              Browse latest movies
+            </Link>
+            <Link href="/anime" className="home-discovery-link">
+              Browse anime
+            </Link>
+            <Link href="/kids" className="home-discovery-link">
+              Kids
             </Link>
             <Link href="/calendar" className="home-discovery-link">
               Release calendar
@@ -136,12 +119,6 @@ export function HomeCatalogue({
             <summary>Where are my profiles and watchlists saved?</summary>
             <p>
               In your FlickAdda profile, accessible when you sign in on another device.
-            </p>
-          </details>
-          <details>
-            <summary>What can Kids profiles open?</summary>
-            <p>
-              Saved, age-filtered titles only. External players are unavailable in Kids profiles.
             </p>
           </details>
         </section>

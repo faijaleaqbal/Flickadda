@@ -364,7 +364,7 @@ function buildSeasonsFromCinemetaVideos(
     const season = typeof v.season === 'number' ? v.season : Number(v.season);
     const episode = typeof v.number === 'number' ? v.number : typeof v.episode === 'number' ? v.episode : Number(v.number ?? v.episode);
     if (!Number.isSafeInteger(season) || season < 1 || !Number.isSafeInteger(episode) || episode < 1) continue;
-    const name = typeof v.name === 'string' && v.name.trim() ? v.name.trim() : typeof v.title === 'string' && v.title.trim() ? v.title.trim() : `Episode ${episode}`;
+    const name = typeof v.name === 'string' && v.name.trim() ? v.name.trim() : typeof v.title === 'string' && v.title.trim() ? v.title.trim() : '';
     const rawDate = typeof v.firstAired === 'string' ? v.firstAired : typeof v.released === 'string' ? v.released : '';
     const airDate = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : '';
     const rawOverview = typeof v.overview === 'string' ? v.overview : typeof v.description === 'string' ? v.description : '';
@@ -420,7 +420,6 @@ function applyCinemetaMetadata(
   if (detail.genres.length === 0) {
     const rawGenres = Array.isArray(meta.genres) ? meta.genres : Array.isArray(meta.genre) ? meta.genre : [];
     const normalized = canonicalGenreList(rawGenres.filter((g): g is string => typeof g === 'string'));
-    if (detail.isAnime && !normalized.includes('Animation')) normalized.unshift('Animation');
     detail.genres = normalized;
   }
   if (detail.runtime === null && !upcoming) {

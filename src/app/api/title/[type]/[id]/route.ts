@@ -25,8 +25,6 @@ function compactTitleDetail(detail: TitleDetail, includeEpisodes: boolean) {
     backdropPath: detail.backdropPath,
     logoPath: detail.logoPath,
     ambientColor: detail.ambientColor,
-    isAnime: detail.isAnime,
-    isKids: detail.isKids,
     trailerKey: detail.trailerKey,
     cast: detail.cast,
     directors: detail.directors,

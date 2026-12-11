@@ -82,8 +82,6 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
     backdropPath: null,
     logoPath: null,
     ambientColor: '#7c3aed',
-    isAnime: false,
-    isKids: false,
     trailerKey: null,
     shelves: [],
   };
@@ -148,7 +146,7 @@ export function normalizeLiveMovieDetail(input: unknown, id: number, type: Media
         : [...new Set([first, last])];
       seasons.push({ seasonNumber: number, name: `Season ${number}`, episodeCount: count, airDate: '',
         episodes: numbers.map(n => ({ id: n, seasonNumber: number, episodeNumber: n,
-          name: `Episode ${n}`, overview: '', airDate: '', runtime: null, stillPath: null })),
+          name: '', overview: '', airDate: '', runtime: null, stillPath: null })),
       });
     }
   }

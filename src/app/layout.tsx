@@ -1,7 +1,8 @@
 import { sessionInfo, SESSION, accountValues } from '@/lib/account.server';
+import { DEVICE_COOKIE, readDeviceCookie } from '@/lib/device.server';
+import { DeviceRegistrar } from '@/components/sites/nextmax/DeviceRegistrar';
 import { AccountBoundary } from '@/components/sites/nextmax/AccountBoundary';
 import { cookies } from 'next/headers';
-import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
 import { SITE_ORIGIN } from '@/lib/seo';
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
@@ -73,7 +74,7 @@ export const metadata: Metadata = {
     template: "%s — FlickAdda",
   },
   description:
-    "FlickAdda — A live cinema, TV series and anime streaming catalogue.",
+    "FlickAdda — A live cinema and TV series streaming catalogue.",
   icons: {
     icon: "/assets/brand/flickadda-mark.svg",
   },
@@ -90,26 +91,29 @@ export default async function RootLayout({
 }>) {
   const jar = await cookies();
   const session = sessionInfo(jar.get(SESSION)?.value);
-  const initialKids = !session?.isGuest && jar.get(PROFILE_MODE_COOKIE)?.value === "kids";
+  const hasDevice = Boolean(readDeviceCookie(jar.get(DEVICE_COOKIE)?.value));
   return (
     <html
       lang="en"
       className={`${syne.variable} ${encodeSans.variable} ${yesevaOne.variable}`}
     >
       <body>
+        {!hasDevice && <DeviceRegistrar />}
         {session ? (
           <AccountBoundary
             key={session.account}
             account={session.account}
             initial={session.isGuest ? {} : accountValues(session.account)}
-            initialKids={initialKids}
             isGuest={session.isGuest}
           >
             {children}
             <MobileNav />
           </AccountBoundary>
         ) : (
-          <ProfileProvider initialKids={false}>{children}</ProfileProvider>
+          <ProfileProvider>
+            {children}
+            <MobileNav />
+          </ProfileProvider>
         )}
       </body>
     </html>

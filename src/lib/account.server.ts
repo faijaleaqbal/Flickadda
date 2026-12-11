@@ -18,8 +18,10 @@ export function db() {
     CREATE TABLE IF NOT EXISTS settings(account TEXT, key TEXT, value TEXT NOT NULL, PRIMARY KEY(account,key));
     CREATE TABLE IF NOT EXISTS history(account TEXT, profile TEXT, item TEXT, title TEXT, opened INTEGER, PRIMARY KEY(account,profile,item));
     CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS devices(device TEXT PRIMARY KEY, account TEXT, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires);
     CREATE INDEX IF NOT EXISTS idx_history_lookup ON history(account, profile, opened DESC);
+    CREATE INDEX IF NOT EXISTS idx_devices_account ON devices(account);
   `);
   try {
     database.exec('ALTER TABLE sessions ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0');
@@ -46,7 +48,7 @@ export function createSession(sub: string, isGuest = false) {
 }
 
 export function guestAccessEnabled() {
-  return process.env.FLICKADDA_ALLOW_GUEST === '1';
+  return process.env.FLICKADDA_ALLOW_GUEST !== '0';
 }
 
 const TRUSTED_IP_HEADER_MAX = 128;

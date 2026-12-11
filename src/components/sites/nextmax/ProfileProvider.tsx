@@ -151,7 +151,6 @@ interface ProfileContextValue {
   updateProfileAvatar: (profileId: string, style: string, seed?: string) => void;
   addProfile: (input: {
     name: string;
-    isKids?: boolean;
     avatarStyle?: string;
     avatarSeed?: string;
   }) => UserProfile;
@@ -189,13 +188,11 @@ const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 export function ProfileProvider({
   children,
-  initialKids,
   isGuestAccount = false,
   isAuthenticated = false,
   accountReady = true,
 }: {
   children: React.ReactNode;
-  initialKids: boolean;
   isGuestAccount?: boolean;
   isAuthenticated?: boolean;
   accountReady?: boolean;
@@ -214,10 +211,8 @@ export function ProfileProvider({
         activeProfileId: GUEST_PROFILE.id,
       };
     }
-    return initialKids
-      ? { ...SERVER_SNAPSHOT, profiles: [{ ...DEFAULT_PROFILE, isKids: true }] }
-      : SERVER_SNAPSHOT;
-  }, [initialKids, isGuestAccount]);
+    return SERVER_SNAPSHOT;
+  }, [isGuestAccount]);
 
   const rawSnapshot = useSyncExternalStore(
     subscribeStore,
@@ -281,7 +276,6 @@ export function ProfileProvider({
   const addProfile = useCallback(
     (input: {
       name: string;
-      isKids?: boolean;
       avatarStyle?: string;
       avatarSeed?: string;
     }) => {
@@ -289,7 +283,6 @@ export function ProfileProvider({
       if (authState !== 'signed-in' || current.length >= 3) return current[0] ?? DEFAULT_PROFILE;
       const created = createNewProfile({
         name: input.name,
-        isKids: input.isKids,
         avatarStyle: input.avatarStyle,
         avatarSeed: input.avatarSeed,
         locale: snapshot.locale,

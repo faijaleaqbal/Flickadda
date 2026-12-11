@@ -177,7 +177,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             const effectiveRatingLabel = upcoming ? null : (ratingLabel ?? formatRatingLabel(item));
             const liked = isLiked(item.id, item.type);
             const slideKey = `${item.type}:${item.id}`;
-            const mediaLabel = item.isAnime ? 'Anime' : item.type === 'tv' ? 'Series' : 'Film';
+            const mediaLabel = item.type === 'tv' ? 'Series' : 'Film';
 
             return (
               <div

@@ -14,7 +14,6 @@ export interface CompactMediaCard {
   certification: string;
   status: string;
   posterPath: string | null;
-  isAnime: boolean;
 }
 
 /** Projects a MediaItem down to the fields needed by cards, search grids, and saved-title lookups. */
@@ -31,7 +30,6 @@ export function toCompactMediaCard(item: MediaItem): CompactMediaCard {
     certification: canonical.certification,
     status: canonical.status,
     posterPath: canonical.posterPath,
-    isAnime: canonical.isAnime,
   };
 }
 

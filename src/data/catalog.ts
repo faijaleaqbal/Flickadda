@@ -25,7 +25,9 @@ import {
   isAnimeItem,
   isGeneralTv,
   isKidsEligible,
+  isShowItem,
   matchesCategory,
+  type CatalogueCategory,
   type CatalogueFilter,
 } from '../lib/classification';
 import { dedupeHomeShelves } from '../lib/homeRails';
@@ -59,7 +61,6 @@ export interface RawSeedItem {
   backdrop?: string | null;
   logo?: string | null;
   ambientColor?: string;
-  isAnime?: boolean;
   trailerKey?: string | null;
   shelves: ShelfId[];
   popularity?: number;
@@ -718,7 +719,6 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 155,
     genres: ['Animation', 'Action', 'Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'fWVSwgjpT2D78VUh6X8UBd2rorW.jpg',
     shelves: ['top-10'],
     popularity: 944,
@@ -1137,9 +1137,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: '2EewmxXe72ogD0EaWM8gqa0ccIw.jpg',
-    shelves: ['trending-shows', 'anime'],
+    shelves: ['trending-shows'],
     popularity: 925,
     numberOfSeasons: 16,
     numberOfEpisodes: 366,
@@ -1607,7 +1606,6 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     status: 'Returning',
     poster: 'AojgldgsOlzZV8ahyOzaiAjJWvV.jpg',
     shelves: ['top-rated-shows'],
@@ -1746,9 +1744,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Drama', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'dqZENchTd7lp5zht7BdlqM7RBhD.jpg',
-    shelves: ['top-rated-shows', 'anime'],
+    shelves: ['top-rated-shows'],
     popularity: 918,
     numberOfSeasons: 2,
     numberOfEpisodes: 38,
@@ -1922,9 +1919,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Drama', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'xPXDVhVKt0XM34ihoUVMHtLYTw8.jpg',
-    shelves: ['top-rated-shows', 'anime'],
+    shelves: ['top-rated-shows'],
     popularity: 860,
     numberOfSeasons: 1,
     numberOfEpisodes: 6,
@@ -2003,9 +1999,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Comedy', 'Sci-Fi & Fantasy', 'Family'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: '9ZN1P32SHviL3SV51qLivxycvcx.jpg',
-    shelves: ['on-the-air', 'anime'],
+    shelves: ['on-the-air'],
     popularity: 990,
     numberOfSeasons: 20,
     numberOfEpisodes: 1400,
@@ -2283,7 +2278,7 @@ export const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 580,
   },
 
-  // === ANIME SHELF ===
+  // === ANIMATED SERIES (regular Shows records) ===
   {
     id: 60572,
     type: 'tv',
@@ -2298,9 +2293,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'lP4zwr0F7hWTbAFltfoFTc2AxRG.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 982,
     numberOfSeasons: 25,
     numberOfEpisodes: 1234,
@@ -2319,9 +2313,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Comedy', 'Family'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'bfn54AAMuh47IFqeoco0jgeVH1a.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 970,
     numberOfSeasons: 2,
     numberOfEpisodes: 1450,
@@ -2340,9 +2333,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'kV27j3Nz4d5z8u6mN3EJw9RiLg2.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 964,
     numberOfSeasons: 21,
     numberOfEpisodes: 500,
@@ -2361,9 +2353,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Mystery', 'Crime'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'iHfA63x7rFaWbP2C832uCe2r0zy.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 950,
     numberOfSeasons: 33,
     numberOfEpisodes: 1150,
@@ -2382,9 +2373,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 10,
     genres: ['Animation', 'Comedy', 'Family'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'fzNiSp0HhCthOTYu9IYWlPPa7fU.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 880,
     numberOfSeasons: 32,
     numberOfEpisodes: 2400,
@@ -2403,9 +2393,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 't5ijeKzOukACRktUfbjuMIlqwfr.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 870,
     numberOfSeasons: 6,
     numberOfEpisodes: 250,
@@ -2424,9 +2413,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'i2EEr2uBvRlAwJ8d8zTG2Y19mIa.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 938,
     numberOfSeasons: 6,
     numberOfEpisodes: 148,
@@ -2445,9 +2433,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Comedy', 'Family'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'bQCZvbyTJFWt3majCn37ykJBpIf.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 855,
     numberOfSeasons: 5,
     numberOfEpisodes: 330,
@@ -2461,14 +2448,13 @@ export const BASE_CATALOG: RawSeedItem[] = [
     year: 2016,
     releaseDate: '2016-04-04',
     rating: 8.2,
-    voteCount: 101200,
+    voteCount: 98481,
     certification: 'TV-14',
     runtime: 25,
     genres: ['Animation', 'Drama', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'oHqYrPAsIiTD5m4DuxumV4er8BU.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 908,
     numberOfSeasons: 3,
     numberOfEpisodes: 66,
@@ -2487,9 +2473,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 23,
     genres: ['Animation', 'Drama'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'nUfL7xK5DjViiQAwHiRYlb6VMTE.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 848,
     numberOfSeasons: 3,
     numberOfEpisodes: 74,
@@ -2508,9 +2493,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 942,
     numberOfSeasons: 3,
     numberOfEpisodes: 47,
@@ -2529,9 +2513,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'ogAWwbh3frWtiTyyXrZaVFtqCgp.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 912,
     numberOfSeasons: 5,
     numberOfEpisodes: 190,
@@ -2550,9 +2533,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'amemXW39lMbNBJFRMJ5W7q9mLP2.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 874,
     numberOfSeasons: 2,
     numberOfEpisodes: 90,
@@ -2571,9 +2553,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'tusvRAKTvKseubkfepvYkNHx5xH.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 930,
     numberOfSeasons: 9,
     numberOfEpisodes: 291,
@@ -2592,9 +2573,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Action & Adventure', 'Sci-Fi & Fantasy'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'xppeysfvDKVx775MFuH8Z9BlpMk.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 926,
     numberOfSeasons: 9,
     numberOfEpisodes: 220,
@@ -2613,9 +2593,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     runtime: 24,
     genres: ['Animation', 'Drama', 'Mystery'],
     originalLanguage: 'ja',
-    isAnime: true,
     poster: 'sJZcy8QsOPuRPiCfoCWVB3r9Ohg.jpg',
-    shelves: ['anime'],
+    shelves: [],
     popularity: 916,
     numberOfSeasons: 2,
     numberOfEpisodes: 48,
@@ -3160,11 +3139,6 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
       ? enriched.genres
       : item.genres
   );
-  const isAnime = isAnimeItem({
-    isAnime: Boolean(item.isAnime),
-    genres,
-    originalLanguage: item.originalLanguage ?? 'en',
-  });
   const rawPoster = assetPath(enriched?.poster ?? item.poster, 'posters');
   const posterPath = isValidProviderPoster(rawPoster) ? rawPoster : null;
   const status = normalizeMediaStatus(
@@ -3193,8 +3167,6 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
     backdropPath: assetPath(item.backdrop, 'backdrops'),
     logoPath: assetPath(item.logo, 'logos'),
     ambientColor: item.ambientColor ?? '#7c3aed',
-    isAnime,
-    isKids: false,
     trailerKey: item.trailerKey ?? null,
     shelves: item.shelves,
     popularity: item.popularity ?? 700,
@@ -3202,10 +3174,6 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
     numberOfEpisodes: item.numberOfEpisodes,
   };
 });
-
-for (const item of ALL_MEDIA_ITEMS) {
-  item.isKids = isKidsEligible(item);
-}
 
 const ITEM_BY_KEY = new Map<string, MediaItem>();
 for (const item of ALL_MEDIA_ITEMS) {
@@ -3216,14 +3184,6 @@ function pickByIds(entries: Array<{ type: MediaType; id: number }>): MediaItem[]
   return entries
     .map((entry) => ITEM_BY_KEY.get(`${entry.type}:${entry.id}`))
     .filter((item): item is MediaItem => item !== undefined);
-}
-
-function compareByPopularity(a: MediaItem, b: MediaItem): number {
-  const byPopularity = (b.popularity ?? 0) - (a.popularity ?? 0);
-  if (byPopularity !== 0) return byPopularity;
-  const byYear = (b.year ?? 0) - (a.year ?? 0);
-  if (byYear !== 0) return byYear;
-  return a.id - b.id;
 }
 
 function posterFirst(a: MediaItem, b: MediaItem): number {
@@ -3278,16 +3238,23 @@ export function compareTrendingCatalogue(a: MediaItem, b: MediaItem): number {
   return a.id - b.id;
 }
 
+const SHOW_SHELF_IDS: ReadonlySet<ShelfId> = new Set<ShelfId>([
+  'trending-shows',
+  'popular-shows',
+  'top-rated-shows',
+  'on-the-air',
+]);
+
 const TOP_RATED_MOVIE_ITEMS = rankTopRated(
   ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie')),
   10
 );
 const TOP_RATED_SHOW_ITEMS = rankTopRated(
-  ALL_MEDIA_ITEMS.filter(isGeneralTv),
+  ALL_MEDIA_ITEMS.filter(isShowItem),
   20
 );
 const ANIME_SHELF_ITEMS = ALL_MEDIA_ITEMS.filter(isAnimeItem)
-  .sort(compareByPopularity)
+  .sort(comparePopularCatalogue)
   .slice(0, 20);
 
 const RAW_HOME_SHELVES: ShelfSection[] = [
@@ -3486,16 +3453,12 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
 for (const section of RAW_HOME_SHELVES) {
   if (section.id === 'anime') {
     section.items = section.items.filter(isAnimeItem);
-  } else if (
-    section.id === 'trending-shows' ||
-    section.id === 'popular-shows' ||
-    section.id === 'top-rated-shows' ||
-    section.id === 'on-the-air'
-  ) {
-    section.items = section.items.filter(isGeneralTv);
-  } else {
-    section.items = section.items.filter((item) => item.type === 'movie' && !isAnimeItem(item));
+    continue;
   }
+  const expectedType: MediaType = SHOW_SHELF_IDS.has(section.id) ? 'tv' : 'movie';
+  section.items = section.items.filter(
+    (item) => item.type === expectedType && !isAnimeItem(item)
+  );
 }
 
 export const HOME_SHELVES: ShelfSection[] = dedupeHomeShelves(
@@ -3510,10 +3473,10 @@ export function getMediaItem(type: MediaType, id: number): MediaItem | undefined
 function buildRecommendations(item: MediaItem): RecommendationItem[] {
   const key = `${item.type}:${item.id}`;
   const explicit = RECOMMENDATIONS_BY_TITLE_KEY[key];
-  const itemIsAnime = isAnimeItem(item);
+  const sourceIsAnime = isAnimeItem(item);
   const candidateEligible = (candidate: MediaItem): boolean => {
     if (candidate.id === item.id && candidate.type === item.type) return false;
-    if (itemIsAnime) return isAnimeItem(candidate);
+    if (sourceIsAnime) return isAnimeItem(candidate);
     if (isGeneralTv(item)) return isGeneralTv(candidate);
     return candidate.type === 'movie' && !isAnimeItem(candidate);
   };
@@ -3659,13 +3622,11 @@ export function getTitleDetail(type: MediaType, id: number): TitleDetail | undef
 }
 
 export function getCataloguePool(options: {
-  category: 'movie' | 'tv' | 'anime';
+  category: CatalogueCategory;
   sort?: CatalogueSort;
-  kidsOnly?: boolean;
 }): MediaItem[] {
-  const { category, sort = 'popular', kidsOnly = false } = options;
-  let pool: MediaItem[] = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, category));
-  if (kidsOnly) pool = pool.filter((item) => isKidsEligible(item));
+  const { category, sort = 'popular' } = options;
+  const pool: MediaItem[] = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, category));
 
   if (sort === 'top') return rankTopRated(pool);
   if (sort === 'latest') return [...pool].sort(compareLatestCatalogue);
@@ -3674,11 +3635,10 @@ export function getCataloguePool(options: {
 }
 
 export function getCataloguePage(options: {
-  category: 'movie' | 'tv' | 'anime';
+  category: CatalogueCategory;
   sort?: CatalogueSort;
   page?: number;
   pageSize?: number;
-  kidsOnly?: boolean;
 }): {
   items: MediaItem[];
   page: number;
@@ -3700,25 +3660,17 @@ export function getCataloguePage(options: {
 }
 
 export function getKidsCatalogue(): { movies: MediaItem[]; shows: MediaItem[] } {
-  const preferredMovieOrder = [862, 354912, 12, 8587, 10681, 14160, 150540, 1137888, 771, 980431, 1007757, 1538497, 1595124];
-  const movies = ALL_MEDIA_ITEMS.filter(
-    (item) => item.type === 'movie' && isKidsEligible(item)
-  ).sort((a, b) => {
-    const ia = preferredMovieOrder.indexOf(a.id);
-    const ib = preferredMovieOrder.indexOf(b.id);
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
-    return compareByPopularity(a, b);
-  });
-  const shows = ALL_MEDIA_ITEMS.filter(
-    (item) => item.type === 'tv' && isKidsEligible(item)
-  ).sort(compareByPopularity);
-  return { movies, shows };
+  return {
+    movies: ALL_MEDIA_ITEMS.filter(
+      (item) => item.type === 'movie' && isKidsEligible(item)
+    ).sort(comparePopularCatalogue),
+    shows: ALL_MEDIA_ITEMS.filter(
+      (item) => item.type === 'tv' && isKidsEligible(item)
+    ).sort(comparePopularCatalogue),
+  };
 }
 
 export function buildHomeShelves(options: {
-  kidsOnly?: boolean;
   reservedKeys?: ReadonlySet<string>;
 } = {}): ShelfSection[] {
   return dedupeHomeShelves(HOME_SHELVES, ALL_MEDIA_ITEMS, options);
@@ -3733,10 +3685,9 @@ export function searchCatalogue(
 
 export function searchCatalog(
   query: string,
-  typeFilter: CatalogueFilter = 'all',
-  kidsOnly = false
+  typeFilter: CatalogueFilter = 'all'
 ): MediaItem[] {
-  return searchCatalogue(query, { type: typeFilter, kidsOnly, limit: 100 }).items;
+  return searchCatalogue(query, { type: typeFilter, limit: 100 }).items;
 }
 
 export function getLibrarySummary(): {

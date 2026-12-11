@@ -32,7 +32,7 @@ try {
       return route.abort();
     });
     await page.goto(base + '/');
-    await page.getByRole('heading', { name: 'Explore movies, TV shows and anime' }).waitFor();
+    await page.getByRole('heading', { name: 'Explore movies and TV shows' }).waitFor();
     const search = page.getByLabel('Search by title');
     const searchBox = await search.boundingBox();
     assert.ok(searchBox && searchBox.y > 0 && searchBox.y + searchBox.height < 420);

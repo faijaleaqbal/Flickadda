@@ -13,13 +13,12 @@ test('feed page validation is bounded and rejects invalid input', () => {
   }
 });
 
-test('normalization deduplicates IDs, ignores embed URLs, and leaves unrated data outside Kids', () => {
+test('normalization deduplicates IDs, ignores embed URLs, and leaves unrated data without flags', () => {
   const result = normalizeLiveMoviePage({ result: [row, row, { tmdb_id: null, title: 'Invalid' }, { ...row, tmdb_id: 604, adult: true }], pages: 9 }, 1);
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].title, 'The Matrix');
   assert.equal(result.items[0].year, 1999);
   assert.equal(result.items[0].status, LIVE_MOVIE_STATUS);
-  assert.equal(result.items[0].isKids, false);
   assert.equal('embed_url' in result.items[0], false);
   assert.equal(result.totalPages, 9);
   assert.equal(normalizeLiveMoviePage({ result: [], pages: 'invalid' }, 1), null);

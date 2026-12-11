@@ -21,6 +21,9 @@ const COUNTRY_BY_LANGUAGE: Record<string, string> = {
   ru: 'RU',
   nl: 'NL',
   af: 'ZA',
+  yo: 'NG',
+  ig: 'NG',
+  ha: 'NG',
 };
 
 /**
@@ -104,6 +107,7 @@ export const COUNTRY_LABELS: Record<string, string> = {
   MX: 'Mexico',
   AU: 'Australia',
   NL: 'Netherlands',
+  NG: 'Nigeria',
   ZA: 'South Africa',
 };
 

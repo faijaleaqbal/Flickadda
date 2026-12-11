@@ -14,7 +14,7 @@ const PRIVACY_SECTIONS = [
     heading: 'Account and Session Storage',
     paragraphs: [
       'When you sign in with email and password or Google, we store an identifier derived from your account, your profiles, saved watchlists, and the movies or episodes you open. An HTTP-only session cookie (flickadda_session) keeps you signed in.',
-      'Two lightweight functional cookies (flickadda_profile_mode and flickadda_locale) store your active Kids mode preference and display language so pages render consistently.',
+      'A lightweight functional cookie (flickadda_locale) stores your display language so pages render consistently.',
     ],
   },
   {

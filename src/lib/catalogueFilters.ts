@@ -211,6 +211,9 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   ru: 'Russian',
   ar: 'Arabic',
   tr: 'Turkish',
+  yo: 'Yoruba',
+  ig: 'Igbo',
+  ha: 'Hausa',
   id: 'Indonesian',
   nl: 'Dutch',
   pl: 'Polish',
@@ -352,6 +355,7 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
   }
   if (published.length > 0) {
     decades.add('1940');
+    decades.add('1930');
     decades.add('1920');
   }
 

@@ -325,10 +325,10 @@ test('duplicate provider ids and merged title records are flagged', () => {
 test('a sequel filed under the original year is flagged', () => {
   const found = codes(
     record({
-      title: 'Criminal Minds: Evolution',
-      year: 2005,
-      sequelMisfiledAs: 2005,
-      sequelBaseTitle: 'Criminal Minds',
+      title: 'Dune: Part Two',
+      year: 2021,
+      sequelMisfiledAs: 2021,
+      sequelBaseTitle: 'Dune',
     })
   );
   assert.ok(found.includes('sequel_misfiled_year'));

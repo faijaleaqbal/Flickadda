@@ -7,13 +7,11 @@ import { ProfileProvider } from './ProfileProvider';
 export function AccountBoundary({
   account,
   initial,
-  initialKids,
   isGuest = false,
   children,
 }: {
   account: string;
   initial: Record<string, string>;
-  initialKids: boolean;
   isGuest?: boolean;
   children: React.ReactNode;
 }) {
@@ -43,7 +41,6 @@ export function AccountBoundary({
   }
   return (
     <ProfileProvider
-      initialKids={initialKids}
       isGuestAccount={isGuest}
       isAuthenticated={true}
       accountReady={ready}

@@ -57,7 +57,6 @@ const ALIASES: Record<string, string[]> = {
   'game show': ['Reality'],
   'talk show': ['Talk'],
   'tv movie': ['Drama'],
-  'anime': ['Animation'],
   'adult': [],
   'erotic': [],
   'rape and revenge': [],

@@ -5,9 +5,7 @@ export default function Loading() {
   return (
     <>
       <SiteHeader />
-      <main>
-        <CatalogueSkeleton cards={12} />
-      </main>
+      <main><CatalogueSkeleton cards={12} /></main>
       <SiteFooter />
     </>
   );

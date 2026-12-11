@@ -366,7 +366,6 @@ function newMovie(item, originalLanguage, popularity) {
     backdrop: null,
     logo: null,
     ambientColor: '#7c3aed',
-    isAnime: false,
     trailerKey: null,
     shelves: [],
   };

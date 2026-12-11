@@ -5,7 +5,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'credits',
     eyebrow: 'ATTRIBUTION & SOURCES',
     title: 'CREDITS',
-    lead: 'FlickAdda is an editorial cinema, series, and anime catalogue built around open metadata standards and profile watchlists.',
+    lead: 'FlickAdda is an editorial cinema and series catalogue built around open metadata standards and profile watchlists.',
     updatedAt: 'December 2026',
     sections: [
       {
@@ -48,13 +48,13 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
         heading: 'Account and Session Storage',
         paragraphs: [
           'We store an identifier derived from your Google account, your profiles, saved titles and the movies or episodes you open. A session cookie keeps you signed in and this tab remembers your profile selection.',
-          'Two lightweight functional cookies (flickadda_profile_mode and flickadda_locale) store your active Kids mode preference and display language so pages render consistently.',
+          'A lightweight functional cookie (flickadda_locale) stores your display language so pages render consistently.',
         ],
       },
       {
         heading: 'Third-Party Embeds',
         paragraphs: [
-          'After you open a player on a watch page, the selected third-party provider loads inside an iframe and operates under its own privacy and cookie practices. External players are disabled in Kids profiles and do not report watch progress to FlickAdda.',
+          'After you open a player on a watch page, the selected third-party provider loads inside an iframe and operates under its own privacy and cookie practices. External players do not report watch progress to FlickAdda.',
         ],
       },
       {
@@ -75,14 +75,14 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'terms',
     eyebrow: 'SITE GUIDELINES',
     title: 'TERMS OF USE',
-    lead: 'FlickAdda provides a discovery index and metadata browser for films, television series, and anime. By browsing this site, you agree to the scope and limitations described below.',
+    lead: 'FlickAdda provides a discovery index and metadata browser for films and television series. By browsing this site, you agree to the scope and limitations described below.',
     updatedAt: 'December 2026',
     sections: [
       {
         heading: 'Informational Catalogue Only',
         paragraphs: [
           'All ratings, release dates, runtimes, and age certifications displayed across FlickAdda are sourced from public catalogue metadata and are provided for informational purposes only.',
-          'Kids mode filters titles using listed G/PG and TV-Y through TV-PG classifications; listed certifications are not a guarantee of suitability.',
+          'Age certifications shown here are taken from public catalogue metadata; a listed rating is not a guarantee of suitability for any particular viewer.',
         ],
       },
       {

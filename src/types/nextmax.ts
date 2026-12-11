@@ -34,8 +34,6 @@ export interface MediaItem {
   backdropPath: string | null;
   logoPath: string | null;
   ambientColor: string;
-  isAnime: boolean;
-  isKids: boolean;
   trailerKey: string | null;
   shelves: ShelfId[];
   popularity?: number;
@@ -136,7 +134,6 @@ export interface UserProfile {
   name: string;
   avatarSeed: string;
   avatarStyle: string;
-  isKids?: boolean;
   preferences: UserProfilePreferences;
 }
 

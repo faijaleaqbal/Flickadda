@@ -267,7 +267,7 @@ export const ENRICHMENT_BY_KEY: Record<string, CatalogEnrichmentEntry> = {
     "directors": [
       "Girish A.D."
     ],
-    "voteCount": 25700
+    "voteCount": 25646
   },
   "movie:115": {
     "poster": "https://image.tmdb.org/t/p/w500/3bv6WAp6BSxxYvB5ozKFUYuRA8C.jpg",
@@ -404,7 +404,7 @@ export const ENRICHMENT_BY_KEY: Record<string, CatalogEnrichmentEntry> = {
     "directors": [
       "Hayao Miyazaki"
     ],
-    "voteCount": 191200
+    "voteCount": 189632
   },
   "movie:12477": {
     "poster": "https://image.tmdb.org/t/p/w500/k9tv1rXZbOhH7eiCk378x61kNQ1.jpg",
@@ -2409,7 +2409,7 @@ export const ENRICHMENT_BY_KEY: Record<string, CatalogEnrichmentEntry> = {
       "Paul Dano",
       "Ciarán Hinds"
     ],
-    "voteCount": 725800
+    "voteCount": 720929
   },
   "movie:7347": {
     "poster": "https://image.tmdb.org/t/p/w500/lwIXz785N2fXi8hsBr1IXciFlkM.jpg",
@@ -3948,7 +3948,7 @@ export const ENRICHMENT_BY_KEY: Record<string, CatalogEnrichmentEntry> = {
   "tv:65942": {
     "rating": 8.2,
     "status": "Returning",
-    "voteCount": 101200
+    "voteCount": 98481
   },
   "tv:66732": {
     "rating": 8.6,

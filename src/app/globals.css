@@ -470,17 +470,6 @@ main {
   white-space: nowrap;
 }
 
-.profile-kids-tag {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(124, 58, 237, 0.22);
-  color: var(--accent-soft);
-}
-
 .profile-menu-secondary-btn {
   align-self: flex-start;
   padding: 6px 14px;
@@ -587,15 +576,6 @@ main {
   background: rgba(6, 7, 12, 0.6);
   color: #fff;
   font-size: 14px;
-}
-
-.profile-kids-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--ink-soft);
-  cursor: pointer;
 }
 
 /* =========================================================
@@ -846,26 +826,6 @@ main {
   background: rgba(6, 7, 12, 0.6);
   color: #fff;
   font-size: 15px;
-}
-
-.profile-entry-kids {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.profile-entry-kids-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 14px;
-  color: #fff;
-}
-
-.profile-entry-kids-text span {
-  font-size: 12px;
-  color: var(--ink-soft);
 }
 
 .profile-entry-actions {
@@ -4179,18 +4139,6 @@ main {
   color: #fff;
 }
 
-.kids-section {
-  margin-top: 34px;
-}
-
-.kids-section h2 {
-  margin: 0 0 16px;
-  font-family: var(--font-display), "Syne", sans-serif;
-  font-size: clamp(22px, 2.6vw, 32px);
-  font-weight: 700;
-  color: #fff;
-}
-
 /* ---------- My list ---------- */
 .my-list-section {
   margin-top: 34px;
@@ -4551,4 +4499,92 @@ main {
 }
 @media (max-width: 420px) {
   .header-auth-btn { padding: 7px 10px; font-size: 12px; }
+}
+
+/* ---------- Catalogue language discovery and manual progress ---------- */
+.language-discovery {
+  margin: 18px 0 4px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
+
+.language-discovery-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+}
+
+.language-discovery-head h2 {
+  margin: 0;
+  font-family: var(--font-display), "Syne", sans-serif;
+  font-size: 18px;
+}
+
+.language-discovery-head span {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.language-discovery-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.language-discovery-links .sort-pill span {
+  color: var(--ink-soft);
+  margin-left: 4px;
+}
+
+.watch-progress-editor {
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
+
+.watch-progress-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.watch-progress-editor-row label {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.watch-progress-editor-row input {
+  width: 110px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  .filter-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-field select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .filter-release,
+  .filter-clear {
+    grid-column: 1 / -1;
+  }
+
+  .watch-progress-editor-row .btn {
+    flex: 1 1 150px;
+  }
 }

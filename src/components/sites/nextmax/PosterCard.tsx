@@ -28,13 +28,11 @@ export function PosterCard({ item, rank, contextLabel, loading = 'lazy' }: Poste
 
   const kindLabel =
     contextLabel ??
-    (item.isAnime
-      ? 'Anime'
-      : item.type === 'tv' && item.id === 111110
-        ? 'Live Action'
-        : item.type === 'tv'
-          ? 'TV Show'
-          : 'Movie');
+    (item.type === 'tv' && item.id === 111110
+      ? 'Live Action'
+      : item.type === 'tv'
+        ? 'TV Show'
+        : 'Movie');
 
   const metaParts = [
     kindLabel,

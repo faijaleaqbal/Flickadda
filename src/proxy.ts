@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getMediaItem } from '@/data/catalog';
+import { slugForTitle, titlePath } from '@/lib/slug';
 import {
   SESSION,
   appOrigin,
@@ -171,6 +173,33 @@ function sanitizeNextTarget(raw: string): string {
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+
+  const legacyTitle = /^\/title\/(movie|tv)\/([1-9]\d*)$/.exec(path);
+  if (legacyTitle) {
+    const type = legacyTitle[1] as 'movie' | 'tv';
+    const item = getMediaItem(type, Number(legacyTitle[2]));
+    if (item) {
+      return applySecurityHeaders(
+        request,
+        NextResponse.redirect(new URL(titlePath(type, item.id, item.title), request.nextUrl.origin), 308),
+        path
+      );
+    }
+  }
+
+  const detailSegment = /^\/(movie|tv)\/([1-9]\d*(?:-.+)?)$/.exec(path);
+  if (detailSegment) {
+    const type = detailSegment[1] as 'movie' | 'tv';
+    const item = getMediaItem(type, Number(/^[1-9]\d*/.exec(detailSegment[2])?.[0]));
+    if (item && detailSegment[2] !== slugForTitle(type, item.id, item.title)) {
+      return applySecurityHeaders(
+        request,
+        NextResponse.redirect(new URL(titlePath(type, item.id, item.title), request.nextUrl.origin), 308),
+        path
+      );
+    }
+  }
+
   if (path.startsWith('/api/') && request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS') {
     const origin = request.headers.get('origin');
     const fetchSite = request.headers.get('sec-fetch-site');

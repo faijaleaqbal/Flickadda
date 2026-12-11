@@ -34,7 +34,6 @@ export function SiteHeader() {
   const [showAvatars, setShowAvatars] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newKids, setNewKids] = useState(false);
   const [guestBusy, setGuestBusy] = useState(false);
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
@@ -71,9 +70,8 @@ export function SiteHeader() {
   const handleCreateProfile = (event: React.FormEvent) => {
     event.preventDefault();
     if (!newName.trim()) return;
-    addProfile({ name: newName, isKids: newKids });
+    addProfile({ name: newName });
     setNewName('');
-    setNewKids(false);
     setShowAddForm(false);
   };
 
@@ -196,7 +194,7 @@ export function SiteHeader() {
                   className="profile-menu-manage"
                   onClick={closeMenu}
                 >
-                  Manage profiles, language and Kids mode
+                  Manage profiles and language
                 </Link>
               )}
             </div>
@@ -230,9 +228,6 @@ export function SiteHeader() {
                         )}
                       </span>
                       <span className="profile-mini-name">{profile.name}</span>
-                      {profile.isKids && (
-                        <span className="profile-kids-tag">Kids</span>
-                      )}
                     </button>
                   );
                 })}
@@ -318,14 +313,6 @@ export function SiteHeader() {
                       placeholder="Profile name"
                       aria-label="Profile name"
                     />
-                    <label className="profile-kids-toggle">
-                      <input
-                        type="checkbox"
-                        checked={newKids}
-                        onChange={(e) => setNewKids(e.target.checked)}
-                      />
-                      <span>Kids profile (G/PG &amp; TV-Y–TV-PG)</span>
-                    </label>
                     <button type="submit" className="btn btn-primary">
                       Create profile
                     </button>

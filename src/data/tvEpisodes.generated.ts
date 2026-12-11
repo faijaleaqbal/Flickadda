@@ -10674,5 +10674,447 @@ export const TV_SEASONS_BY_KEY: Record<string, SeasonData[]> = {
         }
       ]
     }
-  ]
+  ],
+  "tv:101352": [
+    {
+      "seasonNumber": 1,
+      "name": "Season 1",
+      "episodeCount": 8,
+      "airDate": "2020-04-03",
+      "episodes": [
+        {
+          "id": 1827818,
+          "seasonNumber": 1,
+          "episodeNumber": 1,
+          "name": "Gram Panchayat Phulera",
+          "overview": "An unwilling Abhishek Tripathi reaches Phulera to join as panchayat secretary of the village panchayat office. However, his first day at work turns out to be far worse than what he imagined.",
+          "airDate": "2020-04-03",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625677.jpg"
+        },
+        {
+          "id": 1827819,
+          "seasonNumber": 1,
+          "episodeNumber": 2,
+          "name": "Bhootha Ped",
+          "overview": "As frequent power cuts hamper Abhishek's CAT preparation, he decides to take the matter in his own hands. Little did he know what he's up against.",
+          "airDate": "2020-04-03",
+          "runtime": 32,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625678.jpg"
+        },
+        {
+          "id": 1827820,
+          "seasonNumber": 1,
+          "episodeNumber": 3,
+          "name": "Chakke Wali Kursi",
+          "overview": "To make his life easier Abhishek buys a new comfortable chair, which has \"wheels\". In the process, he unknowingly ends up disrupting the panchayat office's power balance.",
+          "airDate": "2020-04-03",
+          "runtime": 30,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625679.jpg"
+        },
+        {
+          "id": 1827821,
+          "seasonNumber": 1,
+          "episodeNumber": 4,
+          "name": "Hamara Neta Kaisa Ho?",
+          "overview": "Under severe pressure to implement a government scheme, Abhishek pushes Pradhan Ji to make an extremely unpopular move. Will Pradhan Ji bow?",
+          "airDate": "2020-04-03",
+          "runtime": 24,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625680.jpg"
+        },
+        {
+          "id": 1827822,
+          "seasonNumber": 1,
+          "episodeNumber": 5,
+          "name": "Computer Nahi Monitor",
+          "overview": "Bored with his mundane life, Abhishek decides to have a little bit of fun. But sometimes with great fun comes grave consequence.",
+          "airDate": "2020-04-03",
+          "runtime": 33,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625682.jpg"
+        },
+        {
+          "id": 1827823,
+          "seasonNumber": 1,
+          "episodeNumber": 6,
+          "name": "Bahot Hua Samman",
+          "overview": "To focus on his studies, Abhishek decides to put aside his ego. But for how long?",
+          "airDate": "2020-04-03",
+          "runtime": 23,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625683.jpg"
+        },
+        {
+          "id": 1827824,
+          "seasonNumber": 1,
+          "episodeNumber": 7,
+          "name": "Ladka Tez Hai Lekin..",
+          "overview": "Finally, the much-awaited CAT exam is around the corner. As Abhishek juggles between his work and studies, Pradhan Ji sees him as a potential groom for his daughter. Is he the right choice?",
+          "airDate": "2020-04-03",
+          "runtime": 30,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625684.jpg"
+        },
+        {
+          "id": 1827825,
+          "seasonNumber": 1,
+          "episodeNumber": 8,
+          "name": "Jab Jaago Tabhi Savera",
+          "overview": "Demotivated by his performance in CAT, Abhishek tries to come at peace with his reality. However, motivation comes to him in the most unexpected way.",
+          "airDate": "2020-04-03",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/250/625685.jpg"
+        }
+      ]
+    },
+    {
+      "seasonNumber": 2,
+      "name": "Season 2",
+      "episodeCount": 8,
+      "airDate": "2022-05-20",
+      "episodes": [
+        {
+          "id": 2329556,
+          "seasonNumber": 2,
+          "episodeNumber": 1,
+          "name": "Naach",
+          "overview": "Abhishek tries to save a deal derailed by an overenthusiastic Manju Devi. Prahlad and Vikas struggle with their doubts about Abhishek and Rinki.",
+          "airDate": "2022-05-20",
+          "runtime": 39,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024652.jpg"
+        },
+        {
+          "id": 2330510,
+          "seasonNumber": 2,
+          "episodeNumber": 2,
+          "name": "Bol Chaal Band",
+          "overview": "Due to lagging village development work, a political opposition starts to emerge against Pradhan Ji. Abhishek's loyalty gets tested.",
+          "airDate": "2022-05-20",
+          "runtime": 36,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024653.jpg"
+        },
+        {
+          "id": 2330512,
+          "seasonNumber": 2,
+          "episodeNumber": 3,
+          "name": "Kranti",
+          "overview": "Abhishek gives pace to the village development work. But not without hindrance.",
+          "airDate": "2022-05-20",
+          "runtime": 31,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024654.jpg"
+        },
+        {
+          "id": 2330513,
+          "seasonNumber": 2,
+          "episodeNumber": 4,
+          "name": "Tension",
+          "overview": "On a slow office day Abhishek and Vikas find themselves in an unusual situation. It's a big day for Pradhan's family.",
+          "airDate": "2022-05-20",
+          "runtime": 36,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024655.jpg"
+        },
+        {
+          "id": 2330514,
+          "seasonNumber": 2,
+          "episodeNumber": 5,
+          "name": "Jaise Ko Taisa",
+          "overview": "Political opposition against Pradhan's family takes its final shape. Abhishek picks a side, loud and clear.",
+          "airDate": "2022-05-20",
+          "runtime": 29,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024656.jpg"
+        },
+        {
+          "id": 2330515,
+          "seasonNumber": 2,
+          "episodeNumber": 6,
+          "name": "Aukaat",
+          "overview": "A desperate Pradhan Ji makes an attempt to full-fill his biggest election promise. Abhishek gets a reality check, but in a harsh way.",
+          "airDate": "2022-05-20",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024657.jpg"
+        },
+        {
+          "id": 2330516,
+          "seasonNumber": 2,
+          "episodeNumber": 7,
+          "name": "Dost Yaar",
+          "overview": "Abhishek questions his importance in Pradhan's team. Pradhan Ji and Manju Devi have their own dilemmas.",
+          "airDate": "2022-05-20",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024658.jpg"
+        },
+        {
+          "id": 2330517,
+          "seasonNumber": 2,
+          "episodeNumber": 8,
+          "name": "Parivaar",
+          "overview": "Afraid of losing the perception battle to his political opponent Pradhan Ji makes a tough call. An upset Abhishek tries to emotionally detach himself from the people around.",
+          "airDate": "2022-05-20",
+          "runtime": 46,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/409/1024660.jpg"
+        }
+      ]
+    },
+    {
+      "seasonNumber": 3,
+      "name": "Season 3",
+      "episodeCount": 8,
+      "airDate": "2024-05-28",
+      "episodes": [
+        {
+          "id": 2847838,
+          "seasonNumber": 3,
+          "episodeNumber": 1,
+          "name": "Rangbaazi",
+          "overview": "Pradhan's desperate attempt to prevent Abhishek's impending transfer intensifies the conflict between the Pradhan gang and the MLA. Prahlad finds it difficult to make peace with his new reality.",
+          "airDate": "2024-05-28",
+          "runtime": 48,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303114.jpg"
+        },
+        {
+          "id": 2847839,
+          "seasonNumber": 3,
+          "episodeNumber": 2,
+          "name": "Gaddha",
+          "overview": "Abhishek returns with the resolve of staying away from the village politics. Fearing the loss of public reputation, Pradhan and Manju Devi need Abhishek's help to handle a rebel.",
+          "airDate": "2024-05-28",
+          "runtime": 41,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303115.jpg"
+        },
+        {
+          "id": 2847840,
+          "seasonNumber": 3,
+          "episodeNumber": 3,
+          "name": "Ghar Ya Eent-Patthar?",
+          "overview": "After Bhushan senses an opportunity to attack Pradhan, Abhishek jumps into damage control mode. Prahlad doesn't like the way Pradhan uses Abhishek for political benefit.",
+          "airDate": "2024-05-28",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303116.jpg"
+        },
+        {
+          "id": 2847841,
+          "seasonNumber": 3,
+          "episodeNumber": 4,
+          "name": "Atma Manthan",
+          "overview": "The final blow to Pradhan's reputation comes after he gets accused of partiality in a welfare scheme implementation. Meanwhile to topple Pradhan's rule, Bhushan allies with the MLA.",
+          "airDate": "2024-05-28",
+          "runtime": 34,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303117.jpg"
+        },
+        {
+          "id": 2847842,
+          "seasonNumber": 3,
+          "episodeNumber": 5,
+          "name": "Shanti Samjhauta",
+          "overview": "Manju Devi reluctantly agrees to Bhushan's proposal of entering into a peace agreement with the MLA. Abhishek too gives his nod as it's impossible to get the road built without MLA's support.",
+          "airDate": "2024-05-28",
+          "runtime": 36,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303118.jpg"
+        },
+        {
+          "id": 2847843,
+          "seasonNumber": 3,
+          "episodeNumber": 6,
+          "name": "Chingaari",
+          "overview": "To fix their dented image, the Pradhan gang sets a trap to capitalize on a lethal mistake committed by the MLA. Amidst all the political chaos an unexpected news brings joy to the Pradhan gang.",
+          "airDate": "2024-05-28",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303119.jpg"
+        },
+        {
+          "id": 2847844,
+          "seasonNumber": 3,
+          "episodeNumber": 7,
+          "name": "Shola",
+          "overview": "Fully aware of his actions, MLA not only walks into the trap but also raises the stakes. Pradhan gang needs to walk the talk or it's all over.",
+          "airDate": "2024-05-28",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303120.jpg"
+        },
+        {
+          "id": 2847845,
+          "seasonNumber": 3,
+          "episodeNumber": 8,
+          "name": "Hamla",
+          "overview": "Finally, Pradhan rallies the whole Phulera behind him to fight one last battle for glory. Abhishek finds himself too deep into the murky waters of village politics and loses his objectivity.",
+          "airDate": "2024-05-28",
+          "runtime": 50,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/521/1303121.jpg"
+        }
+      ]
+    },
+    {
+      "seasonNumber": 4,
+      "name": "Season 4",
+      "episodeCount": 8,
+      "airDate": "2025-06-24",
+      "episodes": [
+        {
+          "id": 3195872,
+          "seasonNumber": 4,
+          "episodeNumber": 1,
+          "name": "Case-Mukadma",
+          "overview": "Abhishek worries that the police case for slapping Bhushan will hurt his career. Drunk, he tries to make amends, but Bhushan doesn't want to let go.",
+          "airDate": "2025-06-24",
+          "runtime": 38,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439943.jpg"
+        },
+        {
+          "id": 3287630,
+          "seasonNumber": 4,
+          "episodeNumber": 2,
+          "name": "Zakhm",
+          "overview": "Wounded Pradhan starts his campaign by cleaning a filthy spot for sympathy, but Bhushan's camp tries to steal the spotlight.",
+          "airDate": "2025-06-24",
+          "runtime": 32,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439944.jpg"
+        },
+        {
+          "id": 3287631,
+          "seasonNumber": 4,
+          "episodeNumber": 3,
+          "name": "Vachan",
+          "overview": "Pradhan spots a crack in Bhushan's camp and tries to exploit it by targeting a key loyalist. But the plan does not go as smoothly as hoped.",
+          "airDate": "2025-06-24",
+          "runtime": 31,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439945.jpg"
+        },
+        {
+          "id": 3287632,
+          "seasonNumber": 4,
+          "episodeNumber": 4,
+          "name": "Shakti Pradarshan",
+          "overview": "As Pradhan and Manju Devi plan a grand nomination, Bhushan and the MLA send officials on a \"tip-off\" to sabotage their moment.",
+          "airDate": "2025-06-24",
+          "runtime": 36,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439946.jpg"
+        },
+        {
+          "id": 3287633,
+          "seasonNumber": 4,
+          "episodeNumber": 5,
+          "name": "Ashirvaad",
+          "overview": "Days before the election, tension erupts when Kranti Devi insults Vikas's pregnant wife, leading to a clash between the rival camps.",
+          "airDate": "2025-06-24",
+          "runtime": 33,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439947.jpg"
+        },
+        {
+          "id": 3287634,
+          "seasonNumber": 4,
+          "episodeNumber": 6,
+          "name": "Sanjeevani",
+          "overview": "Jealous of Bhushan's rising support, Pradhan's camp gets anxious. The local MP offers help, but with a twist that creates a moral dilemma.",
+          "airDate": "2025-06-24",
+          "runtime": 34,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439948.jpg"
+        },
+        {
+          "id": 3287635,
+          "seasonNumber": 4,
+          "episodeNumber": 7,
+          "name": "Dramabaaz",
+          "overview": "Right before the election, a transformer malfunction causes a blackout. As Pradhan's camp scrambles to fix it, Bhushan's team readies a final blow.",
+          "airDate": "2025-06-24",
+          "runtime": 46,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439949.jpg"
+        },
+        {
+          "id": 3287636,
+          "seasonNumber": 4,
+          "episodeNumber": 8,
+          "name": "Dabdaba",
+          "overview": "As Abhishek plans his next move after receiving his CAT results, Pradhan's family anxiously awaits the election outcome.",
+          "airDate": "2025-06-24",
+          "runtime": 46,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/575/1439950.jpg"
+        }
+      ]
+    },
+    {
+      "seasonNumber": 5,
+      "name": "Season 5",
+      "episodeCount": 8,
+      "airDate": "2026-12-03",
+      "episodes": [
+        {
+          "id": 3844230,
+          "seasonNumber": 5,
+          "episodeNumber": 1,
+          "name": "Ghaayal Sher",
+          "overview": "Kranti Devi becomes Pradhan, but Bhushan and Madhav take charge, leaving Binod upset over being overlooked for Deputy Pradhan.",
+          "airDate": "2026-12-03",
+          "runtime": 37,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639604.jpg"
+        },
+        {
+          "id": 3844231,
+          "seasonNumber": 5,
+          "episodeNumber": 2,
+          "name": "Thetharai",
+          "overview": "As Bhushan's camp tries to pacify Binod, an office-cleaning spat sparks an ego clash, while Abhishek schemes to derail Rinki's marriage proposal.",
+          "airDate": "2026-12-03",
+          "runtime": 37,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639605.jpg"
+        },
+        {
+          "id": 3844232,
+          "seasonNumber": 5,
+          "episodeNumber": 3,
+          "name": "Rang Mein Bhang",
+          "overview": "Holi brings Abhishek and Rinki closer, while Bhushan's camp mends ties with him. At Saansad Ji's gathering, DSP Rakesh emerges as Rinki's potential match, unsettling them both.",
+          "airDate": "2026-12-03",
+          "runtime": 42,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639606.jpg"
+        },
+        {
+          "id": 3844233,
+          "seasonNumber": 5,
+          "episodeNumber": 4,
+          "name": "Jaan-Pehchaan",
+          "overview": "As Abhishek fears losing Rinki to DSP Rakesh, friends urge him to confess, while Rinki is unsettled by Rakesh's status obsession and erratic behavior.",
+          "airDate": "2026-12-03",
+          "runtime": 41,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639607.jpg"
+        },
+        {
+          "id": 3844234,
+          "seasonNumber": 5,
+          "episodeNumber": 5,
+          "name": "Dar",
+          "overview": "As Rinki's wedding pressure mounts, Abhishek spirals into drinking and self-doubt, prompting his friends to intervene, while Rinki rebels against her family's plans.",
+          "airDate": "2026-12-03",
+          "runtime": 35,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639608.jpg"
+        },
+        {
+          "id": 3844120,
+          "seasonNumber": 5,
+          "episodeNumber": 6,
+          "name": "Luchha",
+          "overview": "As Abhishek prepares for his MBA interview, a public clash deepens his rift with Pradhan Ji, while Bhushan's camp exploits the fallout and friends strive to reconcile the families.",
+          "airDate": "2026-12-03",
+          "runtime": 34,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639609.jpg"
+        },
+        {
+          "id": 3844119,
+          "seasonNumber": 5,
+          "episodeNumber": 7,
+          "name": "Papa.Ji",
+          "overview": "Abhishek's father's visit sparks tension as ego clashes and status differences strain relations between both families.",
+          "airDate": "2026-12-03",
+          "runtime": 32,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639610.jpg"
+        },
+        {
+          "id": 3844118,
+          "seasonNumber": 5,
+          "episodeNumber": 8,
+          "name": "Dil.Dil.Dil",
+          "overview": "Bhushan's camp uses Abhishek's secret to pressure Pradhan Ji, while a family crisis brings buried emotions and fears to the surface.",
+          "airDate": "2026-12-03",
+          "runtime": 46,
+          "stillPath": "https://static.tvmaze.com/uploads/images/original_untouched/655/1639611.jpg"
+        }
+      ]
+    }
+  ],
 };

@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import type { MetadataRoute } from 'next';
-import { ALL_MEDIA_ITEMS, getCataloguePage, getKidsCatalogue } from '@/data/catalog';
+import { ALL_MEDIA_ITEMS, getCataloguePage } from '@/data/catalog';
 import { LEGAL_PAGES } from '@/data/legal';
 import { SITE_ORIGIN } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
@@ -111,10 +111,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     latestMtime(['src/app/contact/page.tsx', 'src/lib/siteConfig.ts'], todayDate)
   );
 
-  const categorySpecs: Array<{ route: string; category: 'movie' | 'tv' | 'anime' }> = [
+  const categorySpecs: Array<{ route: string; category: 'movie' | 'tv' | 'anime' | 'kids' }> = [
     { route: 'movies', category: 'movie' },
     { route: 'shows', category: 'tv' },
     { route: 'anime', category: 'anime' },
+    { route: 'kids', category: 'kids' },
   ];
 
   for (const { route, category } of categorySpecs) {
@@ -132,18 +133,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     for (let page = 2; page <= first.totalPages; page++) {
       addEntry(`/${route}?page=${page}`, categoryModDate);
     }
-  }
-
-  const kids = getKidsCatalogue();
-  const kidsItems = [...kids.movies, ...kids.shows];
-  const kidsPages = Math.max(1, Math.ceil(kidsItems.length / 20));
-  const kidsModDate = latestMtime(
-    ['src/app/kids/page.tsx', 'src/data/kidsCatalog.ts', ...catalogFiles],
-    todayDate
-  );
-  for (let page = 1; page <= kidsPages; page++) {
-    const routePath = page === 1 ? '/kids' : `/kids?page=${page}`;
-    addEntry(routePath, kidsModDate);
   }
 
   const movieDetailModDate = latestMtime(

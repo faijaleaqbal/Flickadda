@@ -190,7 +190,7 @@ try {
   }
 
   const ctx = await browser.newContext();
-  assert.ok(process.env.FLICKADDA_SMOKE_ACCOUNT_SESSION, 'use the local browser smoke runner for the Kids fixture');
+  assert.ok(process.env.FLICKADDA_SMOKE_ACCOUNT_SESSION, 'use the local browser smoke runner for the profile fixture');
   await ctx.addCookies([{
     name: 'flickadda_session', value: process.env.FLICKADDA_SMOKE_ACCOUNT_SESSION,
     url: origin, httpOnly: true, sameSite: 'Lax',
@@ -204,16 +204,12 @@ try {
   const page = await ctx.newPage();
   await page.goto(base + '/profiles?next=%2Fwatch%2Fmovie%2F693134');
   await page.getByRole('button', { name: 'Add profile' }).click();
-  await page.getByLabel('Profile name').fill('Kids smoke');
-  await page.getByRole('checkbox').check();
+  await page.getByLabel('Profile name').fill('Player two');
   await page.getByRole('button', { name: 'Create profile' }).click();
   await page.locator('.profile-entry-continue').click();
   await page.waitForURL('**/watch/movie/693134');
-  await page.getByText('External players and their ads are not available in Kids profiles.').waitFor();
-  assert.equal(await page.locator('main iframe').count(), 0);
-  assert.equal(await page.getByRole('group', { name: 'Stream providers' }).count(), 0);
-  assert.deepEqual(externalNavigation, []);
-  console.log('Kids profile: external provider buttons and iframe absent');
+  await page.getByRole('group', { name: 'Stream providers' }).waitFor();
+  console.log('Secondary profile: provider selection renders inside its own session');
   await ctx.close();
 } finally {
   await browser.close();

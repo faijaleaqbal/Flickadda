@@ -598,7 +598,7 @@ export const TMDB_IDENTITIES: Record<string, TmdbIdentity | undefined> = {
   'tv:2912': { titles: ["Jeopardy!"], year: 1984, imdbId: "tt0159881" },
   'tv:4002': { titles: ["Big Brother Suomi"], year: 0, imdbId: "tt0923042" },
   'tv:4040': { titles: ["New York Undercover"], year: 1994, imdbId: "tt0108876" },
-  'tv:4057': { titles: ["Criminal Minds", "Criminal Minds: Evolution"], year: 2005, imdbId: "tt0452046" },
+  'tv:4057': { titles: ["Criminal Minds"], year: 2005, imdbId: "tt0452046" },
   'tv:4404': { titles: ["America's Funniest People"], year: 1990, imdbId: "tt0098741" },
   'tv:4508': { titles: ["The Zeta Project"], year: 2001, imdbId: "tt0260662" },
   'tv:4607': { titles: ["Lost"], year: 2004, imdbId: "tt0411008" },

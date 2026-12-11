@@ -73,8 +73,7 @@ for (const item of [...BASE_CATALOG, ...EXTRA_CATALOG]) {
   titleYearGroups.get(groupKey).push(key(item));
 }
 
-// Franchise sequels filed under the original's year ("Criminal Minds:
-// Evolution" stored as the 2005 original).
+// Franchise sequels filed under the original's year.
 const franchiseMembers = new Map();
 for (const item of ALL_MEDIA_ITEMS) {
   const title = item.title ?? '';

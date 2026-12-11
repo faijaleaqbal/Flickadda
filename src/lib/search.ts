@@ -1,7 +1,11 @@
 import type { MediaItem } from '../types/nextmax';
 import { TMDB_IDENTITIES } from '../data/tmdbIdentities.generated';
-import { dedupeKidsItems, isKidsEligible, matchesCategory, type CatalogueFilter } from './classification';
-import { isCataloguePublished } from './catalogueFilters';
+import { matchesCategory, type CatalogueFilter } from './classification';
+import {
+  isCataloguePublished,
+  matchesFilters,
+  type CatalogueFilterState,
+} from './catalogueFilters';
 import { withCanonicalDisplayMetadata } from './titleAvailability';
 
 // The live-action Mexican series, not the animated adaptation or similarly named shows.
@@ -11,8 +15,10 @@ const EXACT_TITLE_ALIASES: Readonly<Record<string, readonly string[]>> = {
 
 export interface SearchOptions {
   type?: CatalogueFilter;
-  kidsOnly?: boolean;
   limit?: number;
+  filters?: CatalogueFilterState;
+  page?: number;
+  pageSize?: number;
 }
 
 export interface SearchResult {
@@ -21,6 +27,8 @@ export interface SearchResult {
   query: string;
   suggestions: string[];
   didYouMean: string | null;
+  page?: number;
+  totalPages?: number;
 }
 
 function normalize(value: string): string {
@@ -186,23 +194,21 @@ function compareHits(
 
 function filterItems(items: MediaItem[], options: SearchOptions): MediaItem[] {
   const type = options.type ?? 'all';
-  const filtered = items.filter((item) => {
+  return items.filter((item) => {
     if (!matchesCategory(item, type)) return false;
-    if (options.kidsOnly && !isKidsEligible(item)) return false;
     if (!isCataloguePublished(item)) return false;
+    if (options.filters && !matchesFilters(item, options.filters)) return false;
     return true;
   });
-  return options.kidsOnly || type === 'kids' ? dedupeKidsItems(filtered) : filtered;
 }
 
 const ADULT_CERTIFICATIONS = new Set(['R', 'NC-17', 'TV-MA']);
 
-function closestTitle(items: MediaItem[], query: string, kidsOnly = false): string | null {
+function closestTitle(items: MediaItem[], query: string): string | null {
   const normalizedQuery = normalize(query);
   if (!normalizedQuery || normalizedQuery.length < 3) return null;
   let best: { title: string; score: number } | null = null;
   for (const item of items) {
-    if (kidsOnly && !isKidsEligible(item)) continue;
     const cert = item.certification?.trim().toUpperCase() ?? '';
     if (ADULT_CERTIFICATIONS.has(cert)) continue;
 
@@ -277,8 +283,12 @@ export function searchCatalogue(
   const { pool, hits, strong } = rankedHits(items, trimmed, options);
   const chosen = strong.length > 0 ? strong : hits;
   const total = chosen.length;
-  const limit = options.limit ?? 60;
-  const resultItems = chosen.slice(0, limit).map(({ item }) => withCanonicalDisplayMetadata(item));
+  const pageSize = Math.max(1, Math.floor(options.pageSize ?? options.limit ?? 60));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(totalPages, Math.max(1, Math.floor(options.page ?? 1)));
+  const resultItems = chosen
+    .slice((page - 1) * pageSize, page * pageSize)
+    .map(({ item }) => withCanonicalDisplayMetadata(item));
   const hasStrong = strong.length > 0;
   const suggestionSource = hasStrong ? strong : hits.filter(({ score }) => score >= 300);
   const suggestions = suggestionSource.slice(0, options.limit ?? 8).map(({ item }) => item.title);
@@ -288,6 +298,8 @@ export function searchCatalogue(
     total,
     query: trimmed,
     suggestions,
-    didYouMean: hasStrong ? null : closestTitle(pool, trimmed, Boolean(options.kidsOnly)),
+    didYouMean: hasStrong ? null : closestTitle(pool, trimmed),
+    page,
+    totalPages,
   };
 }
