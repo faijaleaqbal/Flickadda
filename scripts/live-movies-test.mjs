@@ -74,3 +74,45 @@ test('watch refreshes provider identity and blocks missing or mismatched listing
   row = { status_code: 404 };
   assert.equal((await resolveWatchTitle('movie', 1765072)).available, false);
 });
+
+test('known conflicts are rejected while a verified alias survives a temporary provider failure', async (t) => {
+  const { loadLatestMovies, resolveWatchTitle } = await import('../src/lib/movieCatalogue.server.ts');
+  const alias = { status_code: 200, type: 'movie', tmdb_id: 916224, imdb_id: 'tt16428256',
+    title: 'Suzume no Tojimari', year: 2022 };
+  const wrong = { ...alias, title: 'Migration' };
+  let response = wrong;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.includes('/latest/')) return Response.json({ pages: 2, result: [wrong, alias] });
+    return response ? Response.json(response) : new Response(null, { status: 503 });
+  });
+  const page = await loadLatestMovies(2, 'movie');
+  assert.deepEqual(page.items.map(({ id, title }) => [id, title]), [[916224, 'Suzume']]);
+  assert.equal((await resolveWatchTitle('movie', 916224)).available, false);
+  response = null;
+  assert.equal((await resolveWatchTitle('movie', 916224)).available, false);
+  response = alias;
+  const recovered = await resolveWatchTitle('movie', 916224);
+  assert.equal(recovered.available, true);
+  assert.equal(recovered.detail.title, 'Suzume');
+});
+
+test('provider search reconciles Cinemeta and VidSrc and can recover after a failed lookup', async (t) => {
+  const { searchProviderTitles } = await import('../src/lib/movieCatalogue.server.ts');
+  let providerUp = false;
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.startsWith('https://v3-cinemeta.strem.io/')) {
+      return Response.json({ metas: [
+        { type: 'movie', id: 'tt16428256', moviedb_id: 916224, name: 'Suzume', releaseInfo: '2022' },
+        { type: 'movie', id: 'tt99999123', name: 'Independent title', releaseInfo: '2004' },
+      ] });
+    }
+    if (!providerUp) return new Response(null, { status: 503 });
+    return Response.json(url.includes('tt16428256')
+      ? { status_code: 200, type: 'movie', tmdb_id: 916224, imdb_id: 'tt16428256', title: 'Suzume no Tojimari', year: 2022 }
+      : { status_code: 200, type: 'movie', tmdb_id: 99999123, imdb_id: 'tt99999123', title: 'Unrelated title', year: 2004 });
+  });
+  assert.deepEqual(await searchProviderTitles('movie', 'typed identity fixture'), []);
+  providerUp = true;
+  const hits = await searchProviderTitles('movie', 'typed identity fixture');
+  assert.deepEqual(hits.map(item => [item.id, item.title]), [[916224, 'Suzume']]);
+});

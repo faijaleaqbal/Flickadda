@@ -9,7 +9,7 @@ import {
   isUpcomingItem,
 } from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
-import { titlePath } from '@/lib/slug';
+import { titlePath, watchPath } from '@/lib/slug';
 import { useEffect, useState } from 'react';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
 import { TitleCardLink } from './TitleCardLink';
@@ -80,11 +80,17 @@ function TitleModalDialog({
   const [newListName, setNewListName] = useState('');
   const [logoBroken, setLogoBroken] = useState(false);
   const [logoReady, setLogoReady] = useState(false);
+  const selectedTitle = target.initial?.title;
+  const selectedYear = target.initial?.year;
 
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch(`/api/title/${target.type}/${target.id}`, {
+    const params = new URLSearchParams();
+    if (selectedTitle) params.set('title', selectedTitle);
+    if (selectedTitle && selectedYear) params.set('year', String(selectedYear));
+    const query = params.toString();
+    fetch(`/api/title/${target.type}/${target.id}${query ? `?${query}` : ''}`, {
       signal: controller.signal,
     })
       .then((res) => (res.ok ? (res.json() as Promise<TitleDetail>) : null))
@@ -109,7 +115,7 @@ function TitleModalDialog({
       });
 
     return () => controller.abort();
-  }, [target.id, target.type]);
+  }, [target.id, target.type, selectedTitle, selectedYear]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -136,6 +142,7 @@ function TitleModalDialog({
     tagline: detail?.tagline ?? target.initial?.tagline ?? '',
     year: detail?.year ?? target.initial?.year ?? 0,
     releaseDate: detail?.releaseDate ?? target.initial?.releaseDate ?? '',
+    sourceUnavailable: detail?.sourceUnavailable || (fetchDone && !detail),
     rating: detail?.rating ?? target.initial?.rating ?? null,
     voteCount: detail?.voteCount ?? target.initial?.voteCount ?? 0,
     certification: detail?.certification ?? target.initial?.certification ?? '',
@@ -262,14 +269,15 @@ function TitleModalDialog({
                 <span className="dialog-pill">Upcoming</span>
               ) : (
                 <Link
-                  href={`/watch/${current.type}/${current.id}`}
+                  href={watchPath(current.status === LIVE_MOVIE_STATUS ? current : { type: current.type, id: current.id })}
                   className="dialog-play"
                   onClick={onClose}
                 >
                   <PlayArrowIcon size={18} />
-                  <span>{current.status === LIVE_MOVIE_STATUS ? 'Try player' : 'Watch'}</span>
+                  <span>{current.sourceUnavailable ? 'Check source' : current.status === LIVE_MOVIE_STATUS ? 'Try player' : 'Watch'}</span>
                 </Link>
               )}
+              {!upcoming && current.sourceUnavailable && <span className="dialog-pill" role="status">Source unavailable</span>}
 
               {!isGuestAccount && (
                 <div className="watchlist-wrap">

@@ -12,22 +12,21 @@ export interface KidsAllowlistEntry {
  */
 export const KIDS_ALLOWLIST: KidsAllowlistEntry[] = [
   { type: 'movie', id: 1137888, title: 'The Man with the Bag' },
-  { type: 'movie', id: 1291558, title: 'Hexed' },
-  { type: 'movie', id: 1197430, title: 'Steps' },
-  { type: 'movie', id: 1325011, title: "Hansel & Gretel's Halloween" },
+  { type: 'movie', id: 1538497, title: 'Hexed' },
+  { type: 'movie', id: 1595124, title: 'Steps' },
   { type: 'movie', id: 771, title: 'Home Alone' },
-  { type: 'movie', id: 923667, title: 'Avatar Aang: The Last Airbender' },
-  { type: 'movie', id: 1319901, title: 'Swapped' },
+  { type: 'movie', id: 980431, title: 'Avatar Aang: The Last Airbender' },
+  { type: 'movie', id: 1007757, title: 'Swapped' },
   { type: 'tv', id: 246, title: 'Avatar: The Last Airbender' },
-  { type: 'tv', id: 280112, title: 'Avatar: Seven Havens' },
-  { type: 'tv', id: 244320, title: 'Wizards Beyond Waverly Place' },
+  { type: 'tv', id: 284833, title: 'Avatar: Seven Havens' },
+  { type: 'tv', id: 245026, title: 'Wizards Beyond Waverly Place' },
   { type: 'tv', id: 60572, title: 'Pokémon' },
-  { type: 'tv', id: 221851, title: 'Pokémon Horizons: The Series' },
+  { type: 'tv', id: 220150, title: 'Pokémon Horizons: The Series' },
   { type: 'tv', id: 65733, title: 'Doraemon' },
   { type: 'tv', id: 57911, title: 'Doraemon (1979)' },
-  { type: 'tv', id: 19953, title: 'Chibi Maruko-chan' },
-  { type: 'tv', id: 42945, title: 'Nintama Rantarō' },
-  { type: 'tv', id: 35610, title: 'Duel Masters' },
+  { type: 'tv', id: 57775, title: 'Chibi Maruko-chan' },
+  { type: 'tv', id: 34860, title: 'Nintama Rantarō' },
+  { type: 'tv', id: 46392, title: 'Duel Masters' },
 ];
 
 export const KIDS_ALLOWED_KEYS: ReadonlySet<string> = new Set(

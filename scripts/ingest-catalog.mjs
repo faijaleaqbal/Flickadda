@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { TMDB_IDENTITIES } from '../src/data/tmdbIdentities.generated.ts';
 
 const OUTPUT = 'src/data/catalogExtra.generated.ts';
 const EPISODES_OUTPUT = 'src/data/breakingBadEpisodes.generated.ts';
@@ -47,23 +48,23 @@ const ANIME_MOVIES = [
   { id: 12477, title: 'Grave of the Fireflies', year: 1988 },
   { id: 635302, title: 'Demon Slayer: Mugen Train', year: 2020 },
   { id: 508883, title: 'The Boy and the Heron', year: 2023 },
-  { id: 940551, title: 'Suzume', year: 2022 },
+  { id: 916224, title: 'Suzume', year: 2022 },
   { id: 568160, title: 'Weathering with You', year: 2019 },
   { id: 9323, title: 'Ghost in the Shell', year: 1995 },
   { id: 10494, title: 'Perfect Blue', year: 1997 },
   { id: 4977, title: 'Paprika', year: 2006 },
-  { id: 123103, title: 'Wolf Children', year: 2012 },
+  { id: 110420, title: 'Wolf Children', year: 2012 },
   { id: 14069, title: 'The Girl Who Leapt Through Time', year: 2006 },
   { id: 81, title: 'Nausica\u00e4 of the Valley of the Wind', year: 1984 },
   { id: 10515, title: 'Castle in the Sky', year: 1986 },
   { id: 16859, title: 'Kiki\u2019s Delivery Service', year: 1989 },
   { id: 12429, title: 'Ponyo', year: 2008 },
   { id: 149870, title: 'The Wind Rises', year: 2013 },
-  { id: 15283, title: 'Whisper of the Heart', year: 1995 },
+  { id: 37797, title: 'Whisper of the Heart', year: 1995 },
   { id: 149871, title: 'The Tale of the Princess Kaguya', year: 2013 },
-  { id: 24238, title: 'Millennium Actress', year: 2001 },
+  { id: 33320, title: 'Millennium Actress', year: 2001 },
   { id: 13398, title: 'Tokyo Godfathers', year: 2003 },
-  { id: 20423, title: 'Redline', year: 2009 },
+  { id: 71883, title: 'Redline', year: 2009 },
   { id: 378064, title: 'A Silent Voice', year: 2016 },
 ];
 
@@ -91,7 +92,7 @@ const GENERAL_SHOWS = [
   { id: 2190, title: 'South Park' },
   { id: 60625, title: 'Rick and Morty' },
   { id: 48891, title: 'Brooklyn Nine-Nine' },
-  { id: 1085, title: 'Parks and Recreation' },
+  { id: 8592, title: 'Parks and Recreation' },
   { id: 1100, title: 'How I Met Your Mother' },
   { id: 1418, title: 'The Big Bang Theory' },
   { id: 1421, title: 'Modern Family' },
@@ -104,14 +105,14 @@ const GENERAL_SHOWS = [
   { id: 60622, title: 'Fargo' },
   { id: 63247, title: 'Westworld' },
   { id: 1104, title: 'Mad Men' },
-  { id: 42213, title: 'Downton Abbey' },
+  { id: 33907, title: 'Downton Abbey' },
   { id: 42009, title: 'Black Mirror' },
   { id: 97546, title: 'Ted Lasso' },
   { id: 136315, title: 'The Bear' },
   { id: 107113, title: 'Only Murders in the Building' },
   { id: 82856, title: 'The Mandalorian' },
   { id: 83867, title: 'Andor' },
-  { id: 91363, title: 'Loki' },
+  { id: 84958, title: 'Loki' },
   { id: 71912, title: 'The Witcher' },
   { id: 94997, title: 'House of the Dragon' },
 ];
@@ -120,26 +121,26 @@ const ANIME_SHOWS = [
   { id: 1429, title: 'Attack on Titan' },
   { id: 13916, title: 'Death Note' },
   { id: 31911, title: 'Fullmetal Alchemist: Brotherhood' },
-  { id: 37854, title: 'One Piece' },
+  { id: 37854, title: 'One Piece', year: 1999, imdbId: 'tt0388629' },
   { id: 65930, title: 'My Hero Academia' },
   { id: 85937, title: 'Demon Slayer: Kimetsu no Yaiba' },
   { id: 114410, title: 'Chainsaw Man' },
   { id: 120089, title: 'Spy x Family' },
   { id: 105009, title: 'Tokyo Revengers' },
   { id: 88803, title: 'Vinland Saga' },
-  { id: 42584, title: 'Steins;Gate' },
+  { id: 42509, title: 'Steins;Gate' },
   { id: 30991, title: 'Cowboy Bebop' },
   { id: 890, title: 'Neon Genesis Evangelion' },
   { id: 31724, title: 'Code Geass' },
   { id: 45782, title: 'Sword Art Online' },
-  { id: 69564, title: 'Black Clover' },
-  { id: 70881, title: 'Mob Psycho 100' },
+  { id: 73223, title: 'Black Clover' },
+  { id: 67075, title: 'Mob Psycho 100' },
   { id: 63926, title: 'One Punch Man' },
-  { id: 70863, title: 'Boruto: Naruto Next Generations' },
+  { id: 70881, title: 'Boruto: Naruto Next Generations' },
   { id: 60863, title: 'Haikyu!!' },
-  { id: 46195, title: 'Kuroko\u2019s Basketball' },
-  { id: 102882, title: 'Blue Lock' },
-  { id: 112524, title: 'Oshi no Ko' },
+  { id: 45783, title: 'Kuroko\u2019s Basketball' },
+  { id: 131041, title: 'Blue Lock' },
+  { id: 203737, title: 'Oshi no Ko' },
   { id: 127532, title: 'Solo Leveling' },
 ];
 
@@ -301,23 +302,22 @@ async function wikiMetadata(title, year) {
   return result;
 }
 
-async function tvmazeShow(title) {
-  const data = await fetchJson(`${TVMAZE}/search/shows?q=${encodeURIComponent(title)}`);
-  if (!Array.isArray(data) || data.length === 0) return null;
-  let best = null;
-  for (const entry of data) {
-    const show = entry?.show;
-    if (!show) continue;
-    const score = similarity(show.name, title);
-    const weight = Number(show.weight) || 0;
-    if (!best
-      || score > best.score
-      || (score === best.score && weight > best.weight)
-      || (score === best.score && weight === best.weight && String(show.premiered ?? '') < String(best.show.premiered ?? ''))) {
-      best = { show, score, weight };
-    }
+async function tvmazeShow(config) {
+  const official = TMDB_IDENTITIES[`tv:${config.id}`];
+  if (!official || !official.titles.some(title => normalizeTitle(title) === normalizeTitle(config.title))) return null;
+  const imdbId = config.imdbId ?? official.imdbId;
+  if (imdbId) {
+    const show = await fetchJson(`${TVMAZE}/lookup/shows?imdb=${imdbId}`);
+    return show?.externals?.imdb === imdbId ? show : null;
   }
-  return best && best.score >= 0.62 ? best.show : null;
+  const year = config.year ?? official.year;
+  if (!year) return null;
+  const data = await fetchJson(`${TVMAZE}/search/shows?q=${encodeURIComponent(config.title)}`);
+  if (!Array.isArray(data)) return null;
+  const matches = data.map(entry => entry?.show).filter(show => show &&
+    Number(show.premiered?.slice(0, 4)) === year &&
+    official.titles.some(title => normalizeTitle(title) === normalizeTitle(show.name)));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function showEntry(show, config) {
@@ -326,6 +326,7 @@ function showEntry(show, config) {
     id: config.id,
     type: 'tv',
     title: config.title,
+    imdbId: show.externals?.imdb ?? undefined,
     overview: stripHtml(show.summary ?? '').slice(0, 1200),
     year,
     releaseDate: show.premiered ? String(show.premiered).slice(0, 10) : '',
@@ -437,7 +438,7 @@ async function buildShowEntries() {
   ];
   let done = 0;
   const entries = await mapLimit(configs, 1, async (config) => {
-    const show = await tvmazeShow(config.title);
+    const show = await tvmazeShow(config);
     done += 1;
     if (done % 10 === 0) console.log(`TVmaze shows ${done}/${configs.length}`);
     await new Promise((resolve) => setTimeout(resolve, 350));
@@ -448,7 +449,7 @@ async function buildShowEntries() {
 }
 
 async function buildBreakingBadEpisodes() {
-  const show = await tvmazeShow('Breaking Bad');
+  const show = await tvmazeShow({ id: 1396, title: 'Breaking Bad' });
   if (!show) throw new Error('TVmaze did not return Breaking Bad');
   const episodes = await fetchJson(`${TVMAZE}/shows/${show.id}/episodes`);
   if (!Array.isArray(episodes)) throw new Error('TVmaze episodes unavailable');
@@ -516,7 +517,7 @@ async function main() {
 export const EXTRA_CATALOG: RawSeedItem[] = ${JSON.stringify(unique, null, 2)};
 `;
   await writeFile(OUTPUT, source, 'utf8');
-  console.log(`Wrote ${unique.length} verified entries to ${OUTPUT}`);
+  console.log(`Wrote ${unique.length} catalogue entries to ${OUTPUT}`);
   const counts = unique.reduce((acc, entry) => {
     const key = `${entry.type}:${entry.originalLanguage || 'unknown'}`;
     acc[key] = (acc[key] ?? 0) + 1;

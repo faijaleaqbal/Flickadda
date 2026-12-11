@@ -40,6 +40,7 @@ function posterUrl(input: unknown): string | null {
 export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): MediaItem | null {
   const row = record(input);
   if (!row) return null;
+  if (row.type !== undefined && row.type !== type) return null;
   const id = positiveInt(row.tmdb_id, 100_000_000);
   if (!id || typeof row.title !== 'string' || row.adult === true) return null;
   const rawTitle = row.title.trim().slice(0, 200);
@@ -47,15 +48,23 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
 
   const knownYear = positiveInt(row.year, 2199) ?? 0;
   const cleaned = cleanProviderTitle(rawTitle, knownYear || undefined);
-  const title = cleaned.title;
-  if (!title) return null;
   const year = knownYear || cleaned.extractedYear;
+  const title = type === 'tv' && year
+    ? cleaned.title.replace(
+      new RegExp(`\\s+\\((?:(?:TV (?:Mini )?Series|TV Special|Podcast Series) )?\\d{4}(?:\\s*[–-]\\s*\\d{0,4})?\\)$`, 'i'),
+      match => match.includes(String(year)) ? '' : match
+    ).trim() || cleaned.title
+    : cleaned.title;
+  const imdbId = typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)
+    ? row.imdb_id : undefined;
+  if (!title) return null;
   const ratingNum = typeof row.imdb_rating === 'string' || typeof row.imdb_rating === 'number'
     ? Number(row.imdb_rating) : NaN;
   return {
     id,
     type,
     title,
+    imdbId,
     overview: '',
     tagline: '',
     year,
@@ -78,7 +87,13 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
   };
 }
 
-export function normalizeLiveMoviePage(input: unknown, page: number, now = new Date(), type: MediaType = 'movie'): LiveMoviePage | null {
+export function normalizeLiveMoviePage(
+  input: unknown,
+  page: number,
+  now = new Date(),
+  type: MediaType = 'movie',
+  select: (item: MediaItem) => MediaItem | null = item => item,
+): LiveMoviePage | null {
   const data = record(input);
   if (!data || !Array.isArray(data.result)) return null;
   const totalPages = positiveInt(data.pages, Number.MAX_SAFE_INTEGER);
@@ -86,7 +101,9 @@ export function normalizeLiveMoviePage(input: unknown, page: number, now = new D
   const byId = new Map<number, MediaItem>();
   for (const row of data.result.slice(0, 50)) {
     const entry = normalizeLiveMovie(row, type);
-    if (entry && !byId.has(entry.id)) byId.set(entry.id, entry);
+    if (!entry || byId.has(entry.id)) continue;
+    const selected = select(entry);
+    if (selected) byId.set(entry.id, selected);
   }
   return {
     items: [...byId.values()],

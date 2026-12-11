@@ -1,8 +1,9 @@
 import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { getTitleDetail } from '@/data/catalog';
+import { getMediaItem, getTitleDetail } from '@/data/catalog';
 import type { EpisodeItem, MediaItem, MediaType, SeasonData, TitleDetail } from '@/types/nextmax';
+import { hasKnownIdentityConflict, officialDisplayTitle, sameCatalogueIdentity } from './catalogueIdentity';
 import { canonicalGenreList } from './genres';
 import {
   MOVIE_REFRESH_INTERVAL,
@@ -13,7 +14,6 @@ import {
   type LiveMoviePage,
 } from './liveMovies';
 import {
-  cleanProviderTitle,
   hasRealEpisodeMetadata,
   isCleanEnglishOverview,
   isValidProviderPoster,
@@ -89,12 +89,14 @@ async function fetchJson(
 
 const fetchInfo = cache((type: MediaType, id: number) => fetchJson(origin + `/info/${type}/${id}.json`));
 
-function sameTitle(local: MediaItem, live: MediaItem) {
-  const a = cleanProviderTitle(local.title, local.year).title.toLowerCase();
-  const b = cleanProviderTitle(live.title, live.year).title.toLowerCase();
-  if (a !== b) return false;
-  if (!local.year || !live.year) return true;
-  return Math.abs(local.year - live.year) <= 1;
+function consistentProviderItem(item: MediaItem, local = getMediaItem(item.type, item.id)) {
+  return !hasKnownIdentityConflict(item) && (!local || sameCatalogueIdentity(local, item));
+}
+
+function displayProviderCard(item: MediaItem): MediaItem | null {
+  const local = getMediaItem(item.type, item.id);
+  if (!consistentProviderItem(item, local)) return null;
+  return { ...item, title: local?.title ?? officialDisplayTitle(item) };
 }
 
 function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDetail {
@@ -102,13 +104,13 @@ function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDet
     local
       ? {
           ...local,
-          title: cleanProviderTitle(local.title, local.year).title,
+          imdbId: live.imdbId,
           rating: local.rating ?? live.rating,
           posterPath: isValidProviderPoster(local.posterPath)
             ? local.posterPath
             : live.posterPath ?? local.posterPath,
         }
-      : live;
+      : { ...live, title: officialDisplayTitle(live) };
   if (local && live.seasons.length > 0 && detail.seasons.length === 0) {
     detail.seasons = live.seasons;
   } else if (local && live.seasons.length > 0) {
@@ -134,8 +136,10 @@ export const resolveWatchTitle = cache(async (type: MediaType, id: number) => {
   const local = getTitleDetail(type, id);
   const row = await requestJson(origin + `/info/${type}/${id}.json`, UPSTREAM_TIMEOUT_MS, true);
   const live = normalizeLiveMovieDetail(row, id, type);
-  if (!live || (local && !sameTitle(local, live))) {
-    return local ? { detail: local, available: false } : null;
+  if (!live || !consistentProviderItem(live, local)) {
+    const cached = detailCache.get(`${type}:${id}:1`) ?? detailCache.get(`${type}:${id}:0`);
+    const detail = local ?? cached;
+    return detail ? { detail, available: false } : null;
   }
   const detail = mergeTitle(local, live);
   const available = type === 'movie' || live.seasons.length > 0;
@@ -147,14 +151,14 @@ export async function loadLatestMovies(page: number, type: MediaType = 'movie'):
   return latestPageCache.getOrLoad(`${type}:${page}`, async () => {
     const feedPath = type === 'movie' ? 'movies' : 'tvshows';
     const data = await fetchJson(origin + `/${feedPath}/latest/page-${page}.json`);
-    return normalizeLiveMoviePage(data, page, new Date(), type);
+    return normalizeLiveMoviePage(data, page, new Date(), type, displayProviderCard);
   });
 }
 
 async function loadCard(type: MediaType, id: number) {
   const row = await fetchInfo(type, id);
   const item = normalizeLiveMovie(row, type);
-  return row?.status_code === 200 && row.type === type && item?.id === id ? item : null;
+  return row?.status_code === 200 && row.type === type && item?.id === id ? displayProviderCard(item) : null;
 }
 
 export async function resolveTitleCard(type: MediaType, id: number) {
@@ -336,12 +340,11 @@ function applyCinemetaMetadata(
 
 export const resolveTitleDetail = cache(async (type: MediaType, id: number, includeSynopsis = true) => {
   if (!Number.isSafeInteger(id) || id < 1 || id > 100_000_000) return null;
-  return detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
-    const local = getTitleDetail(type, id);
+  const local = getTitleDetail(type, id);
+  const result = await detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
     const row = await fetchInfo(type, id);
     const live = normalizeLiveMovieDetail(row, id, type);
-    if (!live || !row) return local ?? null;
-    if (local && !sameTitle(local, live)) return local;
+    if (!live || !row || !consistentProviderItem(live, local)) return null;
     const detail = mergeTitle(local, live);
     if (includeSynopsis && typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)) {
       const kind = type === 'movie' ? 'movie' : 'series';
@@ -362,6 +365,7 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     }
     return detail;
   });
+  return result ?? (local ? { ...local, sourceUnavailable: true } : null);
 });
 
 export async function searchProviderTitles(type: MediaType, query: string): Promise<MediaItem[]> {
@@ -373,26 +377,33 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
     const data = await fetchJson(url, SEARCH_TIMEOUT_MS);
     if (!data) return null;
     if (!Array.isArray(data.metas)) return [];
-    const imdbIds = data.metas.slice(0, 8).flatMap((meta) =>
-      typeof meta?.id === 'string' && /^tt\d{5,12}$/.test(meta.id) && meta.type === kind ? [meta.id as string] : []
+    const metas = data.metas.slice(0, 8).filter(
+      (meta): meta is { id: string; name: string; releaseInfo?: string; moviedb_id?: string | number } =>
+        typeof meta?.id === 'string' && /^tt\d{5,12}$/.test(meta.id) &&
+        meta.type === kind && typeof meta.name === 'string' && Boolean(meta.name.trim())
     );
     const hits = await Promise.all(
-      imdbIds.map(async (imdb) => {
-        let row = await fetchJson(origin + `/info/${type}/${imdb}.json`, SEARCH_TIMEOUT_MS);
+      metas.map(async (meta) => {
+        let row = await fetchJson(origin + `/info/${type}/${meta.id}.json`, SEARCH_TIMEOUT_MS);
         let resolvedType: MediaType = type;
         if ((!row || row.status_code !== 200) && type === 'movie') {
-          const tvRow = await fetchJson(origin + `/info/tv/${imdb}.json`, SEARCH_TIMEOUT_MS);
-          if (tvRow?.status_code === 200 && tvRow.type === 'tv' && tvRow.imdb_id === imdb) {
+          const tvRow = await fetchJson(origin + `/info/tv/${meta.id}.json`, SEARCH_TIMEOUT_MS);
+          if (tvRow?.status_code === 200 && tvRow.type === 'tv' && tvRow.imdb_id === meta.id) {
             row = tvRow;
             resolvedType = 'tv';
           }
         }
-        return row?.status_code === 200 && row.type === resolvedType && row.imdb_id === imdb
-          ? normalizeLiveMovie(row, resolvedType)
-          : null;
+        if (!row) return undefined;
+        if (row.status_code !== 200 || row.type !== resolvedType || row.imdb_id !== meta.id) return null;
+        const item = normalizeLiveMovie(row, resolvedType);
+        if (!item || (meta.moviedb_id && Number(meta.moviedb_id) !== item.id)) return null;
+        const year = typeof meta.releaseInfo === 'string' ? Number(/^\d{4}/.exec(meta.releaseInfo)?.[0]) || 0 : 0;
+        if (!sameCatalogueIdentity({ type: resolvedType, id: item.id, title: meta.name, year }, item)) return null;
+        return displayProviderCard(item);
       })
     );
-    return hits.filter((item): item is MediaItem => item !== null);
+    const cards = hits.filter((item): item is MediaItem => item !== null && item !== undefined);
+    return hits.includes(undefined) && !cards.length ? null : cards;
   });
   return result ?? [];
 }
