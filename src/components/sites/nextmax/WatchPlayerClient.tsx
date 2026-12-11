@@ -13,7 +13,7 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 interface WatchPlayerClientProps {
-  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor'> & {
+  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime'> & {
     seasons: Pick<TitleDetail['seasons'][number], 'seasonNumber' | 'episodes'>[];
   };
   available: boolean;

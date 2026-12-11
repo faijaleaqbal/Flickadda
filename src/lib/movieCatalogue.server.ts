@@ -2,7 +2,8 @@ import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { getTitleDetail } from '@/data/catalog';
-import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
+import type { EpisodeItem, MediaItem, MediaType, SeasonData, TitleDetail } from '@/types/nextmax';
+import { canonicalGenreList } from './genres';
 import {
   MOVIE_REFRESH_INTERVAL,
   normalizeLiveMovie,
@@ -11,7 +12,16 @@ import {
   parseMovieFeedPage,
   type LiveMoviePage,
 } from './liveMovies';
+import {
+  cleanProviderTitle,
+  hasRealEpisodeMetadata,
+  isCleanEnglishOverview,
+  isValidProviderPoster,
+  normalizeMediaStatus,
+  parseRuntimeMinutes,
+} from './metadataSanitize';
 import { BoundedTtlCache } from './serverCache';
+import { isUpcomingItem } from './titleAvailability';
 
 const origin = 'https://vidsrc.sh';
 const MAX_JSON_BYTES = 2_000_000;
@@ -80,17 +90,33 @@ async function fetchJson(
 const fetchInfo = cache((type: MediaType, id: number) => fetchJson(origin + `/info/${type}/${id}.json`));
 
 function sameTitle(local: MediaItem, live: MediaItem) {
-  return local.title.trim().toLowerCase() === live.title.trim().toLowerCase() && local.year === live.year;
+  const a = cleanProviderTitle(local.title, local.year).title.toLowerCase();
+  const b = cleanProviderTitle(live.title, live.year).title.toLowerCase();
+  if (a !== b) return false;
+  if (!local.year || !live.year) return true;
+  return Math.abs(local.year - live.year) <= 1;
 }
 
 function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDetail {
   const detail: TitleDetail =
     local
-      ? { ...local, title: live.title, rating: live.rating, posterPath: live.posterPath ?? local.posterPath }
+      ? {
+          ...local,
+          title: cleanProviderTitle(local.title, local.year).title,
+          rating: local.rating ?? live.rating,
+          posterPath: isValidProviderPoster(local.posterPath)
+            ? local.posterPath
+            : live.posterPath ?? local.posterPath,
+        }
       : live;
-  if (local && live.seasons.length > 0) {
+  if (local && live.seasons.length > 0 && detail.seasons.length === 0) {
+    detail.seasons = live.seasons;
+  } else if (local && live.seasons.length > 0) {
     detail.seasons = live.seasons.map((season) => {
       const saved = local.seasons.find((s) => s.seasonNumber === season.seasonNumber);
+      if (saved && hasRealEpisodeMetadata(saved.episodes)) {
+        return saved;
+      }
       const byEpisode = new Map(saved?.episodes.map((ep) => [ep.episodeNumber, ep]));
       return {
         ...season,
@@ -211,6 +237,103 @@ export async function loadFullLibrary(type: MediaType, page: number): Promise<Li
   }
 }
 
+function buildSeasonsFromCinemetaVideos(
+  videos: unknown[],
+  existingSeasons: SeasonData[]
+): SeasonData[] {
+  const bySeason = new Map<number, EpisodeItem[]>();
+  for (const raw of videos) {
+    if (!raw || typeof raw !== 'object') continue;
+    const v = raw as Record<string, unknown>;
+    const season = typeof v.season === 'number' ? v.season : Number(v.season);
+    const episode = typeof v.number === 'number' ? v.number : typeof v.episode === 'number' ? v.episode : Number(v.number ?? v.episode);
+    if (!Number.isSafeInteger(season) || season < 1 || !Number.isSafeInteger(episode) || episode < 1) continue;
+    const name = typeof v.name === 'string' && v.name.trim() ? v.name.trim() : typeof v.title === 'string' && v.title.trim() ? v.title.trim() : `Episode ${episode}`;
+    const rawDate = typeof v.firstAired === 'string' ? v.firstAired : typeof v.released === 'string' ? v.released : '';
+    const airDate = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : '';
+    const rawOverview = typeof v.overview === 'string' ? v.overview : typeof v.description === 'string' ? v.description : '';
+    const overview = isCleanEnglishOverview(rawOverview) ? rawOverview.trim() : '';
+    const thumb = typeof v.thumbnail === 'string' && /^https:\/\//.test(v.thumbnail) ? v.thumbnail : null;
+    const list = bySeason.get(season) ?? [];
+    if (!list.some((ep) => ep.episodeNumber === episode)) {
+      list.push({
+        id: season * 10000 + episode,
+        seasonNumber: season,
+        episodeNumber: episode,
+        name,
+        overview,
+        airDate,
+        runtime: parseRuntimeMinutes(v.runtime),
+        stillPath: thumb,
+      });
+      bySeason.set(season, list);
+    }
+  }
+  if (bySeason.size === 0) return existingSeasons;
+  const existingMap = new Map(existingSeasons.map((s) => [s.seasonNumber, s]));
+  for (const [seasonNum, existing] of existingMap) {
+    if (!bySeason.has(seasonNum) && hasRealEpisodeMetadata(existing.episodes)) {
+      bySeason.set(seasonNum, existing.episodes);
+    }
+  }
+  return [...bySeason.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([seasonNumber, episodes]) => {
+      const sorted = [...episodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+      const saved = existingMap.get(seasonNumber);
+      return {
+        seasonNumber,
+        name: saved?.name || `Season ${seasonNumber}`,
+        episodeCount: sorted.length,
+        airDate: sorted[0]?.airDate || saved?.airDate || '',
+        episodes: sorted,
+      };
+    });
+}
+
+function applyCinemetaMetadata(
+  detail: TitleDetail,
+  meta: Record<string, unknown>,
+  type: MediaType
+): void {
+  const upcoming = isUpcomingItem(detail);
+  const desc = typeof meta.description === 'string' ? meta.description.trim() : '';
+  if (desc && isCleanEnglishOverview(desc) && (!detail.overview || !isCleanEnglishOverview(detail.overview))) {
+    detail.overview = desc;
+  }
+  if (detail.genres.length === 0) {
+    const rawGenres = Array.isArray(meta.genres) ? meta.genres : Array.isArray(meta.genre) ? meta.genre : [];
+    const normalized = canonicalGenreList(rawGenres.filter((g): g is string => typeof g === 'string'));
+    if (detail.isAnime && !normalized.includes('Animation')) normalized.unshift('Animation');
+    detail.genres = normalized;
+  }
+  if (detail.runtime === null && !upcoming) {
+    detail.runtime = parseRuntimeMinutes(meta.runtime);
+  }
+  if (type === 'tv' && !detail.status && typeof meta.status === 'string') {
+    detail.status = normalizeMediaStatus(meta.status, 'tv', upcoming);
+  }
+  if (detail.cast.length === 0 && Array.isArray(meta.cast)) {
+    detail.cast = meta.cast
+      .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+      .slice(0, 12)
+      .map((name, idx) => ({ id: idx + 1, name: name.trim(), character: '', profilePath: null }));
+  }
+  if (detail.directors.length === 0 && Array.isArray(meta.director)) {
+    detail.directors = meta.director
+      .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+      .slice(0, 4);
+  }
+  if (type === 'tv' && Array.isArray(meta.videos) && meta.videos.length > 0) {
+    const mergedSeasons = buildSeasonsFromCinemetaVideos(meta.videos, detail.seasons);
+    if (mergedSeasons.length > 0 && !hasRealEpisodeMetadata(detail.seasons.flatMap((s) => s.episodes))) {
+      detail.seasons = mergedSeasons;
+      detail.numberOfSeasons = mergedSeasons.length;
+      detail.numberOfEpisodes = mergedSeasons.reduce((sum, s) => sum + s.episodes.length, 0);
+    }
+  }
+}
+
 export const resolveTitleDetail = cache(async (type: MediaType, id: number, includeSynopsis = true) => {
   if (!Number.isSafeInteger(id) || id < 1 || id > 100_000_000) return null;
   return detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
@@ -227,16 +350,14 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
       if (
         meta &&
         typeof meta === 'object' &&
+        !Array.isArray(meta) &&
         'imdb_id' in meta &&
         meta.imdb_id === row.imdb_id &&
         'type' in meta &&
         meta.type === kind &&
-        (!('moviedb_id' in meta) || Number(meta.moviedb_id) === id) &&
-        'description' in meta &&
-        typeof meta.description === 'string' &&
-        meta.description.trim()
+        (!('moviedb_id' in meta) || Number(meta.moviedb_id) === id)
       ) {
-        detail.overview = meta.description.trim();
+        applyCinemetaMetadata(detail, meta as Record<string, unknown>, type);
       }
     }
     return detail;
@@ -257,9 +378,17 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
     );
     const hits = await Promise.all(
       imdbIds.map(async (imdb) => {
-        const row = await fetchJson(origin + `/info/${type}/${imdb}.json`, SEARCH_TIMEOUT_MS);
-        return row?.status_code === 200 && row.type === type && row.imdb_id === imdb
-          ? normalizeLiveMovie(row, type)
+        let row = await fetchJson(origin + `/info/${type}/${imdb}.json`, SEARCH_TIMEOUT_MS);
+        let resolvedType: MediaType = type;
+        if ((!row || row.status_code !== 200) && type === 'movie') {
+          const tvRow = await fetchJson(origin + `/info/tv/${imdb}.json`, SEARCH_TIMEOUT_MS);
+          if (tvRow?.status_code === 200 && tvRow.type === 'tv' && tvRow.imdb_id === imdb) {
+            row = tvRow;
+            resolvedType = 'tv';
+          }
+        }
+        return row?.status_code === 200 && row.type === resolvedType && row.imdb_id === imdb
+          ? normalizeLiveMovie(row, resolvedType)
           : null;
       })
     );

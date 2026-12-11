@@ -2349,6 +2349,11 @@ main {
   font-weight: 700;
   line-height: 1.3;
   color: #fff;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .poster-sub {

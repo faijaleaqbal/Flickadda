@@ -46,6 +46,7 @@ export function getReleaseLabel(
 ): string {
   if (isUpcomingItem(item, today)) return 'Upcoming';
   const status = item.status?.trim() ?? '';
+  if (!status || /^catalogue listing$/i.test(status)) return '';
   if (UPCOMING_STATUS_PATTERN.test(status)) return 'Released';
   return status;
 }
@@ -63,16 +64,13 @@ export function formatReleaseDate(dateStr: string | undefined): string {
   });
 }
 
-/** Formats large round vote counts compactly (e.g. "2.5M votes") while keeping exact smaller counts. */
+/** Formats million-scale vote counts compactly (e.g. "2.5M votes") and uses exact comma-separated counts below 1M. */
 export function formatVoteCount(voteCount: number | null | undefined): string {
   if (voteCount === null || voteCount === undefined || !Number.isFinite(voteCount) || voteCount <= 0) {
     return '';
   }
   if (voteCount >= 1_000_000) {
     return `${(voteCount / 1_000_000).toFixed(1).replace(/\.0$/, '')}M votes`;
-  }
-  if (voteCount >= 100_000) {
-    return `${(voteCount / 1_000).toFixed(1).replace(/\.0$/, '')}K votes`;
   }
   return `${voteCount.toLocaleString('en-US')} ${voteCount === 1 ? 'vote' : 'votes'}`;
 }

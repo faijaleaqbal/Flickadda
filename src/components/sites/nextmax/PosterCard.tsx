@@ -1,7 +1,7 @@
 'use client';
 
 import type { MediaItem } from '@/types/nextmax';
-import { getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
+import { formatVoteCount, getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { AddIcon, CheckIcon } from './icons';
 import { MediaImage } from './MediaImage';
@@ -25,15 +25,25 @@ export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
       : 0;
 
   const kindLabel =
-    contextLabel ?? (item.isAnime ? 'Anime' : item.type === 'tv' ? 'TV Show' : 'Movie');
+    contextLabel ??
+    (item.isAnime
+      ? 'Anime'
+      : item.type === 'tv' && item.id === 111110
+        ? 'Live Action'
+        : item.type === 'tv'
+          ? 'TV Show'
+          : 'Movie');
 
   const displayRating = getDisplayRating(item);
   const dateLabel = getCardDateLabel(item);
+  const votesLabel = displayRating !== null ? formatVoteCount(item.voteCount) : '';
   const metaParts = [
     kindLabel,
     item.certification || null,
     dateLabel || null,
-    displayRating !== null ? `★ ${displayRating.toFixed(1)}` : null,
+    displayRating !== null
+      ? `★ ${displayRating.toFixed(1)}${votesLabel ? ` (${votesLabel})` : ''}`
+      : null,
   ].filter(Boolean);
 
   return (

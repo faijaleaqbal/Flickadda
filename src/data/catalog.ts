@@ -18,7 +18,9 @@ import {
   buildSvuSeasons,
 } from './catalogDetails';
 import { EXTRA_CATALOG } from './catalogExtra.generated';
+import { ENRICHMENT_BY_KEY } from './catalogEnrichment.generated';
 import { BREAKING_BAD_SEASONS } from './breakingBadEpisodes.generated';
+import { isValidProviderPoster, normalizeMediaStatus } from '../lib/metadataSanitize';
 import {
   isAnimeItem,
   isGeneralTv,
@@ -1340,12 +1342,12 @@ const BASE_CATALOG: RawSeedItem[] = [
   {
     id: 4057,
     type: 'tv',
-    title: 'Criminal Minds: Evolution',
+    title: 'Criminal Minds',
     overview:
       'An elite team of FBI profilers analyzes the country’s most twisted criminal minds, anticipating their next moves before they strike again.',
     year: 2005,
     releaseDate: '2005-09-22',
-    rating: 8.3,
+    rating: 8.1,
     voteCount: 3890,
     certification: 'TV-14',
     runtime: 42,
@@ -1353,8 +1355,8 @@ const BASE_CATALOG: RawSeedItem[] = [
     poster: 'hWSb4UnIjlTvnvrP98NbFSO60HA.jpg',
     shelves: ['popular-shows'],
     popularity: 900,
-    numberOfSeasons: 18,
-    numberOfEpisodes: 344,
+    numberOfSeasons: 19,
+    numberOfEpisodes: 354,
   },
   {
     id: 22204,
@@ -3072,6 +3074,86 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfSeasons: 1,
     numberOfEpisodes: 10,
   },
+  {
+    id: 12225,
+    type: 'tv',
+    title: 'Peppa Pig',
+    overview: 'Peppa is a loveable, cheeky little piggy who lives with her little brother George, Mummy Pig and Daddy Pig.',
+    year: 2004,
+    releaseDate: '2004-05-31',
+    rating: 6.2,
+    voteCount: 3100,
+    certification: 'TV-Y',
+    runtime: 5,
+    genres: ['Animation', 'Family'],
+    originalLanguage: 'en',
+    country: 'GB',
+    status: 'Returning',
+    poster: 'https://image.tmdb.org/t/p/w500/iwKVo3HlsyVNXCzFEkd0xHz3kGi.jpg',
+    shelves: [],
+    popularity: 820,
+    numberOfSeasons: 9,
+  },
+  {
+    id: 82728,
+    type: 'tv',
+    title: 'Bluey',
+    overview: 'Bluey is an inexhaustible six-year-old Blue Heeler dog, who loves to play and turns everyday family life into extraordinary adventures.',
+    year: 2018,
+    releaseDate: '2018-10-01',
+    rating: 9.3,
+    voteCount: 8400,
+    certification: 'TV-Y',
+    runtime: 7,
+    genres: ['Animation', 'Family'],
+    originalLanguage: 'en',
+    country: 'AU',
+    status: 'Returning',
+    poster: 'https://image.tmdb.org/t/p/w500/b9mY0X5T20ZM073hoa5n0dgmbfN.jpg',
+    shelves: [],
+    popularity: 920,
+    numberOfSeasons: 3,
+  },
+  {
+    id: 47,
+    type: 'tv',
+    title: 'El Chavo del 8',
+    overview: 'The misadventures of a poor orphan boy who lives in a barrel in a Mexican neighborhood.',
+    year: 1973,
+    releaseDate: '1973-02-26',
+    rating: 8.7,
+    voteCount: 4200,
+    certification: 'TV-G',
+    runtime: 25,
+    genres: ['Comedy', 'Family'],
+    originalLanguage: 'es',
+    country: 'MX',
+    status: 'Ended',
+    poster: 'https://image.tmdb.org/t/p/w500/1TdBpVOASafzfWlnecwW17UL6a5.jpg',
+    shelves: [],
+    popularity: 810,
+    numberOfSeasons: 8,
+  },
+  {
+    id: 79352,
+    type: 'tv',
+    title: 'Sacred Games',
+    overview: 'A link in their pasts leads an honest cop to a fugitive gang boss, whose cryptic warning spurs the officer on a quest to save Mumbai from cataclysm.',
+    year: 2018,
+    releaseDate: '2018-07-06',
+    rating: 8.5,
+    voteCount: 19500,
+    certification: 'TV-MA',
+    runtime: 50,
+    genres: ['Crime', 'Drama', 'Thriller'],
+    originalLanguage: 'hi',
+    country: 'IN',
+    status: 'Ended',
+    poster: 'https://image.tmdb.org/t/p/w500/uEbNtFbK4At9WBDGap23lt1qO9n.jpg',
+    shelves: [],
+    popularity: 870,
+    numberOfSeasons: 2,
+  },
 ];
 
 const BASE_KEYS = new Set(BASE_CATALOG.map((item) => `${item.type}:${item.id}`));
@@ -3086,28 +3168,42 @@ function assetPath(value: string | null | undefined, folder: string): string | n
 }
 
 export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
+  const key = `${item.type}:${item.id}`;
+  const enriched = ENRICHMENT_BY_KEY[key];
+  const genres = canonicalGenreList(
+    enriched?.genres && enriched.genres.length > item.genres.length
+      ? enriched.genres
+      : item.genres
+  );
   const isAnime = isAnimeItem({
     isAnime: Boolean(item.isAnime),
-    genres: item.genres,
+    genres,
     originalLanguage: item.originalLanguage ?? 'en',
   });
+  const rawPoster = assetPath(enriched?.poster ?? item.poster, 'posters');
+  const posterPath = isValidProviderPoster(rawPoster) ? rawPoster : null;
+  const status = normalizeMediaStatus(
+    enriched?.status || item.status,
+    item.type,
+    false
+  );
   return {
     id: item.id,
     type: item.type,
     title: item.title,
-    overview: item.overview,
+    overview: item.overview || enriched?.overview || '',
     tagline: item.tagline ?? '',
     year: item.year,
     releaseDate: item.releaseDate ?? '',
-    rating: item.rating,
+    rating: enriched?.rating ?? item.rating,
     voteCount: item.voteCount ?? 0,
     certification: item.certification,
-    runtime: item.runtime,
-    genres: canonicalGenreList(item.genres),
-    status: item.status ?? '',
+    runtime: item.runtime ?? enriched?.runtime ?? null,
+    genres,
+    status,
     originalLanguage: item.originalLanguage ?? 'en',
-    country: item.country ?? countryForLanguage(item.originalLanguage ?? 'en'),
-    posterPath: assetPath(item.poster, 'posters'),
+    country: item.country ?? enriched?.country ?? countryForLanguage(item.originalLanguage ?? 'en'),
+    posterPath,
     backdropPath: assetPath(item.backdrop, 'backdrops'),
     logoPath: assetPath(item.logo, 'logos'),
     ambientColor: item.ambientColor ?? '#7c3aed',
@@ -3523,8 +3619,18 @@ function buildRecommendations(item: MediaItem): RecommendationItem[] {
 }
 
 function buildCast(item: MediaItem): CastMember[] {
-  const explicit = CAST_BY_TITLE_KEY[`${item.type}:${item.id}`];
+  const key = `${item.type}:${item.id}`;
+  const explicit = CAST_BY_TITLE_KEY[key];
   if (explicit) return explicit;
+  const enrichedCast = ENRICHMENT_BY_KEY[key]?.cast;
+  if (enrichedCast && enrichedCast.length > 0) {
+    return enrichedCast.map((name, idx) => ({
+      id: idx + 1,
+      name,
+      character: '',
+      profilePath: null,
+    }));
+  }
   return [];
 }
 
@@ -3556,11 +3662,12 @@ function buildSeasons(item: MediaItem): SeasonData[] {
 export function getTitleDetail(type: MediaType, id: number): TitleDetail | undefined {
   const item = getMediaItem(type, id);
   if (!item) return undefined;
+  const key = `${item.type}:${item.id}`;
   return {
     ...item,
     cast: buildCast(item),
-    directors: DIRECTORS_BY_TITLE_KEY[`${item.type}:${item.id}`] ?? [],
-    creators: CREATORS_BY_TITLE_KEY[`${item.type}:${item.id}`] ?? [],
+    directors: DIRECTORS_BY_TITLE_KEY[key] ?? ENRICHMENT_BY_KEY[key]?.directors ?? [],
+    creators: CREATORS_BY_TITLE_KEY[key] ?? [],
     recommendations: buildRecommendations(item),
     seasons: buildSeasons(item),
     collection: buildCollection(item),

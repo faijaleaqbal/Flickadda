@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
-import { getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
+import { getCardDateLabel, getDisplayRating, formatVoteCount } from '@/lib/titleAvailability';
 import { syncProfileCookies } from '@/lib/profileStorage';
 import { weightedRating } from '@/lib/ranking';
 import {
@@ -14,7 +14,6 @@ import {
   type CatalogueFilterState,
   type FilterOptions,
 } from '@/lib/catalogueFilters';
-import { useSavedTitle } from './useSavedTitle';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { EmptyState } from './EmptyState';
 import { FilterBar } from './FilterBar';
@@ -73,6 +72,7 @@ const PAGE_SIZE = 20;
 function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
   if (forcedBadge) return forcedBadge;
   if (item.isAnime) return 'ANIME';
+  if (item.type === 'tv' && item.id === 111110) return 'LIVE ACTION';
   return item.type === 'tv' ? 'SERIES' : 'FILM';
 }
 
@@ -89,11 +89,12 @@ export function PosterGridCard({
   const displayRating = getDisplayRating(item);
   const weighted = showWeighted && displayRating !== null ? weightedRating(item) : null;
   const dateLabel = getCardDateLabel(item);
+  const votesLabel = displayRating !== null ? formatVoteCount(item.voteCount) : '';
   const ratingText =
     weighted !== null
-      ? `Weighted ${weighted.toFixed(1)} (${displayRating!.toFixed(1)})`
+      ? `Weighted ${weighted.toFixed(1)} (${displayRating!.toFixed(1)}${votesLabel ? ` · ${votesLabel}` : ''})`
       : displayRating !== null
-        ? displayRating.toFixed(1)
+        ? `${displayRating.toFixed(1)}${votesLabel ? ` (${votesLabel})` : ''}`
         : null;
   const subParts = [
     badge,
@@ -126,29 +127,6 @@ export function PosterGridCard({
   );
 }
 
-function LatestPoster({
-  item,
-  badgeLabel,
-  showWeighted,
-}: {
-  item: MediaItem;
-  badgeLabel: string;
-  showWeighted?: boolean;
-}) {
-  const hasMetadata = Boolean(item.posterPath && item.rating !== null && item.year > 0);
-  const card = useSavedTitle(item.type, item.id, hasMetadata);
-  const matches = card && card.title.toLowerCase() === item.title.toLowerCase();
-  const enriched = matches
-    ? {
-        ...item,
-        posterPath: card.posterPath ?? item.posterPath,
-        rating: card.rating ?? item.rating,
-        year: card.year || item.year,
-      }
-    : item;
-  return <PosterGridCard item={enriched} badgeLabel={badgeLabel} showWeighted={showWeighted} />;
-}
-
 const SORT_LABELS: Record<ListingSort, string> = {
   library: 'Full library',
   latest: 'Latest additions',
@@ -158,11 +136,11 @@ const SORT_LABELS: Record<ListingSort, string> = {
 };
 
 const SORT_INTROS: Record<ListingSort, string> = {
-  library: 'Browse the VidSrc title index, updated daily.',
-  latest: 'Recent additions to the VidSrc catalogue.',
-  popular: 'Popular titles across the catalogue.',
-  trending: 'Trending titles, ranked deterministically from catalogue data.',
-  top: 'Top rated titles ranked by a weighted rating with a vote-count threshold.',
+  library: 'Browse the full title library, updated daily.',
+  latest: 'Recent additions to the catalogue.',
+  popular: 'Popular titles across the curated catalogue.',
+  trending: 'Trending titles across the curated catalogue.',
+  top: 'Top rated titles ranked by weighted rating and vote count.',
 };
 
 export function CatalogueGridClient({
@@ -226,7 +204,7 @@ export function CatalogueGridClient({
     };
   }, [providerView, router]);
 
-  const GridCard = providerView && activeSort === 'latest' ? LatestPoster : PosterGridCard;
+  const GridCard = PosterGridCard;
 
   const buildSortHref = (sort: ListingSort) =>
     buildCatalogueHref(meta.basePath, filters, 1, 1, sort !== defaultSort ? { sort } : {});
@@ -270,6 +248,7 @@ export function CatalogueGridClient({
           filters={filters}
           options={options}
           resultCount={paged.totalItems ?? paged.items.length}
+          scopeLabel={category !== 'anime' ? 'Curated catalogue (use Full Library for all titles)' : undefined}
           runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
           preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
         />
@@ -305,7 +284,8 @@ export function CatalogueGridClient({
           page={paged.page}
           totalPages={paged.totalPages}
           totalItems={paged.totalItems}
-          pageSize={PAGE_SIZE}
+          pageSize={activeSort === 'latest' ? 10 : PAGE_SIZE}
+          pageItemCount={paged.items.length}
           extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
         />
       )}
@@ -340,9 +320,8 @@ export function KidsCatalogueClient({
       </div>
 
       <p className="page-intro">
-        Showing a curated allowlist that also requires G/PG or TV-Y through
-        TV-PG certification and family-safe genres. Unknown, unrated and
-        non-allowlisted titles are excluded.
+        Family-friendly movies and shows rated G/PG or TV-Y through TV-PG with
+        family-safe genres. Mature and unrated titles are excluded.
       </p>
 
       <FilterBar

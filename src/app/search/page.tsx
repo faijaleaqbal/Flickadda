@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
-import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import { SiteFooter, SiteHeader } from '@/components/sites/nextmax';
 import { SearchClient, type InitialSearchPayload } from '@/components/sites/nextmax/SearchClient';
 import { SearchSkeleton } from '@/components/sites/nextmax/Skeletons';
 import type { CatalogueFilter } from '@/lib/classification';
 import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
-import { searchCatalogue } from '@/lib/search';
+import { executeSearch } from '@/lib/searchServer';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: true },
@@ -39,7 +38,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     initialSearch = {
       key,
       kidsOnly,
-      result: searchCatalogue(ALL_MEDIA_ITEMS, trimmedQuery, {
+      result: await executeSearch(trimmedQuery, {
         type: activeType,
         kidsOnly,
         limit: 60,

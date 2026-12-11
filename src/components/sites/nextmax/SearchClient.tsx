@@ -104,7 +104,7 @@ export function SearchClient({
   const shouldFetchResults = Boolean(
     profileReady &&
       queryKey &&
-      ((trimmedQuery.length >= 2 && !kidsOnly) || !hasMatchingInitial)
+      !hasMatchingInitial
   );
 
   useEffect(() => {
@@ -295,7 +295,7 @@ export function SearchClient({
         <p className="page-intro" role="status">Searching the catalogue.</p>
       )}
 
-      {trimmedQuery && result.didYouMean && (
+      {trimmedQuery && !waitingForResults && result.didYouMean && (
         <p className="did-you-mean" role="status">
           Did you mean{' '}
           <Link href={buildSearchHref(result.didYouMean, activeType)} className="did-you-mean-link">

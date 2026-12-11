@@ -58,6 +58,7 @@ export function similarity(a: string, b: string): number {
 interface NormalizedItemIndex {
   rawTitle: string;
   titleNorm: string;
+  collapsedTitle: string;
   titleTokens: string[];
   secondaryNorm: string;
 }
@@ -73,6 +74,7 @@ function getNormalizedItem(item: MediaItem): NormalizedItemIndex {
   const entry: NormalizedItemIndex = {
     rawTitle: item.title,
     titleNorm,
+    collapsedTitle: titleNorm.replace(/\s+/g, ''),
     titleTokens: titleNorm ? titleNorm.split(' ') : [],
     secondaryNorm: normalize(
       [item.tagline, item.genres.join(' '), String(item.year)].filter(Boolean).join(' ')
@@ -106,17 +108,22 @@ function bestTokenSimilarityFromTokens(queryTokens: string[], titleTokens: strin
 function scoreItemPrepared(
   item: MediaItem,
   normalizedQuery: string,
+  collapsedQuery: string,
   queryTokens: string[]
 ): number {
   if (!normalizedQuery) return 0;
 
   const indexed = getNormalizedItem(item);
   const title = indexed.titleNorm;
-  if (title === normalizedQuery) return 1000;
-  if (title.startsWith(normalizedQuery)) {
+  if (title === normalizedQuery || (collapsedQuery.length >= 3 && indexed.collapsedTitle === collapsedQuery)) {
+    return 1000;
+  }
+  if (title.startsWith(normalizedQuery) || (collapsedQuery.length >= 3 && indexed.collapsedTitle.startsWith(collapsedQuery))) {
     return 850 + Math.min(80, (normalizedQuery.length / Math.max(1, title.length)) * 80);
   }
-  if (title.includes(normalizedQuery)) return 700;
+  if (title.includes(normalizedQuery) || (collapsedQuery.length >= 4 && indexed.collapsedTitle.includes(collapsedQuery))) {
+    return 700;
+  }
 
   const titleTokens = indexed.titleTokens;
   if (queryTokens.length > 0 && queryTokens.every((qt) => titleTokens.some((tt) => tt.startsWith(qt)))) {
@@ -156,26 +163,29 @@ function filterItems(items: MediaItem[], options: SearchOptions): MediaItem[] {
   });
 }
 
-function closestTitle(items: MediaItem[], query: string): string | null {
+const ADULT_CERTIFICATIONS = new Set(['R', 'NC-17', 'TV-MA']);
+
+function closestTitle(items: MediaItem[], query: string, kidsOnly = false): string | null {
   const normalizedQuery = normalize(query);
-  if (!normalizedQuery) return null;
-  const queryTokens = normalizedQuery.split(' ');
+  if (!normalizedQuery || normalizedQuery.length < 3) return null;
   let best: { title: string; score: number } | null = null;
   for (const item of items) {
+    if (kidsOnly && !isKidsEligible(item)) continue;
+    const cert = item.certification?.trim().toUpperCase() ?? '';
+    if (ADULT_CERTIFICATIONS.has(cert)) continue;
+
     const indexed = getNormalizedItem(item);
     const titleNorm = indexed.titleNorm;
+    if (!titleNorm) continue;
     let whole = 0;
-    if (titleNorm) {
-      if (normalizedQuery === titleNorm) {
-        whole = 1;
-      } else {
-        const longest = Math.max(normalizedQuery.length, titleNorm.length);
-        whole = Math.max(0, 1 - levenshtein(normalizedQuery, titleNorm) / longest);
-      }
+    if (normalizedQuery === titleNorm) {
+      whole = 1;
+    } else {
+      const longest = Math.max(normalizedQuery.length, titleNorm.length);
+      whole = Math.max(0, 1 - levenshtein(normalizedQuery, titleNorm) / longest);
     }
-    const score = Math.max(whole, bestTokenSimilarityFromTokens(queryTokens, indexed.titleTokens));
-    if (score >= 0.62 && (!best || score > best.score)) {
-      best = { title: item.title, score };
+    if (whole >= 0.65 && (!best || whole > best.score)) {
+      best = { title: item.title, score: whole };
     }
   }
   return best?.title ?? null;
@@ -187,10 +197,11 @@ function rankedHits(items: MediaItem[], query: string, options: SearchOptions) {
   if (!normalizedQuery) {
     return { pool, hits: [] as Array<{ item: MediaItem; score: number }>, strong: [] as Array<{ item: MediaItem; score: number }> };
   }
+  const collapsedQuery = normalizedQuery.replace(/\s+/g, '');
   const queryTokens = normalizedQuery.split(' ');
   const hits: Array<{ item: MediaItem; score: number }> = [];
   for (const item of pool) {
-    const score = scoreItemPrepared(item, normalizedQuery, queryTokens);
+    const score = scoreItemPrepared(item, normalizedQuery, collapsedQuery, queryTokens);
     if (score > 0) hits.push({ item, score });
   }
   hits.sort(compareHits);
@@ -245,6 +256,6 @@ export function searchCatalogue(
     total,
     query: trimmed,
     suggestions,
-    didYouMean: hasStrong ? null : closestTitle(pool, trimmed),
+    didYouMean: hasStrong ? null : closestTitle(pool, trimmed, Boolean(options.kidsOnly)),
   };
 }

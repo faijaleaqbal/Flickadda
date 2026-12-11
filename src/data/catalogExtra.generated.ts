@@ -2333,7 +2333,9 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "certification": "",
     "runtime": null,
     "genres": [
-      "Animation"
+      "Animation",
+      "Action",
+      "Fantasy"
     ],
     "status": "",
     "originalLanguage": "ja",
@@ -2658,11 +2660,13 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "certification": "",
     "runtime": null,
     "genres": [
-      "Animation"
+      "Animation",
+      "Family",
+      "Fantasy"
     ],
     "status": "",
     "originalLanguage": "ja",
-    "poster": "https://upload.wikimedia.org/wikipedia/en/d/db/Spirited_Away_Japanese_poster.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+    "poster": null,
     "backdrop": null,
     "logo": null,
     "ambientColor": "#7c3aed",
@@ -2908,11 +2912,13 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "certification": "",
     "runtime": null,
     "genres": [
-      "Animation"
+      "Animation",
+      "Romance",
+      "Drama"
     ],
     "status": "",
     "originalLanguage": "ja",
-    "poster": "https://upload.wikimedia.org/wikipedia/en/0/0b/Your_Name_poster.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+    "poster": null,
     "backdrop": null,
     "logo": null,
     "ambientColor": "#7c3aed",
@@ -5931,21 +5937,23 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "id": 37854,
     "type": "tv",
     "title": "One Piece",
-    "overview": "With his straw hat and ragtag crew, young pirate Monkey D. Luffy goes on an epic voyage for treasure in this live-action adaptation of the popular manga.",
-    "year": 2023,
-    "releaseDate": "2023-08-31",
-    "rating": 7.7,
+    "overview": "Barefoot, straw-hat-wearing Monkey D. Luffy sets sail across the Grand Line with his Straw Hat Pirates in search of the legendary treasure One Piece.",
+    "year": 1999,
+    "releaseDate": "1999-10-20",
+    "rating": 9,
     "voteCount": 0,
-    "certification": "",
-    "runtime": null,
+    "certification": "TV-14",
+    "runtime": 24,
     "genres": [
       "Action",
       "Adventure",
+      "Animation",
+      "Comedy",
       "Fantasy"
     ],
-    "status": "Running",
-    "originalLanguage": "en",
-    "poster": "https://static.tvmaze.com/uploads/images/original_untouched/617/1543011.jpg",
+    "status": "Returning",
+    "originalLanguage": "ja",
+    "poster": null,
     "backdrop": null,
     "logo": null,
     "ambientColor": "#7c3aed",
@@ -6604,9 +6612,9 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "runtime": 25,
     "genres": [
       "Action",
-      "Anime",
+      "Animation",
       "Fantasy",
-      "Horror"
+      "Drama"
     ],
     "status": "Ended",
     "originalLanguage": "ja",
