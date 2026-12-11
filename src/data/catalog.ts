@@ -40,6 +40,7 @@ export interface RawSeedItem {
   id: number;
   type: MediaType;
   title: string;
+  imdbId?: string;
   overview: string;
   tagline?: string;
   year: number;
@@ -202,7 +203,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 895,
   },
   {
-    id: 1184918,
+    id: 1437511,
     type: 'movie',
     title: 'How to Rob a Bank',
     overview:
@@ -219,7 +220,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 860,
   },
   {
-    id: 1214509,
+    id: 1379537,
     type: 'movie',
     title: 'The Gallerist',
     overview:
@@ -253,7 +254,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 965,
   },
   {
-    id: 1265041,
+    id: 1255833,
     type: 'movie',
     title: 'Whalefall',
     overview:
@@ -270,7 +271,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 830,
   },
   {
-    id: 1304492,
+    id: 1300968,
     type: 'movie',
     title: 'The Hunger Games: Sunrise on the Reaping',
     overview:
@@ -287,7 +288,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 930,
   },
   {
-    id: 988240,
+    id: 858035,
     type: 'movie',
     title: 'Klara and the Sun',
     overview:
@@ -336,7 +337,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 790,
   },
   {
-    id: 1248715,
+    id: 1588626,
     type: 'movie',
     title: 'In a Holidaze',
     overview:
@@ -353,7 +354,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 785,
   },
   {
-    id: 1340199,
+    id: 1422041,
     type: 'movie',
     title: 'La Bola Negra',
     overview:
@@ -371,7 +372,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 778,
   },
   {
-    id: 1201433,
+    id: 1058424,
     type: 'movie',
     title: 'Hope',
     overview:
@@ -407,7 +408,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 765,
   },
   {
-    id: 1094138,
+    id: 1153576,
     type: 'movie',
     title: 'Street Fighter',
     overview:
@@ -458,7 +459,7 @@ const BASE_CATALOG: RawSeedItem[] = [
 
   // === IN CINEMAS NOW / POPULAR MOVIES ===
   {
-    id: 1390421,
+    id: 1301248,
     type: 'movie',
     title: 'Between 2 Families',
     overview:
@@ -510,7 +511,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 912,
   },
   {
-    id: 1291558,
+    id: 1538497,
     type: 'movie',
     title: 'Hexed',
     overview:
@@ -544,7 +545,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 878,
   },
   {
-    id: 1197430,
+    id: 1595124,
     type: 'movie',
     title: 'Steps',
     overview:
@@ -578,7 +579,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 755,
   },
   {
-    id: 1331204,
+    id: 1481600,
     type: 'movie',
     title: 'Operation Kabul',
     overview:
@@ -649,7 +650,7 @@ const BASE_CATALOG: RawSeedItem[] = [
 
   // === TOP 10 MOVIES ===
   {
-    id: 1378881,
+    id: 1560520,
     type: 'movie',
     title: 'Batman: Knightfall Part 1: Knightfall',
     overview:
@@ -667,7 +668,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 950,
   },
   {
-    id: 923667,
+    id: 980431,
     type: 'movie',
     title: 'Avatar Aang: The Last Airbender',
     overview:
@@ -685,7 +686,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 948,
   },
   {
-    id: 1319901,
+    id: 1007757,
     type: 'movie',
     title: 'Swapped',
     overview:
@@ -811,7 +812,7 @@ const BASE_CATALOG: RawSeedItem[] = [
 
   // === TRENDING TV SHOWS ===
   {
-    id: 65701,
+    id: 64840,
     type: 'tv',
     title: 'Signal',
     overview:
@@ -832,7 +833,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 24,
   },
   {
-    id: 256104,
+    id: 294607,
     type: 'tv',
     title: 'Trinity',
     overview:
@@ -870,7 +871,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 10,
   },
   {
-    id: 132781,
+    id: 130853,
     type: 'tv',
     title: 'Bad Monkey',
     overview:
@@ -889,7 +890,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 18,
   },
   {
-    id: 158141,
+    id: 171802,
     type: 'tv',
     title: 'Blade Runner 2099',
     overview:
@@ -908,7 +909,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 8,
   },
   {
-    id: 249810,
+    id: 288672,
     type: 'tv',
     title: 'Pride and Prejudice',
     overview:
@@ -984,7 +985,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 8,
   },
   {
-    id: 229932,
+    id: 250670,
     type: 'tv',
     title: 'Maxton Hall: The World Between Us',
     overview:
@@ -1004,7 +1005,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 12,
   },
   {
-    id: 126114,
+    id: 157061,
     type: 'tv',
     title: "The Devil's Hour",
     overview:
@@ -1061,7 +1062,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 16,
   },
   {
-    id: 224148,
+    id: 224377,
     type: 'tv',
     title: 'Harry Potter',
     overview:
@@ -1100,7 +1101,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 12,
   },
   {
-    id: 271804,
+    id: 310818,
     type: 'tv',
     title: "Yunchu's Vengeance",
     overview:
@@ -1180,7 +1181,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 20,
   },
   {
-    id: 72655,
+    id: 72748,
     type: 'tv',
     title: 'Strike',
     overview:
@@ -1357,7 +1358,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 344,
   },
   {
-    id: 22204,
+    id: 22980,
     type: 'tv',
     title: 'Watch What Happens Live with Andy Cohen',
     overview:
@@ -1528,7 +1529,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 30,
   },
   {
-    id: 2518,
+    id: 2261,
     type: 'tv',
     title: 'The Tonight Show Starring Johnny Carson',
     overview:
@@ -1587,7 +1588,7 @@ const BASE_CATALOG: RawSeedItem[] = [
 
   // === TOP RATED TV SHOWS ===
   {
-    id: 279901,
+    id: 312359,
     type: 'tv',
     title: 'Dragon Ball Super: Beerus',
     overview:
@@ -1609,7 +1610,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 24,
   },
   {
-    id: 275114,
+    id: 276161,
     type: 'tv',
     title: 'Teach You a Lesson',
     overview:
@@ -1629,7 +1630,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 12,
   },
   {
-    id: 262409,
+    id: 299167,
     type: 'tv',
     title: 'Dutton Ranch',
     overview:
@@ -1648,7 +1649,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 10,
   },
   {
-    id: 278412,
+    id: 278573,
     type: 'tv',
     title: 'Perfect Crown',
     overview:
@@ -1668,7 +1669,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 16,
   },
   {
-    id: 264888,
+    id: 229544,
     type: 'tv',
     title: 'Among Us',
     overview:
@@ -1687,7 +1688,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 10,
   },
   {
-    id: 89456,
+    id: 85077,
     type: 'tv',
     title: 'The Chosen',
     overview:
@@ -1706,7 +1707,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 40,
   },
   {
-    id: 215803,
+    id: 214999,
     type: 'tv',
     title: 'The Good Bad Mother',
     overview:
@@ -1747,7 +1748,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 38,
   },
   {
-    id: 254890,
+    id: 273240,
     type: 'tv',
     title: 'Off Campus',
     overview:
@@ -1805,7 +1806,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 16,
   },
   {
-    id: 280112,
+    id: 284833,
     type: 'tv',
     title: 'Avatar: Seven Havens',
     overview:
@@ -1824,7 +1825,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 13,
   },
   {
-    id: 267119,
+    id: 259666,
     type: 'tv',
     title: 'No One Will Miss Us',
     overview:
@@ -1844,7 +1845,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 5,
   },
   {
-    id: 244320,
+    id: 245026,
     type: 'tv',
     title: 'Wizards Beyond Waverly Place',
     overview:
@@ -1882,7 +1883,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 61,
   },
   {
-    id: 277604,
+    id: 279246,
     type: 'tv',
     title: 'The Remarried Empress',
     overview:
@@ -1902,7 +1903,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 12,
   },
   {
-    id: 279440,
+    id: 284445,
     type: 'tv',
     title: "Takopi's Original Sin",
     overview:
@@ -1964,7 +1965,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 740,
   },
   {
-    id: 94664,
+    id: 81723,
     type: 'tv',
     title: 'The Gilded Age',
     overview:
@@ -2004,7 +2005,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1400,
   },
   {
-    id: 60454,
+    id: 61818,
     type: 'tv',
     title: 'Late Night with Seth Meyers',
     overview:
@@ -2023,7 +2024,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1700,
   },
   {
-    id: 41046,
+    id: 206559,
     type: 'tv',
     title: 'Binnelanders',
     overview:
@@ -2062,7 +2063,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1900,
   },
   {
-    id: 2180,
+    id: 11890,
     type: 'tv',
     title: 'Goede Tijden, Slechte Tijden',
     overview:
@@ -2101,7 +2102,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1600,
   },
   {
-    id: 19660,
+    id: 65270,
     type: 'tv',
     title: 'Radio Star',
     overview:
@@ -2159,7 +2160,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1650,
   },
   {
-    id: 65334,
+    id: 70672,
     type: 'tv',
     title: 'Men on a Mission',
     overview:
@@ -2256,7 +2257,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 9200,
   },
   {
-    id: 62643,
+    id: 65282,
     type: 'tv',
     title: 'I Live Alone',
     overview:
@@ -2299,7 +2300,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1234,
   },
   {
-    id: 19953,
+    id: 57775,
     type: 'tv',
     title: 'Chibi Maruko-chan',
     overview:
@@ -2362,7 +2363,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1150,
   },
   {
-    id: 42945,
+    id: 34860,
     type: 'tv',
     title: 'Nintama Rantarō',
     overview:
@@ -2383,7 +2384,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 2400,
   },
   {
-    id: 35610,
+    id: 46392,
     type: 'tv',
     title: 'Duel Masters',
     overview:
@@ -2446,7 +2447,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 1787,
   },
   {
-    id: 45420,
+    id: 9537,
     type: 'tv',
     title: "Atashin'chi",
     overview:
@@ -2467,7 +2468,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 330,
   },
   {
-    id: 74204,
+    id: 65942,
     type: 'tv',
     title: 'Re:ZERO -Starting Life in Another World-',
     overview:
@@ -2488,7 +2489,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 66,
   },
   {
-    id: 43227,
+    id: 45247,
     type: 'tv',
     title: 'Chihayafuru',
     overview:
@@ -2551,7 +2552,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 190,
   },
   {
-    id: 221851,
+    id: 220150,
     type: 'tv',
     title: 'Pokémon Horizons: The Series',
     overview:
@@ -2799,7 +2800,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 760,
   },
   {
-    id: 1209288,
+    id: 1155089,
     type: 'movie',
     title: 'Justice League: Crisis on Infinite Earths Part One',
     overview:
@@ -2853,7 +2854,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     popularity: 855,
   },
   {
-    id: 91239,
+    id: 91275,
     type: 'tv',
     title: 'Unbelievable',
     overview:
@@ -2873,7 +2874,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 8,
   },
   {
-    id: 60679,
+    id: 61555,
     type: 'tv',
     title: 'The Missing',
     overview:
@@ -2893,7 +2894,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 16,
   },
   {
-    id: 1621,
+    id: 1486,
     type: 'tv',
     title: '21 Jump Street',
     overview:
@@ -2913,7 +2914,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 103,
   },
   {
-    id: 60681,
+    id: 4040,
     type: 'tv',
     title: 'New York Undercover',
     overview:
@@ -2933,7 +2934,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 89,
   },
   {
-    id: 210885,
+    id: 204490,
     type: 'tv',
     title: 'Criminal Record',
     overview:
@@ -2953,7 +2954,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 8,
   },
   {
-    id: 65319,
+    id: 64513,
     type: 'tv',
     title: 'American Crime Story',
     overview:
@@ -2973,7 +2974,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 29,
   },
   {
-    id: 4002,
+    id: 29574,
     type: 'tv',
     title: 'Mike Hammer',
     overview:
@@ -2993,7 +2994,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 46,
   },
   {
-    id: 94192,
+    id: 96450,
     type: 'tv',
     title: 'Miss Scarlet',
     overview:
@@ -3013,7 +3014,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 30,
   },
   {
-    id: 1419,
+    id: 4920,
     type: 'tv',
     title: 'Damages',
     overview:
@@ -3033,7 +3034,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 59,
   },
   {
-    id: 90766,
+    id: 92926,
     type: 'tv',
     title: 'Criminal: UK',
     overview:
@@ -3053,7 +3054,7 @@ const BASE_CATALOG: RawSeedItem[] = [
     numberOfEpisodes: 7,
   },
   {
-    id: 83635,
+    id: 81922,
     type: 'tv',
     title: 'The Fix',
     overview:
@@ -3095,6 +3096,7 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
     id: item.id,
     type: item.type,
     title: item.title,
+    imdbId: item.imdbId,
     overview: item.overview,
     tagline: item.tagline ?? '',
     year: item.year,
@@ -3221,19 +3223,19 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
       { type: 'movie', id: 1137888 },
       { type: 'movie', id: 1368337 },
       { type: 'movie', id: 791523 },
-      { type: 'movie', id: 1184918 },
-      { type: 'movie', id: 1214509 },
+      { type: 'movie', id: 1437511 },
+      { type: 'movie', id: 1379537 },
       { type: 'movie', id: 969681 },
-      { type: 'movie', id: 1265041 },
-      { type: 'movie', id: 1304492 },
-      { type: 'movie', id: 988240 },
+      { type: 'movie', id: 1255833 },
+      { type: 'movie', id: 1300968 },
+      { type: 'movie', id: 858035 },
       { type: 'movie', id: 1078446 },
       { type: 'movie', id: 1765072 },
-      { type: 'movie', id: 1248715 },
-      { type: 'movie', id: 1340199 },
-      { type: 'movie', id: 1201433 },
+      { type: 'movie', id: 1588626 },
+      { type: 'movie', id: 1422041 },
+      { type: 'movie', id: 1058424 },
       { type: 'movie', id: 1388741 },
-      { type: 'movie', id: 1094138 },
+      { type: 'movie', id: 1153576 },
       { type: 'movie', id: 1381071 },
     ]),
   },
@@ -3243,26 +3245,26 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
     moreLabel: 'All movies',
     moreHref: '/movies',
     items: pickByIds([
-      { type: 'movie', id: 1390421 },
+      { type: 'movie', id: 1301248 },
       { type: 'movie', id: 1003596 },
       { type: 'movie', id: 969681 },
       { type: 'movie', id: 1400940 },
-      { type: 'movie', id: 1304492 },
+      { type: 'movie', id: 1300968 },
       { type: 'movie', id: 1137888 },
       { type: 'movie', id: 1170608 },
       { type: 'movie', id: 1368337 },
       { type: 'movie', id: 791523 },
       { type: 'movie', id: 687163 },
       { type: 'movie', id: 693134 },
-      { type: 'movie', id: 1291558 },
+      { type: 'movie', id: 1538497 },
       { type: 'movie', id: 438631 },
-      { type: 'movie', id: 1197430 },
+      { type: 'movie', id: 1595124 },
       { type: 'movie', id: 1351908 },
-      { type: 'movie', id: 1331204 },
+      { type: 'movie', id: 1481600 },
       { type: 'movie', id: 1325011 },
       { type: 'movie', id: 771 },
       { type: 'movie', id: 755898 },
-      { type: 'movie', id: 1184918 },
+      { type: 'movie', id: 1437511 },
     ]),
   },
   {
@@ -3271,13 +3273,13 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
     moreLabel: 'All popular movies',
     moreHref: '/movies?sort=popular',
     items: pickByIds([
-      { type: 'movie', id: 1390421 },
+      { type: 'movie', id: 1301248 },
       { type: 'movie', id: 1368337 },
       { type: 'movie', id: 1003596 },
-      { type: 'movie', id: 1331204 },
+      { type: 'movie', id: 1481600 },
       { type: 'movie', id: 969681 },
       { type: 'movie', id: 1400940 },
-      { type: 'movie', id: 1304492 },
+      { type: 'movie', id: 1300968 },
       { type: 'movie', id: 1137888 },
       { type: 'movie', id: 278 },
       { type: 'movie', id: 1170608 },
@@ -3287,7 +3289,7 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
       { type: 'movie', id: 438631 },
       { type: 'movie', id: 771 },
       { type: 'movie', id: 1381071 },
-      { type: 'movie', id: 1094138 },
+      { type: 'movie', id: 1153576 },
       { type: 'movie', id: 299534 },
       { type: 'movie', id: 299536 },
       { type: 'movie', id: 634649 },
@@ -3307,26 +3309,26 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
     moreLabel: 'All trending shows',
     moreHref: '/shows?sort=trending',
     items: pickByIds([
-      { type: 'tv', id: 65701 },
-      { type: 'tv', id: 256104 },
+      { type: 'tv', id: 64840 },
+      { type: 'tv', id: 294607 },
       { type: 'tv', id: 277102 },
-      { type: 'tv', id: 132781 },
-      { type: 'tv', id: 158141 },
-      { type: 'tv', id: 249810 },
+      { type: 'tv', id: 130853 },
+      { type: 'tv', id: 171802 },
+      { type: 'tv', id: 288672 },
       { type: 'tv', id: 263910 },
       { type: 'tv', id: 259909 },
       { type: 'tv', id: 274201 },
-      { type: 'tv', id: 229932 },
-      { type: 'tv', id: 126114 },
+      { type: 'tv', id: 250670 },
+      { type: 'tv', id: 157061 },
       { type: 'tv', id: 111110 },
       { type: 'tv', id: 84773 },
-      { type: 'tv', id: 224148 },
+      { type: 'tv', id: 224377 },
       { type: 'tv', id: 268400 },
-      { type: 'tv', id: 271804 },
+      { type: 'tv', id: 310818 },
       { type: 'tv', id: 30984 },
       { type: 'tv', id: 247718 },
       { type: 'tv', id: 266300 },
-      { type: 'tv', id: 72655 },
+      { type: 'tv', id: 72748 },
     ]),
   },
   {
@@ -3343,7 +3345,7 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
       { type: 'tv', id: 688 },
       { type: 'tv', id: 84773 },
       { type: 'tv', id: 4057 },
-      { type: 'tv', id: 22204 },
+      { type: 'tv', id: 22980 },
       { type: 'tv', id: 79744 },
       { type: 'tv', id: 57243 },
       { type: 'tv', id: 1416 },
@@ -3352,7 +3354,7 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
       { type: 'tv', id: 1413 },
       { type: 'tv', id: 18165 },
       { type: 'tv', id: 95480 },
-      { type: 'tv', id: 2518 },
+      { type: 'tv', id: 2261 },
       { type: 'tv', id: 59941 },
       { type: 'tv', id: 2224 },
     ]),
@@ -3371,25 +3373,25 @@ const RAW_HOME_SHELVES: ShelfSection[] = [
     moreHref: '/shows',
     items: pickByIds([
       { type: 'tv', id: 456 },
-      { type: 'tv', id: 22204 },
+      { type: 'tv', id: 22980 },
       { type: 'tv', id: 2224 },
       { type: 'tv', id: 33238 },
-      { type: 'tv', id: 94664 },
+      { type: 'tv', id: 81723 },
       { type: 'tv', id: 65733 },
-      { type: 'tv', id: 60454 },
-      { type: 'tv', id: 41046 },
+      { type: 'tv', id: 61818 },
+      { type: 'tv', id: 206559 },
       { type: 'tv', id: 72879 },
-      { type: 'tv', id: 2180 },
+      { type: 'tv', id: 11890 },
       { type: 'tv', id: 2661 },
-      { type: 'tv', id: 19660 },
+      { type: 'tv', id: 65270 },
       { type: 'tv', id: 291 },
       { type: 'tv', id: 4656 },
-      { type: 'tv', id: 65334 },
+      { type: 'tv', id: 70672 },
       { type: 'tv', id: 81329 },
       { type: 'tv', id: 37678 },
       { type: 'tv', id: 1871 },
       { type: 'tv', id: 2912 },
-      { type: 'tv', id: 62643 },
+      { type: 'tv', id: 65282 },
     ]),
   },
   {
@@ -3609,7 +3611,7 @@ export function getCataloguePage(options: {
 }
 
 export function getKidsCatalogue(): { movies: MediaItem[]; shows: MediaItem[] } {
-  const preferredMovieOrder = [1137888, 771, 923667, 1319901, 1291558, 1197430, 1325011];
+  const preferredMovieOrder = [1137888, 771, 980431, 1007757, 1538497, 1595124];
   const movies = ALL_MEDIA_ITEMS.filter(
     (item) => item.type === 'movie' && isKidsEligible(item)
   ).sort((a, b) => {

@@ -17,6 +17,7 @@ export interface MediaItem {
   id: number;
   type: MediaType;
   title: string;
+  imdbId?: string;
   overview: string;
   tagline: string;
   year: number;
@@ -81,6 +82,7 @@ export interface SeasonData {
 }
 
 export interface TitleDetail extends MediaItem {
+  sourceUnavailable?: boolean;
   cast: CastMember[];
   directors: string[];
   creators: string[];

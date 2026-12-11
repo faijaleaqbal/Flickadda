@@ -29,9 +29,9 @@ export async function GET(request: NextRequest) {
   const types = (['movie', 'tv'] as const).filter(kind => type === 'all' || type === kind);
   const live = kidsOnly || query.length < 2 ? [] :
     (await Promise.all(types.map(kind => searchProviderTitles(kind, query)))).flat();
-  const keys = new Set(live.map(item => `${item.type}:${item.id}`));
+  const keys = new Set(ALL_MEDIA_ITEMS.map(item => `${item.type}:${item.id}`));
   const pool = live.length
-    ? [...live, ...ALL_MEDIA_ITEMS.filter(item => !keys.has(`${item.type}:${item.id}`))]
+    ? [...ALL_MEDIA_ITEMS, ...live.filter(item => !keys.has(`${item.type}:${item.id}`))]
     : ALL_MEDIA_ITEMS;
   const result = searchCatalogue(pool, query, { type, kidsOnly, limit: 60 });
   return cachedJsonResponse(

@@ -13,7 +13,7 @@ import {
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { countryForItem, countryLabel } from '@/lib/countries';
 import { languageLabel } from '@/lib/catalogueFilters';
-import { titlePath } from '@/lib/slug';
+import { titlePath, watchPath } from '@/lib/slug';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
@@ -237,10 +237,10 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               {upcoming ? (
                 <span className="dialog-pill">Upcoming</span>
               ) : (
-                <Link href={`/watch/${detail.type}/${detail.id}`} className="hero-play">
+                <Link href={watchPath(detail.status === LIVE_MOVIE_STATUS ? detail : { type: detail.type, id: detail.id })} className="hero-play">
                   <PlayArrowIcon size={20} />
                   <span>
-                    {resumeEntry && resumeEntry.progressRatio > 0.01
+                    {detail.sourceUnavailable ? 'Check source' : resumeEntry && resumeEntry.progressRatio > 0.01
                       ? 'Resume'
                       : detail.status === LIVE_MOVIE_STATUS
                         ? 'Try player'
@@ -248,6 +248,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   </span>
                 </Link>
               )}
+              {!upcoming && detail.sourceUnavailable && <span className="dialog-pill" role="status">Source unavailable</span>}
 
               {!isGuestAccount && (
                 <>
@@ -476,7 +477,8 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                     return (
                       <Link
                         key={ep.id}
-                        href={`/watch/tv/${detail.id}?season=${currentSeason.seasonNumber}&episode=${ep.episodeNumber}`}
+                        href={watchPath(detail.status === LIVE_MOVIE_STATUS ? detail : { type: detail.type, id: detail.id },
+                          { season: currentSeason.seasonNumber, episode: ep.episodeNumber })}
                         className="episode-row"
                       >
                         <div className="episode-row-main">

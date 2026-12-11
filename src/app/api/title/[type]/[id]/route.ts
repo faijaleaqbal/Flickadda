@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sameCatalogueIdentity } from '@/lib/catalogueIdentity';
 import { cachedJsonResponse, toCompactMediaCard } from '@/lib/httpCache';
 import { resolveTitleCard, resolveTitleDetail } from '@/lib/movieCatalogue.server';
 import type { MediaType, TitleDetail } from '@/types/nextmax';
@@ -8,6 +9,7 @@ function compactTitleDetail(detail: TitleDetail, includeEpisodes: boolean) {
     id: detail.id,
     type: detail.type,
     title: detail.title,
+    sourceUnavailable: detail.sourceUnavailable,
     overview: detail.overview,
     tagline: detail.tagline,
     year: detail.year,
@@ -83,6 +85,11 @@ export async function GET(
     return NextResponse.json({ error: 'Title not found' }, { status: 404 });
   }
 
+  const expectedTitle = request.nextUrl.searchParams.get('title');
+  const expectedYear = Number(request.nextUrl.searchParams.get('year')) || undefined;
+  if (expectedTitle && !sameCatalogueIdentity({ type, id: numericId, title: expectedTitle, year: expectedYear }, detail)) {
+    return NextResponse.json({ error: 'Title identity could not be confirmed' }, { status: 404 });
+  }
   const includeEpisodes = request.nextUrl.searchParams.get('include') === 'episodes';
   return cachedJsonResponse(request, compactTitleDetail(detail, includeEpisodes), {
     cacheControl: 'public, max-age=300, stale-while-revalidate=3600',

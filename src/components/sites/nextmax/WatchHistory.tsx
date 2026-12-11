@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { pendingWrites } from '@/lib/accountClient';
+import { hasLegacyCatalogueId, legacyCatalogueId } from '@/lib/legacyCatalogue';
+import { watchPath } from '@/lib/slug';
 import { useSavedTitle } from './useSavedTitle';
 
 interface Entry { item:string; title:string; opened:number }
@@ -41,9 +43,10 @@ export function WatchHistory({profile}: {profile:string}) {
 function HistoryRow({ entry }: { entry: Entry }) {
   const [type, rawId, seasonKey, episodeKey] = entry.item.split(':');
   const mediaType = type === 'movie' || type === 'tv' ? type : undefined;
-  const id = type === 'movie' && rawId === '1317288' && entry.title === 'Godzilla Minus Zero'
-    ? 1381071 : Number(rawId);
   const recordedTitle = entry.title && !/^Title \d+$/i.test(entry.title) ? entry.title : '';
+  const rawNumber = Number(rawId);
+  const id = mediaType ? legacyCatalogueId(mediaType, rawNumber, recordedTitle) : rawNumber;
+  const unresolved = mediaType && !recordedTitle && hasLegacyCatalogueId(mediaType, id);
   const saved = useSavedTitle(mediaType, id, Boolean(recordedTitle));
   const title = saved?.title ?? (recordedTitle || 'Unavailable title');
   const season = seasonKey?.startsWith('s') && /^[1-9]\d{0,4}$/.test(seasonKey.slice(1))
@@ -57,8 +60,9 @@ function HistoryRow({ entry }: { entry: Entry }) {
 
   return (
     <li>
-      {mediaType && Number.isSafeInteger(id) && id > 0
-        ? <Link href={`/watch/${mediaType}/${id}${episodeQuery}`}>
+      {mediaType && Number.isSafeInteger(id) && id > 0 && !unresolved
+        ? <Link href={watchPath({ type: mediaType, id, title: recordedTitle },
+          season && episode ? { season, episode } : undefined)}>
             {title}{episodeQuery && ` · S${season} E${episode}`}
           </Link>
         : title}

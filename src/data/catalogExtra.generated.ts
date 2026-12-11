@@ -2447,7 +2447,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 24238,
+    "id": 33320,
     "type": "movie",
     "title": "Millennium Actress",
     "overview": "Millennium Actress is a 2001 Japanese animated drama film co-written and directed by Satoshi Kon and produced by Madhouse. Loosely based on the lives of actresses Setsuko Hara and Hideko Takamine, it tells the story of two documentary filmmakers investigating the life of a retired acting legend. As she tells them the story of her life, the borderline between cinema and reality gradually becomes blurred.",
@@ -2622,7 +2622,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 20423,
+    "id": 71883,
     "type": "movie",
     "title": "Redline",
     "overview": "",
@@ -2672,7 +2672,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 940551,
+    "id": 916224,
     "type": "movie",
     "title": "Suzume",
     "overview": "",
@@ -2847,7 +2847,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 15283,
+    "id": 37797,
     "type": "movie",
     "title": "Whisper of the Heart",
     "overview": "",
@@ -2872,7 +2872,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 123103,
+    "id": 110420,
     "type": "movie",
     "title": "Wolf Children",
     "overview": "",
@@ -5582,7 +5582,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 800
   },
   {
-    "id": 42213,
+    "id": 33907,
     "type": "tv",
     "title": "Downton Abbey",
     "overview": "The Downton Abbey estate stands a splendid example of confidence and mettle, its family enduring for generations and its staff a well-oiled machine of propriety. But change is afoot at Downton--change far surpassing the new electric lights and telephone. A crisis of inheritance threatens to displace the resident Crawley family, in spite of the best efforts of the noble and compassionate Earl, Robert Crawley; his American heiress wife, Cora his comically implacable, opinionated mother, Violet and his beautiful, eldest daughter, Mary, intent on charting her own course. Reluctantly, the family is forced to welcome its heir apparent, the self-made and proudly modern Matthew Crawley himself none too happy about the new arrangements. As Matthew's bristly relationship with Mary begins to crackle with electricity, hope for the future of Downton's dynasty takes shape. But when petty jealousies and ambitions grow among the family and the staff, scheming and secrets--both delicious and dangerous--threaten to derail the scramble to preserve Downton Abbey. Downton Abbey offers a spot-on portrait of a vanishing way of life.",
@@ -5823,7 +5823,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 800
   },
   {
-    "id": 91363,
+    "id": 84958,
     "type": "tv",
     "title": "Loki",
     "overview": "Loki follows the trickster and shape-shifter god who pops up throughout human history as an unlikely influencer on historical events.",
@@ -5928,31 +5928,56 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 800
   },
   {
+    "id": 45783,
+    "type": "tv",
+    "title": "Kuroko’s Basketball",
+    "imdbId": "tt2348803",
+    "overview": "The Teiko Middle School Basketball Team. The class that produced three perfect seasons in a row, with five once-in-a generation players, called \"The Generation of Miracles.\" There was another player who all of them respected... A legendary 6th player. An up-and-coming power player, Taiga Kagami, is just back from America. When he comes to Seirin High School, he meets the super-ordinary boy, Tetsuya Kuroko. Kagami is shocked to find that Kuroko isn't good at basketball, in fact, he's bad! And he's so plain that he's impossible to see. But Kuroko's plainness lets him pass the ball around without the other team noticing him, and he's none other than the sixth member of the Miracle Generation. Kuroko makes a pact with Kagami to defeat the other members of the Miracle Generation, who have all played basketball at other schools. A battle of light (Kagami) and shadow (Kuroko) begins!",
+    "year": 2012,
+    "releaseDate": "2012-04-07",
+    "rating": 7.6,
+    "voteCount": 0,
+    "certification": "",
+    "originalLanguage": "ja",
+    "runtime": 30,
+    "genres": [
+      "Anime",
+      "Sports"
+    ],
+    "poster": "https://static.tvmaze.com/uploads/images/original_untouched/25/64851.jpg",
+    "isAnime": true,
+    "status": "Ended",
+    "popularity": 830,
+    "shelves": []
+  },
+  {
     "id": 37854,
     "type": "tv",
     "title": "One Piece",
-    "overview": "With his straw hat and ragtag crew, young pirate Monkey D. Luffy goes on an epic voyage for treasure in this live-action adaptation of the popular manga.",
-    "year": 2023,
-    "releaseDate": "2023-08-31",
-    "rating": 7.7,
+    "overview": "One Piece animation is based on the successful comic by Eiichiro Oda. The comic has sold more than 260 million copies. The success doesn't stop; the One Piece animation series is in its top 5 TV ratings for kids programs in Japan for past few years and the series' most recent feature film title \"One Piece Film Z\" which was released on December 2012 has gathered 5.6 million viewers so far. The success goes beyond borders; receives high popularity on animation at terrestrial channel in Taiwan, no.1 rating on animation at a DTT channel in France, received high popularity among age 3-13 on a terrestrial channel in Germany in year 2010. The animation series has been broadcasted in many parts of the world: USA, UK, Australia, France, Spain, Portugal, Germany, Italy, Greece, Turkey, Israel, South Korea, Taiwan, China, Hong Kong, Philippine, Thailand, Singapore, Malaysia, Indonesia, Ecuador, Nicaragua, Chile, Mexico, Brazil, and etc.",
+    "year": 1999,
+    "releaseDate": "1999-10-20",
+    "rating": 8.7,
     "voteCount": 0,
     "certification": "",
-    "runtime": null,
+    "runtime": 25,
     "genres": [
       "Action",
       "Adventure",
+      "Anime",
       "Fantasy"
     ],
     "status": "Running",
-    "originalLanguage": "en",
-    "poster": "https://static.tvmaze.com/uploads/images/original_untouched/617/1543011.jpg",
+    "originalLanguage": "ja",
+    "poster": "https://static.tvmaze.com/uploads/images/original_untouched/504/1262497.jpg",
     "backdrop": null,
     "logo": null,
     "ambientColor": "#7c3aed",
     "isAnime": true,
     "trailerKey": null,
     "shelves": [],
-    "popularity": 830
+    "popularity": 830,
+    "imdbId": "tt0388629"
   },
   {
     "id": 107113,
@@ -5982,7 +6007,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 800
   },
   {
-    "id": 1085,
+    "id": 8592,
     "type": "tv",
     "title": "Parks and Recreation",
     "overview": "Parks and Recreation is a comedy series based around the main character Leslie Knope (a bureaucrat) in the parks department of Pawnee.",
@@ -6620,7 +6645,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 69564,
+    "id": 73223,
     "type": "tv",
     "title": "Black Clover",
     "overview": "Asta and Yuno were abandoned together at the same church and have been inseparable since. As children, they promised that they would compete against each other to see who would become the next Emperor Magus. However, as they grew up, some differences between them became plain. Yuno was a genius with magic, with amazing power and control, while Asta could not use magic at all, and tried to make up for his lack by training physically. When they received their Grimoires at age 15, Yuno got a spectacular book with a four-leaf clover (most people receive a three-leaf-clover), while Asta received nothing at all. However, when Yuno was threatened, the truth about Asta's power was revealed, he received a five-leaf clover Grimoire, a \"black clover\"! Now the two friends are heading out in the world, both seeking the same goal!",
@@ -6647,7 +6672,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 102882,
+    "id": 131041,
     "type": "tv",
     "title": "Blue Lock",
     "overview": "Japan keeps loosing the World Cup, over and over. After Isagi Yoichi, a forward for a high school team, gets eliminated in the last game in the qualifier for nationals, gets invited to a program called \" Blue Lock \" Their coach will be Ego Jinpachi, who intends to \"destroy Japanese loser football\" by introducing a radical new training regimen: isolate 300 young forwards in a prison-like institution called \"Blue Lock\" and put them through rigorous training aimed at creating \"the world's greatest egotist striker.\"",
@@ -6673,12 +6698,12 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 70863,
+    "id": 70881,
     "type": "tv",
     "title": "Boruto: Naruto Next Generations",
     "overview": "Naruto was a young shinobi with an incorrigible knack for mischief. He achieved his dream to become the greatest ninja in the village and his face sits atop the Hokage monument. But this is not his story... A new generation of ninja are ready to take the stage, led by Naruto's own son, Boruto!",
-    "year": 2016,
-    "releaseDate": "2016-07-06",
+    "year": 2017,
+    "releaseDate": "2017-04-05",
     "rating": 7.1,
     "voteCount": 0,
     "certification": "",
@@ -6838,7 +6863,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 70881,
+    "id": 67075,
     "type": "tv",
     "title": "Mob Psycho 100",
     "overview": "Kageyama Shigeo (a.k.a. \"Mob\") is a 8th grader with psychic abilities. He could bend spoons and lift objects with his mind from a young age, but he slowly began to withhold from using his abilities in public due to the negative attention he kept receiving. Now, the only thing he wants is to become friends with a girl in his class, Tsubomi. With his psychic \"mentor\" (who has no psychic powers), he continues his daily life, attempting to realize his purpose in life.",
@@ -6949,7 +6974,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 112524,
+    "id": 203737,
     "type": "tv",
     "title": "Oshi no Ko",
     "overview": "Sixteen-year-old Ai Hoshino is a talented and beautiful idol who is adored by her fans. She is the personification of a pure, young maiden. But all that glitters is not gold. Gorou Amemiya is a countryside gynecologist and a big fan of Ai. So when the pregnant idol shows up at his hospital, he is beyond bewildered. Gorou promises her a safe delivery. Little does he know, an encounter with a mysterious figure would result in his untimely death—or so he thought. Opening his eyes in the lap of his beloved idol, Gorou finds that he has been reborn as Aquamarine Hoshino—Ai's newborn son! With his world turned upside down, Gorou soon learns that the world of showbiz is paved with thorns, where talent does not always beget success. Will he manage to protect Ai's smile that he loves so much with the help of an eccentric and unexpected ally?",
@@ -7032,7 +7057,7 @@ export const EXTRA_CATALOG: RawSeedItem[] = [
     "popularity": 830
   },
   {
-    "id": 42584,
+    "id": 42509,
     "type": "tv",
     "title": "Steins;Gate",
     "overview": "The microwave is a time machine. Okarin proved it. The self-anointed mad scientist nuked bananas into some gelatinous version of the future. Or maybe it was the past. Doesn't matter. No one thought he could do it, but he did it anyway. He sent text messages through time to people he knew. To his friends. Some of them female. Pretty. He should have been more careful. He should have stopped. Tampering with the time-space continuum attracts unwelcome attention. Clandestine organizations of nefarious origins take notice. SERN. Always watching. Okarin knows; he can feel their eyes. That s why he started the top secret Future Gadget Lab. To stop them. You should join. We get to wear lab coats, and it's dangerous. Danger is exciting because it's deadly. The microwave is a time machine. Steins;Gate is a surreal viewing experience that s an absolute must watch for all fans of sci-fi.",

@@ -40,6 +40,7 @@ function posterUrl(input: unknown): string | null {
 export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): MediaItem | null {
   const row = record(input);
   if (!row) return null;
+  if (row.type !== undefined && row.type !== type) return null;
   const id = positiveInt(row.tmdb_id, 100_000_000);
   if (!id || typeof row.title !== 'string' || row.adult === true) return null;
   const title = row.title.trim().slice(0, 200);
@@ -47,12 +48,19 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
 
   const suffix = title.match(/\s+((?:18|19|20|21)\d{2})$/);
   const year = positiveInt(row.year, 2199) ?? (suffix ? Number(suffix[1]) : 0);
+  const displayed = !row.year && suffix ? title.slice(0, suffix.index).trim() || title : title;
+  const imdbId = typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)
+    ? row.imdb_id : undefined;
   const ratingNum = typeof row.imdb_rating === 'string' || typeof row.imdb_rating === 'number'
     ? Number(row.imdb_rating) : NaN;
   return {
     id,
     type,
-    title: !row.year && suffix ? title.slice(0, suffix.index).trim() || title : title,
+    title: type === 'tv' && year
+      ? displayed.replace(new RegExp(`\\s+\\((?:(?:TV (?:Mini )?Series|TV Special|Podcast Series) )?\\d{4}(?:\\s*[–-]\\s*\\d{0,4})?\\)$`, 'i'), match =>
+        match.includes(String(year)) ? '' : match)
+      : displayed,
+    imdbId,
     overview: '',
     tagline: '',
     year,
@@ -64,8 +72,8 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
     genres: [],
     status: LIVE_MOVIE_STATUS,
     originalLanguage: '',
-    posterPath: posterUrl(row.poster) ?? (!row.poster && typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)
-      ? `https://images.metahub.space/poster/medium/${row.imdb_id}/img` : null),
+    posterPath: posterUrl(row.poster) ?? (!row.poster && imdbId
+      ? `https://images.metahub.space/poster/medium/${imdbId}/img` : null),
     backdropPath: null,
     logoPath: null,
     ambientColor: '#7c3aed',
@@ -76,7 +84,13 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
   };
 }
 
-export function normalizeLiveMoviePage(input: unknown, page: number, now = new Date(), type: MediaType = 'movie'): LiveMoviePage | null {
+export function normalizeLiveMoviePage(
+  input: unknown,
+  page: number,
+  now = new Date(),
+  type: MediaType = 'movie',
+  select: (item: MediaItem) => MediaItem | null = item => item,
+): LiveMoviePage | null {
   const data = record(input);
   if (!data || !Array.isArray(data.result)) return null;
   const totalPages = positiveInt(data.pages, Number.MAX_SAFE_INTEGER);
@@ -84,7 +98,9 @@ export function normalizeLiveMoviePage(input: unknown, page: number, now = new D
   const byId = new Map<number, MediaItem>();
   for (const row of data.result.slice(0, 50)) {
     const entry = normalizeLiveMovie(row, type);
-    if (entry && !byId.has(entry.id)) byId.set(entry.id, entry);
+    if (!entry || byId.has(entry.id)) continue;
+    const selected = select(entry);
+    if (selected) byId.set(entry.id, selected);
   }
   return {
     items: [...byId.values()],

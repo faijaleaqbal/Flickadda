@@ -221,13 +221,7 @@ export function getWatchlists(profileId = getActiveProfileId()): Watchlist[] {
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return defaultWatchlists();
     }
-    return (parsed as Watchlist[]).map(list => ({
-      ...list,
-      items: list.items.map(item =>
-        item.type === 'movie' && item.id === 1317288 && item.title === 'Godzilla Minus Zero'
-          ? { ...item, id: 1381071 } : item
-      ),
-    }));
+    return parsed as Watchlist[];
   } catch {
     return defaultWatchlists();
   }

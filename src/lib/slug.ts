@@ -23,6 +23,21 @@ export function slugForTitle(type: MediaType, id: number, title: string): string
   return `${id}${slug ? `-${slug}` : ''}`;
 }
 
+export function watchPath(
+  item: { type: MediaType; id: number; title?: string; year?: number },
+  episode?: { season: number | string; episode: number | string },
+): string {
+  const params = new URLSearchParams();
+  if (episode) {
+    params.set('season', String(episode.season));
+    params.set('episode', String(episode.episode));
+  }
+  if (item.title) params.set('title', item.title);
+  if (item.year) params.set('year', String(item.year));
+  const query = params.toString();
+  return `/watch/${item.type}/${item.id}${query ? `?${query}` : ''}`;
+}
+
 export interface ParsedTitleSegment {
   id: number;
   slug: string;

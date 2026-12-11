@@ -4,6 +4,8 @@ import { getMediaItem } from '@/data/catalog';
 import { resolveEpisodeRuntime } from '@/data/catalogDetails';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
+import { matchesCatalogueSlug } from '@/lib/catalogueIdentity';
+import { legacyCatalogueId } from '@/lib/legacyCatalogue';
 import { parseTitleSegment, slugForTitle, titlePath } from '@/lib/slug';
 import type { MediaType, RecommendationItem, TitleDetail } from '@/types/nextmax';
 import { TitleDetailClient } from './TitleDetailClient';
@@ -39,10 +41,16 @@ function prepareDetailForClient(detail: TitleDetail): TitleDetail {
   };
 }
 
-export async function titleRouteMetadata(type: MediaType, segment: string): Promise<Metadata> {
+async function detailForSegment(type: MediaType, segment: string) {
   const parsed = parseTitleSegment(segment);
-  if (!parsed) return { title: 'Title Not Found' };
-  const detail = await resolveTitleDetail(type, parsed.id);
+  if (!parsed) return null;
+  const id = legacyCatalogueId(type, parsed.id, parsed.slug, { slug: true });
+  const detail = await resolveTitleDetail(type, id);
+  return detail && (id !== parsed.id || matchesCatalogueSlug(detail, parsed.slug)) ? detail : null;
+}
+
+export async function titleRouteMetadata(type: MediaType, segment: string): Promise<Metadata> {
+  const detail = await detailForSegment(type, segment);
   if (!detail) return { title: 'Title Not Found' };
 
   return publicMetadata(
@@ -61,10 +69,7 @@ export async function TitleRoutePage({
   type: MediaType;
   segment: string;
 }) {
-  const parsed = parseTitleSegment(segment);
-  if (!parsed) notFound();
-
-  const detail = await resolveTitleDetail(type, parsed.id);
+  const detail = await detailForSegment(type, segment);
   if (!detail) notFound();
 
   const canonicalSegment = slugForTitle(type, detail.id, detail.title);

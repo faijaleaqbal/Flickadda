@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useSavedTitle } from './useSavedTitle';
 import { titlePath } from '@/lib/slug';
+import { hasLegacyCatalogueId, legacyCatalogueId } from '@/lib/legacyCatalogue';
 import type { Watchlist, WatchlistItem } from '@/types/nextmax';
 import { WatchHistory } from './WatchHistory';
 import { ContinueWatching } from '@/components/sites/nextmax/ContinueWatching';
@@ -23,29 +24,37 @@ function WatchlistTile({
   item: WatchlistItem;
   onRemove: () => void;
 }) {
-  const catalogueItem = useSavedTitle(item.type, item.id, Boolean(item.posterPath && item.title && !/^Title \d+$/i.test(item.title)));
-  const title = catalogueItem?.title ?? (item.title && !/^Title \d+$/i.test(item.title) ? item.title : 'Unavailable title');
-  const href = titlePath(item.type, item.id, title);
+  const savedTitle = item.title && !/^Title \d+$/i.test(item.title) ? item.title : '';
+  const id = legacyCatalogueId(item.type, item.id, savedTitle, { year: item.year });
+  const unresolved = !savedTitle && hasLegacyCatalogueId(item.type, item.id);
+  const catalogueItem = useSavedTitle(unresolved ? undefined : item.type, id, Boolean(item.posterPath && savedTitle));
+  const title = savedTitle || catalogueItem?.title || 'Unavailable title';
+  const href = titlePath(item.type, id, savedTitle || catalogueItem?.title || '');
+  const card = (
+    <>
+      <div className="poster-media">
+        <MediaImage
+          src={catalogueItem?.posterPath ?? item.posterPath}
+          alt={title}
+          label={title}
+          width={200}
+          height={300}
+        />
+      </div>
+      <h2 className="poster-title">{title}</h2>
+      <p className="poster-sub">
+        {[item.year ? String(item.year) : null, item.type === 'tv' ? 'Series' : 'Film']
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+    </>
+  );
 
   return (
     <article className="my-list-card">
-      <Link href={href} className="poster my-list-poster" title={title}>
-        <div className="poster-media">
-          <MediaImage
-            src={catalogueItem?.posterPath ?? item.posterPath}
-            alt={title}
-            label={title}
-            width={200}
-            height={300}
-          />
-        </div>
-        <h2 className="poster-title">{title}</h2>
-        <p className="poster-sub">
-          {[item.year ? String(item.year) : null, item.type === 'tv' ? 'Series' : 'Film']
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      </Link>
+      {unresolved
+        ? <div className="poster my-list-poster">{card}</div>
+        : <Link href={href} className="poster my-list-poster" title={title}>{card}</Link>}
       <button
         type="button"
         className="my-list-remove"

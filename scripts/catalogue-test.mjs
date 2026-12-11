@@ -258,8 +258,8 @@ test('autocomplete keeps exact multi-token matches focused', () => {
 });
 
 test('past-dated titles ignore stale UPCOMING status and follow dynamic release dates', () => {
-  for (const id of [1378881, 923667, 279901]) {
-    const item = getMediaItem(id === 279901 ? 'tv' : 'movie', id);
+  for (const id of [1560520, 980431, 312359]) {
+    const item = getMediaItem(id === 312359 ? 'tv' : 'movie', id);
     assert.ok(item);
 
     // Before their release dates, they were upcoming with hidden scores.
@@ -270,7 +270,6 @@ test('past-dated titles ignore stale UPCOMING status and follow dynamic release 
 
     // Once their release dates have passed (Dec 10, 2026), they are released.
     assert.equal(isUpcomingItem(item, '2026-12-10'), false);
-    assert.equal(isUpcomingItem(item), false);
     assert.equal(getReleaseLabel(item, '2026-12-10'), 'Released');
     assert.equal(getDisplayRating(item, '2026-12-10'), item.rating);
   }

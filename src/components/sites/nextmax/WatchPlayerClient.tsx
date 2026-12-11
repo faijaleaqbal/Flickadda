@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '@/data/providers';
 import { isUpcomingMovie } from '@/lib/titleAvailability';
-import { titlePath } from '@/lib/slug';
+import { titlePath, watchPath } from '@/lib/slug';
+import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import type { TitleDetail } from '@/types/nextmax';
 import { useProfile } from './ProfileProvider';
 import { SiteFooter } from './SiteFooter';
@@ -196,7 +197,7 @@ function WatchSession({
             </div>
           ) : !available ? (
             <div className="watch-unavailable" role="status">
-              <p>A matching source for {detail.title} could not be confirmed right now.</p>
+              <p>Source unavailable. A matching source for {detail.title} could not be confirmed right now.</p>
               <a href="" className="btn btn-ghost">Check again</a>
             </div>
           ) : (
@@ -250,7 +251,8 @@ function WatchSession({
                 <Link
                   prefetch={false}
                   key={s.seasonNumber}
-                  href={`/watch/tv/${detail.id}?season=${s.seasonNumber}&episode=${s.episodes?.[0]?.episodeNumber ?? 1}`}
+                  href={watchPath(detail.status === LIVE_MOVIE_STATUS ? detail : { type: detail.type, id: detail.id },
+                    { season: s.seasonNumber, episode: s.episodes?.[0]?.episodeNumber ?? 1 })}
                   className="season-tab"
                   aria-current={s.seasonNumber === season ? 'page' : undefined}
                   data-active={s.seasonNumber === season ? 'true' : undefined}
@@ -271,7 +273,8 @@ function WatchSession({
                     <Link
                       prefetch={false}
                       key={ep.id}
-                      href={`/watch/tv/${detail.id}?season=${season}&episode=${ep.episodeNumber}`}
+                      href={watchPath(detail.status === LIVE_MOVIE_STATUS ? detail : { type: detail.type, id: detail.id },
+                        { season, episode: ep.episodeNumber })}
                       className="episode-row"
                       aria-current={isCurrent ? 'page' : undefined}
                       data-current={isCurrent ? 'true' : undefined}

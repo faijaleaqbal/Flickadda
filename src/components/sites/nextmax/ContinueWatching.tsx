@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import type { WatchProgress } from '@/types/nextmax';
+import { hasLegacyCatalogueId } from '@/lib/legacyCatalogue';
 import { MediaImage } from './MediaImage';
 import { PlayArrowIcon, TrashIcon } from './icons';
 import { useProfile } from './ProfileProvider';
@@ -96,32 +97,31 @@ export function ContinueWatching({
 }
 
 function ContinueCard({ entry, onRemove }: { entry: WatchProgress; onRemove: () => void }) {
-  const item = useSavedTitle(entry.type, entry.id);
+  const unresolved = hasLegacyCatalogueId(entry.type, entry.id);
+  const item = useSavedTitle(unresolved ? undefined : entry.type, entry.id);
   const title = item?.title ?? 'Unavailable title';
   const percent = Math.min(99, Math.max(1, Math.round(entry.progressRatio * 100)));
   const episode = episodeLabel(entry);
+  const poster = (
+    <>
+      <MediaImage src={item?.posterPath} alt={title} label={title} width={200} height={300} />
+      <span className="watch-progress-track" aria-hidden="true">
+        <span className="watch-progress-bar" style={{ width: `${percent}%` }} />
+      </span>
+    </>
+  );
 
   return (
     <article className="continue-card">
-      <Link
-        href={resumeHref(entry)}
-        className="watch-poster continue-poster"
-        aria-label={`Resume ${title}${episode ? `, ${episode}` : ''}`}
-      >
-        <MediaImage
-          src={item?.posterPath}
-          alt={title}
-          label={title}
-          width={200}
-          height={300}
-        />
-        <span className="continue-play" aria-hidden="true">
-          <PlayArrowIcon size={22} />
-        </span>
-        <span className="watch-progress-track" aria-hidden="true">
-          <span className="watch-progress-bar" style={{ width: `${percent}%` }} />
-        </span>
-      </Link>
+      {unresolved ? (
+        <div className="watch-poster continue-poster">{poster}</div>
+      ) : (
+        <Link href={resumeHref(entry)} className="watch-poster continue-poster"
+          aria-label={`Resume ${title}${episode ? `, ${episode}` : ''}`}>
+          {poster}
+          <span className="continue-play" aria-hidden="true"><PlayArrowIcon size={22} /></span>
+        </Link>
+      )}
 
       <h3 className="watch-name">{title}</h3>
       <p className="watch-meta">
