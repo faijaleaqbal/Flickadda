@@ -16,6 +16,7 @@ interface WatchPlayerClientProps {
   detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor'> & {
     seasons: Pick<TitleDetail['seasons'][number], 'seasonNumber' | 'episodes'>[];
   };
+  available: boolean;
   season: number;
   episode: number;
 }
@@ -106,6 +107,7 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
 
 export function WatchPlayerClient({
   detail,
+  available,
   season,
   episode,
 }: WatchPlayerClientProps) {
@@ -114,6 +116,7 @@ export function WatchPlayerClient({
     <WatchSession
       key={activeProfile?.id ?? 'default'}
       detail={detail}
+      available={available}
       season={season}
       episode={episode}
       isKids={Boolean(activeProfile?.isKids)}
@@ -124,6 +127,7 @@ export function WatchPlayerClient({
 
 function WatchSession({
   detail,
+  available,
   season,
   episode,
   isKids,
@@ -137,10 +141,10 @@ function WatchSession({
   const isUpcoming = isUpcomingMovie(detail);
 
   useEffect(() => {
-    if (!isGuestAccount && profileReady && !isKids && !isUpcoming) {
+    if (!isGuestAccount && profileReady && !isKids && !isUpcoming && available) {
       recordOpening(activeProfile.id, buildProgressKey(detail.type,detail.id,season,episode),detail.title);
     }
-  }, [isGuestAccount,profileReady,isKids,isUpcoming,activeProfile.id,detail.type,detail.id,detail.title,season,episode]);
+  }, [available,isGuestAccount,profileReady,isKids,isUpcoming,activeProfile.id,detail.type,detail.id,detail.title,season,episode]);
 
   const selectedProvider = STREAM_PROVIDERS.find(({ id }) => id === providerId) ?? DEFAULT_STREAM_PROVIDER;
   function tryAnotherProvider() {
@@ -190,6 +194,11 @@ function WatchSession({
               <p>This title is marked as upcoming. No player is available yet.</p>
               <Link href={titlePath(detail.type, detail.id, detail.title)} className="btn btn-ghost">View title details</Link>
             </div>
+          ) : !available ? (
+            <div className="watch-unavailable" role="status">
+              <p>A matching source for {detail.title} could not be confirmed right now.</p>
+              <a href="" className="btn btn-ghost">Check again</a>
+            </div>
           ) : (
             <>
               <div className="provider-grid" role="group" aria-label="Stream providers">
@@ -207,7 +216,11 @@ function WatchSession({
                   </button>
                 ))}
               </div>
-              {profileReady ? (
+              {profileReady && providerId === 'vidsrc' ? (
+                <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                  Open VidSrc in a new tab
+                </a>
+              ) : profileReady ? (
                 <EmbedPlayer
                   key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${reloadNonce}`}
                   url={externalEmbedUrl}
@@ -220,10 +233,10 @@ function WatchSession({
               )}
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
-                  ? 'VidSrc has rejected FlickAdda’s protected player before. If it shows a sandbox warning, try another player.'
+                  ? 'VidSrc opens in its own tab for playback.'
                   : 'Availability varies by title and provider. External players do not sync your watch position.'}
               </p>
-              {profileReady && (providerId === 'filix' || providerId === 'vidsrc') && (
+              {profileReady && providerId === 'filix' && (
                 <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Open {selectedProvider.label} in a new tab
                 </a>

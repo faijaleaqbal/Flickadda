@@ -47,15 +47,18 @@ try {
         const button = group.getByRole('button', { name: provider.label, exact: true });
         await button.click();
         assert.equal(await button.getAttribute('aria-pressed'), 'true');
+        if (provider.id === 'vidsrc') {
+          assert.equal(await frame.count(), 0);
+          assert.equal(await page.getByRole('link', { name: 'Open VidSrc in a new tab' }).getAttribute('href'),
+            buildProviderEmbedUrl(provider, type, id, season, episode));
+          continue;
+        }
         assert.equal(await frame.count(), 1);
         assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, type, id, season, episode));
         await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
         assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
-        if (provider.id === 'vidsrc') {
-          await page.getByText(/VidSrc has rejected FlickAdda’s protected player/).waitFor();
-        }
       }
-      assert.equal(external.length - externalAtStart, 4);
+      assert.equal(external.length - externalAtStart, 3);
     }
     async function checkFit() {
       const box = await frame.boundingBox();

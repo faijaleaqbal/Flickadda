@@ -58,3 +58,19 @@ test('latest listings and watch pages load without waiting for enrichment', asyn
     'https://vidsrc.sh/info/movie/98765000.json',
   ]);
 });
+test('watch refreshes provider identity and blocks missing or mismatched listings', async (t) => {
+  const { resolveWatchTitle } = await import('../src/lib/movieCatalogue.server.ts');
+  let row = { status_code: 200, type: 'movie', tmdb_id: 1765072, title: 'You Can See Everything', year: 2026 };
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.cache, 'no-store');
+    assert.equal(url, 'https://vidsrc.sh/info/movie/1765072.json');
+    return Response.json(row);
+  });
+  assert.equal((await resolveWatchTitle('movie', 1765072)).available, true);
+  row = { ...row, title: 'Level Up 3' };
+  const mismatch = await resolveWatchTitle('movie', 1765072);
+  assert.equal(mismatch.detail.title, 'You Can See Everything');
+  assert.equal(mismatch.available, false);
+  row = { status_code: 404 };
+  assert.equal((await resolveWatchTitle('movie', 1765072)).available, false);
+});

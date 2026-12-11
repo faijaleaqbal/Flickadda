@@ -54,7 +54,16 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [{
+    const correctedMovies = [
+      ['1152412', '1078446', 'violent-night-2'],
+      ['1412001', '1765072', 'you-can-see-everything'],
+    ];
+    return [...correctedMovies.flatMap(([oldId, id, slug]) => [
+      { source: `/watch/movie/${oldId}`, destination: `/watch/movie/${id}`, permanent: true },
+      { source: `/title/movie/${oldId}`, destination: `/movie/${id}-${slug}`, permanent: true },
+      { source: `/movie/${oldId}`, destination: `/movie/${id}-${slug}`, permanent: true },
+      { source: `/movie/${oldId}-${slug}`, destination: `/movie/${id}-${slug}`, permanent: true },
+    ]), {
       source: '/movie/1317288-godzilla-minus-zero',
       destination: '/movie/1381071-godzilla-minus-zero',
       permanent: true,

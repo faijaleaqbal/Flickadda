@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { getMediaItem, getTitleDetail } from '@/data/catalog';
+import { getTitleDetail } from '@/data/catalog';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
 import {
   MOVIE_REFRESH_INTERVAL,
@@ -41,6 +41,30 @@ const providerSearchCache = new BoundedTtlCache<MediaItem[]>({
   defaultTtlMs: MOVIE_REFRESH_INTERVAL,
 });
 
+async function requestJson(url: string, timeoutMs: number, fresh = false) {
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+      ...(fresh ? { cache: 'no-store' as const } : { next: { revalidate: 300 } }),
+    });
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+      return null;
+    }
+    const contentLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BYTES) return null;
+    const raw = await response.text();
+    if (raw.length > MAX_JSON_BYTES) return null;
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchJson(
   url: string,
   timeoutMs = UPSTREAM_TIMEOUT_MS,
@@ -48,34 +72,49 @@ async function fetchJson(
 ): Promise<Record<string, unknown> | null> {
   return jsonCache.getOrLoad(
     url,
-    async () => {
-      try {
-        const response = await fetch(url, {
-          headers: { Accept: 'application/json' },
-          redirect: 'error',
-          signal: AbortSignal.timeout(timeoutMs),
-          next: { revalidate: 300 },
-        });
-        if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
-          return null;
-        }
-        const contentLength = Number(response.headers.get('content-length'));
-        if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BYTES) return null;
-        const raw = await response.text();
-        if (raw.length > MAX_JSON_BYTES) return null;
-        const value: unknown = JSON.parse(raw);
-        return value && typeof value === 'object' && !Array.isArray(value)
-          ? (value as Record<string, unknown>)
-          : null;
-      } catch {
-        return null;
-      }
-    },
+    () => requestJson(url, timeoutMs),
     ttlMs
   );
 }
 
 const fetchInfo = cache((type: MediaType, id: number) => fetchJson(origin + `/info/${type}/${id}.json`));
+
+function sameTitle(local: MediaItem, live: MediaItem) {
+  return local.title.trim().toLowerCase() === live.title.trim().toLowerCase() && local.year === live.year;
+}
+
+function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDetail {
+  const detail: TitleDetail =
+    local
+      ? { ...local, title: live.title, rating: live.rating, posterPath: live.posterPath ?? local.posterPath }
+      : live;
+  if (local && live.seasons.length > 0) {
+    detail.seasons = live.seasons.map((season) => {
+      const saved = local.seasons.find((s) => s.seasonNumber === season.seasonNumber);
+      const byEpisode = new Map(saved?.episodes.map((ep) => [ep.episodeNumber, ep]));
+      return {
+        ...season,
+        name: saved?.name || season.name,
+        episodes: season.episodes.map((ep) => byEpisode.get(ep.episodeNumber) ?? ep),
+      };
+    });
+  }
+  return detail;
+}
+
+// Check the selected title on each watch request, including visits from saved links.
+export const resolveWatchTitle = cache(async (type: MediaType, id: number) => {
+  if (!Number.isSafeInteger(id) || id < 1 || id > 100_000_000) return null;
+  const local = getTitleDetail(type, id);
+  const row = await requestJson(origin + `/info/${type}/${id}.json`, UPSTREAM_TIMEOUT_MS, true);
+  const live = normalizeLiveMovieDetail(row, id, type);
+  if (!live || (local && !sameTitle(local, live))) {
+    return local ? { detail: local, available: false } : null;
+  }
+  const detail = mergeTitle(local, live);
+  const available = type === 'movie' || live.seasons.length > 0;
+  return { detail, available };
+});
 
 export async function loadLatestMovies(page: number, type: MediaType = 'movie'): Promise<LiveMoviePage | null> {
   if (!parseMovieFeedPage(page)) return null;
@@ -94,7 +133,7 @@ async function loadCard(type: MediaType, id: number) {
 
 export async function resolveTitleCard(type: MediaType, id: number) {
   if (!Number.isSafeInteger(id) || id < 1 || id > 100_000_000) return null;
-  return getMediaItem(type, id) ?? (await loadCard(type, id));
+  return resolveTitleDetail(type, id, false);
 }
 
 export async function loadLatestLibrary(type: MediaType, page: number) {
@@ -179,22 +218,8 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     const row = await fetchInfo(type, id);
     const live = normalizeLiveMovieDetail(row, id, type);
     if (!live || !row) return local ?? null;
-    const sameTitle = local?.title.toLowerCase() === live.title.toLowerCase() && local.year === live.year;
-    const detail: TitleDetail =
-      sameTitle && local
-        ? { ...local, title: live.title, rating: live.rating, posterPath: live.posterPath ?? local.posterPath }
-        : live;
-    if (sameTitle && local && live.seasons.length > 0) {
-      detail.seasons = live.seasons.map((season) => {
-        const saved = local.seasons.find((s) => s.seasonNumber === season.seasonNumber);
-        const byEpisode = new Map(saved?.episodes.map((ep) => [ep.episodeNumber, ep]));
-        return {
-          ...season,
-          name: saved?.name || season.name,
-          episodes: season.episodes.map((ep) => byEpisode.get(ep.episodeNumber) ?? ep),
-        };
-      });
-    }
+    if (local && !sameTitle(local, live)) return local;
+    const detail = mergeTitle(local, live);
     if (includeSynopsis && typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)) {
       const kind = type === 'movie' ? 'movie' : 'series';
       const data = await fetchJson(`https://v3-cinemeta.strem.io/meta/${kind}/${row.imdb_id}.json`, SYNOPSIS_TIMEOUT_MS);
