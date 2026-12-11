@@ -14,7 +14,7 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 interface WatchPlayerClientProps {
-  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor'> & {
+  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime'> & {
     seasons: Pick<TitleDetail['seasons'][number], 'seasonNumber' | 'episodes'>[];
   };
   available: boolean;
@@ -134,7 +134,7 @@ function WatchSession({
   isKids,
   profileReady,
 }: WatchPlayerClientProps & { isKids: boolean; profileReady: boolean }) {
-  const { setAmbientColor, activeProfile, isGuestAccount } = useProfile();
+  const { setAmbientColor, activeProfile, isGuestAccount, getProgressForTitle, recordProgress } = useProfile();
 
   const [providerId, setProviderId] =
     useState<(typeof STREAM_PROVIDERS)[number]['id']>(DEFAULT_STREAM_PROVIDER.id);
@@ -142,10 +142,43 @@ function WatchSession({
   const isUpcoming = isUpcomingMovie(detail);
 
   useEffect(() => {
-    if (!isGuestAccount && profileReady && !isKids && !isUpcoming && available) {
-      recordOpening(activeProfile.id, buildProgressKey(detail.type,detail.id,season,episode),detail.title);
+    if (!profileReady || isKids || isUpcoming || !available) return;
+    if (!isGuestAccount) {
+      recordOpening(activeProfile.id, buildProgressKey(detail.type, detail.id, season, episode), detail.title);
     }
-  }, [available,isGuestAccount,profileReady,isKids,isUpcoming,activeProfile.id,detail.type,detail.id,detail.title,season,episode]);
+    const existing = getProgressForTitle(
+      detail.type,
+      detail.id,
+      detail.type === 'tv' ? season : undefined,
+      detail.type === 'tv' ? episode : undefined
+    );
+    if (!existing || existing.progressRatio <= 0.01) {
+      const durationSeconds = (detail.runtime && detail.runtime > 0 ? detail.runtime : 60) * 60;
+      recordProgress({
+        id: detail.id,
+        type: detail.type,
+        season: detail.type === 'tv' ? season : undefined,
+        episode: detail.type === 'tv' ? episode : undefined,
+        positionSeconds: Math.max(60, Math.round(durationSeconds * 0.05)),
+        durationSeconds,
+      });
+    }
+  }, [
+    available,
+    isGuestAccount,
+    profileReady,
+    isKids,
+    isUpcoming,
+    activeProfile.id,
+    detail.type,
+    detail.id,
+    detail.title,
+    detail.runtime,
+    season,
+    episode,
+    getProgressForTitle,
+    recordProgress,
+  ]);
 
   const selectedProvider = STREAM_PROVIDERS.find(({ id }) => id === providerId) ?? DEFAULT_STREAM_PROVIDER;
   function tryAnotherProvider() {

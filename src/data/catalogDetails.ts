@@ -204,6 +204,16 @@ export const CAST_BY_TITLE_KEY: Record<string, CastMember[]> = {
     { id: 17419, name: 'Giancarlo Esposito', character: 'Gus Fring', profilePath: null },
     { id: 118132, name: 'Jonathan Banks', character: 'Mike Ehrmantraut', profilePath: null },
   ],
+  'movie:923667': [
+    { id: 1938849, name: 'Eric Nam', character: 'Avatar Aang', profilePath: null },
+    { id: 543530, name: 'Dave Bautista', character: 'Tagah', profilePath: null },
+    { id: 1473493, name: 'Jessica Matten', character: 'Katara', profilePath: null },
+    { id: 2475339, name: 'Román Zaragoza', character: 'Sokka', profilePath: null },
+    { id: 1218312, name: 'Dionne Quan', character: 'Toph Beifong', profilePath: null },
+    { id: 215055, name: 'Steven Yeun', character: 'Fire Lord Zuko', profilePath: null },
+    { id: 103468, name: 'Taika Waititi', character: 'Gorillavark', profilePath: null },
+    { id: 1775229, name: 'Geraldine Viswanathan', character: 'Kallik', profilePath: null },
+  ],
 };
 
 export const RECOMMENDATIONS_BY_TITLE_KEY: Record<string, Array<{ type: 'movie' | 'tv'; id: number }>> = {

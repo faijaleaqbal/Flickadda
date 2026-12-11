@@ -22,6 +22,8 @@ interface FilterBarProps {
   filters: CatalogueFilterState;
   options: FilterOptions;
   resultCount: number;
+  scopeLabel?: string;
+  runtimeBuckets?: ReadonlyArray<{ value: string; label: string }>;
   /** Params that must survive a filter change (e.g. `sort`). */
   preserve?: Record<string, string>;
   disabled?: boolean;
@@ -32,6 +34,8 @@ export function FilterBar({
   filters,
   options,
   resultCount,
+  scopeLabel,
+  runtimeBuckets = RUNTIME_BUCKETS,
   preserve = {},
   disabled = false,
 }: FilterBarProps) {
@@ -103,7 +107,7 @@ export function FilterBar({
       key: 'runtime',
       label: 'Runtime',
       value: filters.runtime,
-      choices: RUNTIME_BUCKETS.map((bucket) => ({ value: bucket.value, label: bucket.label })),
+      choices: runtimeBuckets.map((bucket) => ({ value: bucket.value, label: bucket.label })),
     },
   ];
 
@@ -120,6 +124,7 @@ export function FilterBar({
         </p>
         <p className="filter-bar-result" role="status">
           {resultCount.toLocaleString('en-US')} {resultCount === 1 ? 'title' : 'titles'}
+          {scopeLabel ? ` · ${scopeLabel}` : ''}
         </p>
       </div>
 

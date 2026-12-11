@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { initializeAccount, currentAccount, subscribeAccount } from '@/lib/accountClient';
+import { mergeGuestLibraryIntoAccount } from '@/lib/profileStorage';
 import { ProfileProvider } from './ProfileProvider';
 
 export function AccountBoundary({
@@ -20,6 +21,9 @@ export function AccountBoundary({
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     initializeAccount(account, initial, isGuest);
+    if (!isGuest) {
+      mergeGuestLibraryIntoAccount();
+    }
     const onFailure = () => setFailed(true);
     window.addEventListener('account-save-failed', onFailure);
     return () => window.removeEventListener('account-save-failed', onFailure);
@@ -38,5 +42,9 @@ export function AccountBoundary({
     );
   }
   if (!ready) return <main className="profile-entry" role="status">Loading your profile…</main>;
-  return <ProfileProvider initialKids={initialKids} isGuestAccount={isGuest}>{children}</ProfileProvider>;
+  return (
+    <ProfileProvider initialKids={initialKids} isGuestAccount={isGuest} isAuthenticated={true}>
+      {children}
+    </ProfileProvider>
+  );
 }

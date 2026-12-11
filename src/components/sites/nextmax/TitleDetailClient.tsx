@@ -11,6 +11,7 @@ import {
   isUpcomingItem,
 } from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
+import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { countryForItem, countryLabel } from '@/lib/countries';
 import { languageLabel } from '@/lib/catalogueFilters';
 import { titlePath, watchPath } from '@/lib/slug';
@@ -63,6 +64,7 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
 
 export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const {
+    authState,
     isGuestAccount,
     setAmbientColor,
     watchlists,
@@ -91,10 +93,11 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   }, [detail.ambientColor, setAmbientColor]);
 
   const heroBg = detail.backdropPath || detail.posterPath;
-  const runtimeLabel = formatRuntime(detail.runtime);
-  const displayRating = getDisplayRating(detail);
   const upcoming = isUpcomingItem(detail);
-  const releaseStatus = getReleaseLabel(detail);
+  const runtimeLabel = upcoming ? 'Runtime TBA' : formatRuntime(detail.runtime);
+  const displayRating = getDisplayRating(detail);
+  const rawReleaseStatus = getReleaseLabel(detail);
+  const releaseStatus = detail.type === 'tv' && rawReleaseStatus === 'Released' ? '' : rawReleaseStatus;
   const voteCountLabel = formatVoteCount(detail.voteCount);
   const countryCode = countryForItem(detail);
   const savedListCount = getTitleListCount(detail.id, detail.type);
@@ -106,10 +109,11 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const safeLogoUrl = showLogo ? detail.logoPath ?? undefined : undefined;
   const showLogoReady = showLogo && logoReady;
 
-  const episodeCount =
-    detail.numberOfEpisodes ??
-    detail.seasons.reduce((sum, season) => sum + season.episodes.length, 0);
-  const seasonCount = detail.numberOfSeasons ?? detail.seasons.length;
+  const hasRealEpisodes = detail.type === 'tv' && detail.seasons.some((s) => hasRealEpisodeMetadata(s.episodes));
+  const episodeCount = hasRealEpisodes
+    ? detail.seasons.reduce((sum, season) => sum + season.episodes.length, 0)
+    : 0;
+  const seasonCount = hasRealEpisodes ? detail.seasons.length : 0;
   const releaseDate = formatDateLabel(detail.releaseDate);
 
   const resumeEntry = Object.values(watchProgress)
@@ -144,7 +148,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     releaseStatus ? { term: 'Status', value: releaseStatus } : null,
     releaseDate ? { term: 'Release date', value: releaseDate } : null,
     runtimeLabel ? { term: 'Runtime', value: runtimeLabel } : null,
-    detail.certification ? { term: 'Age rating', value: detail.certification } : null,
+    !upcoming && detail.certification ? { term: 'Age rating', value: detail.certification } : null,
     detail.genres.length > 0 ? { term: 'Genres', value: detail.genres.join(', ') } : null,
     displayRating !== null
       ? {
@@ -212,9 +216,14 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </h1>
 
               <div className="home-hero-meta">
-                {displayRating !== null && <span>★ {displayRating.toFixed(1)}</span>}
+                {displayRating !== null && (
+                  <span>
+                    ★ {displayRating.toFixed(1)}
+                    {voteCountLabel ? ` · ${voteCountLabel}` : ''}
+                  </span>
+                )}
                 <AvailabilityBadge item={detail} />
-                {detail.certification && (
+                {!upcoming && detail.certification && (
                   <b className="home-hero-cert">{detail.certification}</b>
                 )}
                 {detail.year > 0 && <span>{detail.year}</span>}
@@ -242,15 +251,17 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   <span>
                     {detail.sourceUnavailable ? 'Check source' : resumeEntry && resumeEntry.progressRatio > 0.01
                       ? 'Resume'
-                      : detail.status === LIVE_MOVIE_STATUS
-                        ? 'Try player'
-                        : 'Watch'}
+                      : 'Watch'}
                   </span>
                 </Link>
               )}
               {!upcoming && detail.sourceUnavailable && <span className="dialog-pill" role="status">Source unavailable</span>}
 
-              {!isGuestAccount && (
+              {authState === 'signed-out' ? (
+                <Link href="/login" className="dialog-pill">
+                  Sign in to save
+                </Link>
+              ) : (
                 <>
                   <div className="watchlist-wrap">
                     <button
@@ -294,7 +305,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </Link>
             </div>
 
-            {!isGuestAccount && watchlistOpen && (
+            {authState !== 'signed-out' && watchlistOpen && (
               <div className="watchlist-panel">
                 <p className="watchlist-panel-title">Save to a list</p>
 
@@ -342,7 +353,11 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   </button>
                 </form>
 
-                <p className="watchlist-note">Lists are saved to your profile.</p>
+                <p className="watchlist-note">
+                  {isGuestAccount
+                    ? 'Lists are saved in this browser for your 24h guest session.'
+                    : 'Lists are saved to your profile.'}
+                </p>
               </div>
             )}
           </div>
@@ -351,7 +366,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
         <nav className="title-detail-tabs" aria-label="Title sections">
           <a href="#overview">Overview</a>
           {detail.cast.length > 0 && <a href="#cast">Cast</a>}
-          {detail.type === 'tv' && detail.seasons.length > 0 && <a href="#episodes">Episodes</a>}
+          {hasRealEpisodes && <a href="#episodes">Episodes</a>}
           {detail.recommendations.length > 0 && <a href="#similar">More like this</a>}
         </nav>
 
@@ -385,7 +400,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
             <section id="overview" className="title-detail-section">
               <h2>Overview</h2>
               <p className="detail-overview">
-                {detail.overview || 'No synopsis has been recorded for this title yet.'}
+                {detail.overview || 'Synopsis coming soon.'}
               </p>
 
               {displayRating !== null && (
@@ -419,13 +434,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                         />
                       ) : (
                         <div className="cast-placeholder" aria-hidden="true">
-                          {member.name
-                            .split(' ')
-                            .filter(Boolean)
-                            .slice(0, 2)
-                            .map((part) => part[0] ?? '')
-                            .join('')
-                            .toUpperCase()}
+                          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                            <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
+                          </svg>
                         </div>
                       )}
                       <div className="cast-card-text">
@@ -438,7 +449,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </section>
             )}
 
-            {detail.type === 'tv' && currentSeason && (
+            {hasRealEpisodes && currentSeason && (
               <section id="episodes" className="title-detail-section">
                 <div className="title-detail-section-head">
                   <h2>Episodes</h2>

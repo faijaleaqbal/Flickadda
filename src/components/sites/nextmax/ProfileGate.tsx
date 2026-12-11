@@ -339,7 +339,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
         )}
 
         <p className="profile-entry-footnote">
-          Kids profiles use a curated allowlist with age certifications and genre
+          Kids profiles filter out mature titles using age certifications and genre
           checks. These filters are not a guarantee of suitability.
         </p>
       </section>

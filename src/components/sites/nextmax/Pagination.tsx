@@ -11,6 +11,7 @@ interface PaginationProps {
   totalPages: number;
   totalItems: number | null;
   pageSize: number;
+  pageItemCount?: number;
   itemNoun?: string;
   /** Extra params (e.g. `sort`, `type`, `q`) that must survive page changes. */
   extra?: Record<string, string>;
@@ -42,11 +43,14 @@ export function Pagination({
   totalPages,
   totalItems,
   pageSize,
+  pageItemCount,
   itemNoun = 'titles',
   extra,
   label = 'Pagination',
 }: PaginationProps) {
   const knownTotal = totalItems ?? null;
+  const shownOnPage = pageItemCount ?? pageSize;
+  const estimatedTotal = totalPages * pageSize;
   const from = knownTotal === null ? (page - 1) * pageSize + 1 : knownTotal === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = knownTotal === null ? page * pageSize : Math.min(knownTotal, page * pageSize);
   const href = (target: number) => buildCatalogueHref(basePath, filters, target, 1, extra);
@@ -58,7 +62,8 @@ export function Pagination({
         {knownTotal === null ? (
           <>
             Page <strong>{page}</strong> of <strong>{totalPages.toLocaleString('en-US')}</strong> ·{' '}
-            {itemNoun} on this page
+            <strong>{shownOnPage}</strong> {itemNoun} on this page (
+            {estimatedTotal.toLocaleString('en-US')} latest {itemNoun})
           </>
         ) : knownTotal > 0 ? (
           <>

@@ -1,6 +1,7 @@
 import type { MediaItem, MediaType, SeasonData, TitleDetail } from '../types/nextmax';
+import { cleanProviderTitle, isValidProviderPoster } from './metadataSanitize';
 
-export const LIVE_MOVIE_STATUS = 'Catalogue listing';
+export const LIVE_MOVIE_STATUS = '';
 export const MOVIE_REFRESH_INTERVAL = 300_000;
 export const MAX_MOVIE_FEED_PAGE = 500;
 
@@ -33,8 +34,7 @@ export function parseMovieFeedPage(input: unknown): number | null {
 
 function posterUrl(input: unknown): string | null {
   if (typeof input !== 'string') return null;
-  return /^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d{2,4}|original)\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(input)
-    ? input : null;
+  return isValidProviderPoster(input) ? input : null;
 }
 
 export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): MediaItem | null {
@@ -43,23 +43,27 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
   if (row.type !== undefined && row.type !== type) return null;
   const id = positiveInt(row.tmdb_id, 100_000_000);
   if (!id || typeof row.title !== 'string' || row.adult === true) return null;
-  const title = row.title.trim().slice(0, 200);
-  if (!title) return null;
+  const rawTitle = row.title.trim().slice(0, 200);
+  if (!rawTitle) return null;
 
-  const suffix = title.match(/\s+((?:18|19|20|21)\d{2})$/);
-  const year = positiveInt(row.year, 2199) ?? (suffix ? Number(suffix[1]) : 0);
-  const displayed = !row.year && suffix ? title.slice(0, suffix.index).trim() || title : title;
+  const knownYear = positiveInt(row.year, 2199) ?? 0;
+  const cleaned = cleanProviderTitle(rawTitle, knownYear || undefined);
+  const year = knownYear || cleaned.extractedYear;
+  const title = type === 'tv' && year
+    ? cleaned.title.replace(
+      new RegExp(`\\s+\\((?:(?:TV (?:Mini )?Series|TV Special|Podcast Series) )?\\d{4}(?:\\s*[–-]\\s*\\d{0,4})?\\)$`, 'i'),
+      match => match.includes(String(year)) ? '' : match
+    ).trim() || cleaned.title
+    : cleaned.title;
   const imdbId = typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)
     ? row.imdb_id : undefined;
+  if (!title) return null;
   const ratingNum = typeof row.imdb_rating === 'string' || typeof row.imdb_rating === 'number'
     ? Number(row.imdb_rating) : NaN;
   return {
     id,
     type,
-    title: type === 'tv' && year
-      ? displayed.replace(new RegExp(`\\s+\\((?:(?:TV (?:Mini )?Series|TV Special|Podcast Series) )?\\d{4}(?:\\s*[–-]\\s*\\d{0,4})?\\)$`, 'i'), match =>
-        match.includes(String(year)) ? '' : match)
-      : displayed,
+    title,
     imdbId,
     overview: '',
     tagline: '',
@@ -72,8 +76,7 @@ export function normalizeLiveMovie(input: unknown, type: MediaType = 'movie'): M
     genres: [],
     status: LIVE_MOVIE_STATUS,
     originalLanguage: '',
-    posterPath: posterUrl(row.poster) ?? (!row.poster && imdbId
-      ? `https://images.metahub.space/poster/medium/${imdbId}/img` : null),
+    posterPath: posterUrl(row.poster),
     backdropPath: null,
     logoPath: null,
     ambientColor: '#7c3aed',

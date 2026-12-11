@@ -9,9 +9,11 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { subscribeAccount } from '@/lib/accountClient';
+import { currentAccount, subscribeAccount } from '@/lib/accountClient';
 import {
   DEFAULT_PROFILE,
+  GUEST_PROFILE,
+  LOCALE_COOKIE,
   buildProgressKey,
   commitProfileSelection,
   countListsContainingItem,
@@ -20,6 +22,7 @@ import {
   deleteWatchlist,
   getActiveProfile,
   getAllWatchProgress,
+  getCookie,
   getStoredLocale,
   getStoredProfiles,
   getWatchlists,
@@ -73,9 +76,22 @@ let cachedClientSnapshot: StoreSnapshot | null = null;
 const storeListeners = new Set<() => void>();
 let unsubscribeAccountListener: (() => void) | null = null;
 
+import { isGuestAccount as isGuestAccountClient } from '@/lib/accountClient';
+
+export type AuthState = 'signed-out' | 'guest' | 'signed-in';
+
 function readClientSnapshot(): StoreSnapshot {
   if (typeof window === 'undefined') return SERVER_SNAPSHOT;
   if (cachedClientSnapshot) return cachedClientSnapshot;
+  const guest = isGuestAccountClient();
+  if (!guest && !currentAccount()) {
+    cachedClientSnapshot = {
+      ...SERVER_SNAPSHOT,
+      hydrated: true,
+      locale: getCookie(LOCALE_COOKIE) || 'en-US',
+    };
+    return cachedClientSnapshot;
+  }
   const profiles = getStoredProfiles();
   const active = getActiveProfile();
   cachedClientSnapshot = {
@@ -119,6 +135,8 @@ function subscribeStore(listener: () => void): () => void {
 }
 
 interface ProfileContextValue {
+  authState: AuthState;
+  isAuthenticated: boolean;
   isGuestAccount: boolean;
   profiles: UserProfile[];
   activeProfile: UserProfile;
@@ -173,14 +191,31 @@ export function ProfileProvider({
   children,
   initialKids,
   isGuestAccount = false,
+  isAuthenticated = false,
 }: {
   children: React.ReactNode;
   initialKids: boolean;
   isGuestAccount?: boolean;
+  isAuthenticated?: boolean;
 }) {
-  const serverSnapshot = useMemo(() => initialKids
-    ? { ...SERVER_SNAPSHOT, profiles: [{ ...DEFAULT_PROFILE, isKids: true }] }
-    : SERVER_SNAPSHOT, [initialKids]);
+  const authState: AuthState = isGuestAccount
+    ? 'guest'
+    : isAuthenticated
+      ? 'signed-in'
+      : 'signed-out';
+
+  const serverSnapshot = useMemo(() => {
+    if (isGuestAccount) {
+      return {
+        ...SERVER_SNAPSHOT,
+        profiles: [GUEST_PROFILE],
+        activeProfileId: GUEST_PROFILE.id,
+      };
+    }
+    return initialKids
+      ? { ...SERVER_SNAPSHOT, profiles: [{ ...DEFAULT_PROFILE, isKids: true }] }
+      : SERVER_SNAPSHOT;
+  }, [initialKids, isGuestAccount]);
 
   const snapshot = useSyncExternalStore(
     subscribeStore,
@@ -223,7 +258,7 @@ export function ProfileProvider({
 
   const updateProfileAvatar = useCallback(
     (profileId: string, style: string, seed?: string) => {
-      if (isGuestAccount) return;
+      if (authState !== 'signed-in') return;
       const current = getStoredProfiles();
       const next = current.map((profile) =>
         profile.id === profileId
@@ -237,7 +272,7 @@ export function ProfileProvider({
       saveStoredProfiles(next);
       emitStoreChange();
     },
-    [isGuestAccount]
+    [authState]
   );
 
   const addProfile = useCallback(
@@ -248,7 +283,7 @@ export function ProfileProvider({
       avatarSeed?: string;
     }) => {
       const current = getStoredProfiles();
-      if (isGuestAccount || current.length >= 3) return current[0] ?? DEFAULT_PROFILE;
+      if (authState !== 'signed-in' || current.length >= 3) return current[0] ?? DEFAULT_PROFILE;
       const created = createNewProfile({
         name: input.name,
         isKids: input.isKids,
@@ -262,14 +297,14 @@ export function ProfileProvider({
       emitStoreChange();
       return created;
     },
-    [isGuestAccount, snapshot.locale]
+    [authState, snapshot.locale]
   );
 
   const setLocale = useCallback((nextLocale: string) => {
-    if (isGuestAccount) return;
+    if (authState !== 'signed-in') return;
     setStoredLocale(nextLocale);
     emitStoreChange();
-  }, [isGuestAccount]);
+  }, [authState]);
 
   const continueSession = useCallback(
     (profileId?: string) => {
@@ -305,43 +340,43 @@ export function ProfileProvider({
 
   const toggleLike = useCallback(
     (item: Omit<WatchlistItem, 'addedAt'>) => {
-      if (isGuestAccount) return;
+      if (authState === 'signed-out') return;
       togglePrimaryWatchlistItem(item, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id, isGuestAccount]
+    [activeProfile.id, authState]
   );
 
   const toggleListMembership = useCallback(
     (listId: string, item: Omit<WatchlistItem, 'addedAt'>) => {
-      if (isGuestAccount) return;
+      if (authState === 'signed-out') return;
       toggleItemInWatchlist(listId, item, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id, isGuestAccount]
+    [activeProfile.id, authState]
   );
 
   const addWatchlist = useCallback(
     (name: string) => {
-      if (isGuestAccount) return;
+      if (authState === 'signed-out') return;
       createWatchlist(name, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id, isGuestAccount]
+    [activeProfile.id, authState]
   );
 
   const removeWatchlist = useCallback(
     (listId: string) => {
-      if (isGuestAccount) return;
+      if (authState === 'signed-out') return;
       deleteWatchlist(listId, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id, isGuestAccount]
+    [activeProfile.id, authState]
   );
 
   const getProgressForTitle = useCallback(
     (type: MediaType, id: number, season?: number, episode?: number) => {
-      if (isGuestAccount) return null;
+      if (authState === 'signed-out') return null;
       const all = snapshot.watchProgress;
       const exactKey = buildProgressKey(type, id, season, episode);
       if (all[exactKey]) return all[exactKey];
@@ -354,7 +389,7 @@ export function ProfileProvider({
       }
       return null;
     },
-    [snapshot.watchProgress, isGuestAccount]
+    [snapshot.watchProgress, authState]
   );
 
   const recordProgress = useCallback(
@@ -366,20 +401,20 @@ export function ProfileProvider({
       positionSeconds: number;
       durationSeconds: number;
     }) => {
-      if (isGuestAccount) return;
+      if (authState === 'signed-out') return;
       saveWatchProgress(input, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id, isGuestAccount]
+    [activeProfile.id, authState]
   );
 
   const removeProgress = useCallback(
     (key: string) => {
-      if (isGuestAccount) return;
+      if (authState === 'signed-out') return;
       removeWatchProgress(key, activeProfile.id);
       emitStoreChange();
     },
-    [activeProfile.id, isGuestAccount]
+    [activeProfile.id, authState]
   );
 
   const openTitleModal = useCallback((target: TitleModalTarget) => {
@@ -392,6 +427,8 @@ export function ProfileProvider({
 
   const value = useMemo<ProfileContextValue>(
     () => ({
+      authState,
+      isAuthenticated: isAuthenticated || isGuestAccount,
       isGuestAccount,
       profiles: snapshot.profiles,
       activeProfile,
@@ -420,6 +457,8 @@ export function ProfileProvider({
       closeTitleModal,
     }),
     [
+      authState,
+      isAuthenticated,
       isGuestAccount,
       snapshot,
       activeProfile,

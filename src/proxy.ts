@@ -3,24 +3,98 @@ import {
   SESSION,
   appOrigin,
   isSameOriginPost,
-  rateLimited,
+  rateLimitCheck,
   requestBudgetKey,
   sessionInfo,
 } from '@/lib/account.server';
 
-const PUBLIC_PATHS = new Set([
-  '/login',
-  '/api/auth/google',
-  '/api/auth/password',
-  '/api/auth/guest',
-  '/api/auth/logout',
-  '/privacy',
-  '/terms',
-  '/robots.txt',
-  '/sitemap.xml',
-  '/contact',
-  '/dmca',
-]);
+const AUTH_REQUIRED_PREFIXES = [
+  '/my-list',
+  '/watchlist',
+  '/profiles',
+  '/watch',
+  '/api/account',
+  '/api/avatar',
+  '/api/intros',
+] as const;
+
+function matchesPrefix(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
+function requiresAuth(path: string): boolean {
+  return AUTH_REQUIRED_PREFIXES.some((prefix) => matchesPrefix(path, prefix));
+}
+
+function expectsHtmlResponse(request: NextRequest): boolean {
+  const accept = request.headers.get('accept') ?? '';
+  const contentType = request.headers.get('content-type') ?? '';
+  return (
+    !contentType.includes('application/json') &&
+    accept.includes('text/html') &&
+    !accept.includes('application/json')
+  );
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function rateLimitResponse(
+  request: NextRequest,
+  retryAfter: number,
+  message: string,
+  backHref = '/'
+): NextResponse {
+  const headers = {
+    'Retry-After': String(retryAfter),
+    'Cache-Control': 'no-store',
+  };
+
+  if (request.nextUrl.pathname.startsWith('/api/') && !expectsHtmlResponse(request)) {
+    return NextResponse.json(
+      { ok: false, error: message, retryAfter },
+      { status: 429, headers }
+    );
+  }
+
+  const safeMessage = escapeHtml(message);
+  const safeHref = escapeHtml(backHref);
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Too Many Requests — FlickAdda</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #06070c; color: #f7f7fb; font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
+    main { max-width: 460px; background: #121521; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 28px; text-align: center; }
+    h1 { margin: 0 0 10px; font-size: 1.5rem; }
+    p { margin: 0 0 18px; color: #b7bcd0; line-height: 1.55; }
+    a { display: inline-block; padding: 10px 20px; border-radius: 999px; background: #7c3aed; color: #fff; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Slow down</h1>
+    <p>${safeMessage} Please wait about ${retryAfter} seconds before trying again.</p>
+    <a href="${safeHref}">Go back</a>
+  </main>
+</body>
+</html>`;
+
+  return new NextResponse(html, {
+    status: 429,
+    headers: {
+      ...headers,
+      'Content-Type': 'text/html; charset=utf-8',
+    },
+  });
+}
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -97,7 +171,6 @@ function sanitizeNextTarget(raw: string): string {
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-
   if (path.startsWith('/api/') && request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS') {
     const origin = request.headers.get('origin');
     const fetchSite = request.headers.get('sec-fetch-site');
@@ -110,18 +183,126 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  if (PUBLIC_PATHS.has(path)) {
-    return applySecurityHeaders(request, NextResponse.next(), path);
-  }
+  const ipKey = requestBudgetKey(request);
+  const isPerIp = ipKey !== 'shared';
 
-  if (path === '/api/contact') {
-    if (request.method === 'POST' && rateLimited('contact:' + requestBudgetKey(request), 20)) {
+  if (path === '/api/contact' && request.method === 'POST') {
+    const check = rateLimitCheck(`contact:${ipKey}`, isPerIp ? 10 : 30);
+    if (check.limited) {
       return applySecurityHeaders(
         request,
-        new NextResponse('Too many requests', { status: 429, headers: { 'Retry-After': '60' } }),
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many contact submissions. Please wait a moment and try again.',
+          '/contact'
+        ),
         path
       );
     }
+    return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  if (path === '/api/search') {
+    const check = rateLimitCheck(`search-api:${ipKey}`, isPerIp ? 60 : 180);
+    if (check.limited) {
+      return applySecurityHeaders(
+        request,
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many search requests. Please wait a moment and try again.'
+        ),
+        path
+      );
+    }
+    return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  if (path === '/search') {
+    const check = rateLimitCheck(`search-page:${ipKey}`, isPerIp ? 60 : 180);
+    if (check.limited) {
+      return applySecurityHeaders(
+        request,
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many search requests. Please wait a moment and try again.',
+          '/'
+        ),
+        path
+      );
+    }
+    return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  if (path === '/api/movies/latest') {
+    const check = rateLimitCheck(`movies-latest:${ipKey}`, isPerIp ? 60 : 180);
+    if (check.limited) {
+      return applySecurityHeaders(
+        request,
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many catalogue requests. Please wait a moment and try again.'
+        ),
+        path
+      );
+    }
+    return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  if (path.startsWith('/api/title/')) {
+    const check = rateLimitCheck(`title-api:${ipKey}`, isPerIp ? 120 : 300);
+    if (check.limited) {
+      return applySecurityHeaders(
+        request,
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many title requests. Please wait a moment and try again.'
+        ),
+        path
+      );
+    }
+    return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  if (path === '/api/auth/password' || path === '/api/auth/google') {
+    const check = rateLimitCheck(`auth-proxy:${ipKey}`, isPerIp ? 20 : 120);
+    if (check.limited) {
+      return applySecurityHeaders(
+        request,
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many sign-in attempts. Please wait a minute and try again.',
+          '/login'
+        ),
+        path
+      );
+    }
+    return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  if (path === '/api/auth/guest') {
+    const check = rateLimitCheck(`guest-proxy:${ipKey}`, isPerIp ? 25 : 120);
+    if (check.limited) {
+      return applySecurityHeaders(
+        request,
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many guest session attempts. Please wait a minute and try again.',
+          '/login'
+        ),
+        path
+      );
+    }
+    return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  if (!requiresAuth(path)) {
     return applySecurityHeaders(request, NextResponse.next(), path);
   }
 
@@ -142,13 +323,21 @@ export function proxy(request: NextRequest) {
     return applySecurityHeaders(request, NextResponse.redirect(login), path);
   }
 
-  const budget = session.isGuest ? 'guest-api:' + requestBudgetKey(request) : 'api:' + session.account;
-  if (path.startsWith('/api/') && rateLimited(budget, 240)) {
-    return applySecurityHeaders(
-      request,
-      new NextResponse('Too many requests', { status: 429, headers: { 'Retry-After': '60' } }),
-      path
-    );
+  if (path.startsWith('/api/')) {
+    const budget = session.isGuest ? `guest-api:${ipKey}` : `api:${session.account}`;
+    const limit = session.isGuest ? (isPerIp ? 240 : 480) : 240;
+    const check = rateLimitCheck(budget, limit);
+    if (check.limited) {
+      return applySecurityHeaders(
+        request,
+        rateLimitResponse(
+          request,
+          check.retryAfter,
+          'Too many API requests. Please wait a moment and try again.'
+        ),
+        path
+      );
+    }
   }
 
   return applySecurityHeaders(request, NextResponse.next(), path);

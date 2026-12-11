@@ -31,7 +31,7 @@ const categories = {
   movies: ['movie', 'Movies', 'Browse recently added movies and explore popular, trending and top-rated films.'],
   shows: ['tv', 'TV Shows', 'Explore TV shows, browse popular and top-rated series, and find seasons and episodes.'],
   anime: ['anime', 'Anime', 'Discover Japanese animated movies and series, with title details and catalogue ratings.'],
-  kids: ['kids', 'Kids Movies & Shows', 'Browse family movies and TV shows filtered by the FlickAdda Kids certification allowlist.'],
+  kids: ['kids', 'Kids Movies & Shows', 'Browse family movies and TV shows filtered by age certification and genre.'],
 } as const;
 
 const SORTS_BY_CATEGORY: Record<CatalogueCategory, SortOption[]> = {

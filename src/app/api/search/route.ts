@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import type { CatalogueFilter } from '@/lib/classification';
 import { cachedJsonResponse, toCompactMediaCard } from '@/lib/httpCache';
-import { searchProviderTitles } from '@/lib/movieCatalogue.server';
 import { PROFILE_MODE_COOKIE } from '@/lib/profileStorage';
-import { searchCatalogue } from '@/lib/search';
+import { executeSearch } from '@/lib/searchServer';
 
 const FILTERS = new Set<CatalogueFilter>(['all', 'movie', 'tv', 'anime', 'kids']);
 
@@ -26,14 +24,7 @@ export async function GET(request: NextRequest) {
     : 'all';
   const kidsOnly = request.cookies.get(PROFILE_MODE_COOKIE)?.value === 'kids';
 
-  const types = (['movie', 'tv'] as const).filter(kind => type === 'all' || type === kind);
-  const live = kidsOnly || query.length < 2 ? [] :
-    (await Promise.all(types.map(kind => searchProviderTitles(kind, query)))).flat();
-  const keys = new Set(ALL_MEDIA_ITEMS.map(item => `${item.type}:${item.id}`));
-  const pool = live.length
-    ? [...ALL_MEDIA_ITEMS, ...live.filter(item => !keys.has(`${item.type}:${item.id}`))]
-    : ALL_MEDIA_ITEMS;
-  const result = searchCatalogue(pool, query, { type, kidsOnly, limit: 60 });
+  const result = await executeSearch(query, { type, kidsOnly, limit: 60 });
   return cachedJsonResponse(
     request,
     { ...result, items: result.items.map(toCompactMediaCard) },

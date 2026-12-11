@@ -1,8 +1,9 @@
 'use client';
 
 import type { MediaItem } from '@/types/nextmax';
-import { getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
+import { formatVoteCount, getCardDateLabel, getDisplayRating } from '@/lib/titleAvailability';
 import { AvailabilityBadge } from './AvailabilityBadge';
+import { AddIcon, CheckIcon } from './icons';
 import { MediaImage } from './MediaImage';
 import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
@@ -14,8 +15,9 @@ interface PosterCardProps {
 }
 
 export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
-  const { getProgressForTitle, setAmbientColor } = useProfile();
+  const { authState, getProgressForTitle, isLiked, setAmbientColor, toggleLike } = useProfile();
 
+  const liked = authState !== 'signed-out' && isLiked(item.id, item.type);
   const progress = getProgressForTitle(item.type, item.id);
   const progressPct =
     progress && progress.progressRatio > 0.02
@@ -23,15 +25,25 @@ export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
       : 0;
 
   const kindLabel =
-    contextLabel ?? (item.isAnime ? 'Anime' : item.type === 'tv' ? 'TV Show' : 'Movie');
+    contextLabel ??
+    (item.isAnime
+      ? 'Anime'
+      : item.type === 'tv' && item.id === 111110
+        ? 'Live Action'
+        : item.type === 'tv'
+          ? 'TV Show'
+          : 'Movie');
 
   const displayRating = getDisplayRating(item);
   const dateLabel = getCardDateLabel(item);
+  const votesLabel = displayRating !== null ? formatVoteCount(item.voteCount) : '';
   const metaParts = [
     kindLabel,
     item.certification || null,
     dateLabel || null,
-    displayRating !== null ? `★ ${displayRating.toFixed(1)}` : null,
+    displayRating !== null
+      ? `★ ${displayRating.toFixed(1)}${votesLabel ? ` (${votesLabel})` : ''}`
+      : null,
   ].filter(Boolean);
 
   return (
@@ -67,6 +79,29 @@ export function PosterCard({ item, rank, contextLabel }: PosterCardProps) {
           </span>
         )}
       </TitleCardLink>
+
+      {authState !== 'signed-out' && (
+        <button
+          type="button"
+          className="poster-mylist-btn"
+          aria-pressed={liked}
+          aria-label={liked ? `Remove ${item.title} from My List` : `Add ${item.title} to My List`}
+          title={liked ? 'Remove from My List' : 'Add to My List'}
+          onClick={() =>
+            toggleLike({
+              id: item.id,
+              type: item.type,
+              title: item.title,
+              posterPath: item.posterPath,
+              backdropPath: item.backdropPath,
+              year: item.year,
+              rating: item.rating,
+            })
+          }
+        >
+          {liked ? <CheckIcon size={16} /> : <AddIcon size={16} />}
+        </button>
+      )}
 
       <h3 className="watch-name">
         <TitleCardLink item={item} className="watch-name-link">

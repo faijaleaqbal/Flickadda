@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AVATAR_STYLES, buildAvatarUrl } from '@/data/avatars';
 import { AddIcon, CheckIcon, ChevronDownIcon } from './icons';
@@ -20,7 +20,9 @@ const NAV_ITEMS = [
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const {
+    authState,
     isGuestAccount,
     profiles,
     activeProfile,
@@ -33,6 +35,7 @@ export function SiteHeader() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newKids, setNewKids] = useState(false);
+  const [guestBusy, setGuestBusy] = useState(false);
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -74,8 +77,32 @@ export function SiteHeader() {
     setShowAddForm(false);
   };
 
+  const handleGuestContinue = async () => {
+    if (guestBusy) return;
+    setGuestBusy(true);
+    try {
+      const response = await fetch('/api/auth/guest', {
+        method: 'POST',
+        headers: { 'X-FlickAdda-Login': '1' },
+      });
+      if (response.ok) {
+        location.reload();
+        return;
+      }
+      router.push('/login');
+    } catch {
+      router.push('/login');
+    } finally {
+      setGuestBusy(false);
+    }
+  };
+
+  const closeMenu = () => {
+    if (detailsRef.current) detailsRef.current.open = false;
+  };
+
   const quickAvatars = AVATAR_STYLES.slice(20, 32);
-  const displayName = activeProfile?.name || 'Profile';
+  const displayName = isGuestAccount ? 'Guest' : activeProfile?.name || 'Profile';
 
   return (
     <header className="site-header" data-solid={isSolid ? 'true' : 'false'}>
@@ -109,6 +136,21 @@ export function SiteHeader() {
           })}
         </nav>
 
+        {authState === 'signed-out' ? (
+          <div className="header-auth-actions">
+            <Link href="/login" className="btn btn-ghost header-auth-btn">
+              Sign in
+            </Link>
+            <button
+              type="button"
+              className="btn btn-primary header-auth-btn"
+              onClick={handleGuestContinue}
+              disabled={guestBusy}
+            >
+              {guestBusy ? 'Opening…' : 'Continue as Guest'}
+            </button>
+          </div>
+        ) : (
         <details className="profile-picker" ref={detailsRef}>
           <summary
             className="profile-menu-trigger"
@@ -132,22 +174,27 @@ export function SiteHeader() {
             <div className="profile-menu-head">
               <h3>{isGuestAccount ? 'Guest session' : 'Who’s watching?'}</h3>
               {isGuestAccount ? (
-                <Link
-                  href="/login"
-                  className="profile-menu-manage"
-                  onClick={() => {
-                    if (detailsRef.current) detailsRef.current.open = false;
-                  }}
-                >
-                  24h session · data is not saved · Sign in
-                </Link>
+                <>
+                  <Link
+                    href="/my-list"
+                    className="profile-menu-manage"
+                    onClick={closeMenu}
+                  >
+                    My List &amp; Continue Watching
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="profile-menu-manage"
+                    onClick={closeMenu}
+                  >
+                    24h session · saved in this browser · Sign in
+                  </Link>
+                </>
               ) : (
                 <Link
                   href="/profiles"
                   className="profile-menu-manage"
-                  onClick={() => {
-                    if (detailsRef.current) detailsRef.current.open = false;
-                  }}
+                  onClick={closeMenu}
                 >
                   Manage profiles, language and Kids mode
                 </Link>
@@ -193,13 +240,7 @@ export function SiteHeader() {
             )}
 
             {!isGuestAccount && (
-              <Link
-                href="/my-list#history"
-                className="profile-menu-manage"
-                onClick={() => {
-                  if (detailsRef.current) detailsRef.current.open = false;
-                }}
-              >
+              <Link href="/my-list#history" className="profile-menu-manage" onClick={closeMenu}>
                 Watch history
               </Link>
             )}
@@ -207,7 +248,9 @@ export function SiteHeader() {
               method="post"
               action="/api/auth/logout"
             >
-              <button type="submit" className="profile-menu-secondary-btn">Sign out</button>
+              <button type="submit" className="profile-menu-secondary-btn">
+                {isGuestAccount ? 'End guest session' : 'Sign out'}
+              </button>
             </form>
 
             {!isGuestAccount && (
@@ -292,6 +335,7 @@ export function SiteHeader() {
             )}
           </div>
         </details>
+        )}
       </div>
     </header>
   );

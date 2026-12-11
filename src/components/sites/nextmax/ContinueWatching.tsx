@@ -47,7 +47,7 @@ export function ContinueWatching({
   showEmpty?: boolean;
   heading?: string;
 }) {
-  const { watchProgress, removeProgress } = useProfile();
+  const { isGuestAccount, watchProgress, removeProgress } = useProfile();
 
   const entries = useMemo(() => {
     return Object.values(watchProgress ?? {})
@@ -84,7 +84,9 @@ export function ContinueWatching({
     <section className="watch-shelf" aria-labelledby="continue-title">
       <div className="watch-shelf-head">
         <h2 id="continue-title">{heading}</h2>
-        <span className="watch-shelf-more">Saved in this browser</span>
+        <span className="watch-shelf-more">
+          {isGuestAccount ? 'Saved in this browser (24h)' : 'Saved to your profile'}
+        </span>
       </div>
 
       <div className="continue-rail">

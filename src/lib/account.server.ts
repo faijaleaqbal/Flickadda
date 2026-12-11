@@ -49,11 +49,33 @@ export function guestAccessEnabled() {
   return process.env.FLICKADDA_ALLOW_GUEST === '1';
 }
 
-export function requestBudgetKey(request: Request) {
-  if (process.env.FLICKADDA_TRUST_REAL_IP === '1') {
-    return request.headers.get('x-real-ip') || 'shared';
+const TRUSTED_IP_HEADER_MAX = 128;
+
+function extractClientIp(request: Request): string | null {
+  if (process.env.FLICKADDA_TRUST_REAL_IP !== '1') return null;
+
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp && realIp.length <= TRUSTED_IP_HEADER_MAX) {
+    return realIp;
   }
-  return 'shared';
+
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  if (forwardedFor) {
+    // Behind Caddy, the rightmost entry is appended by the trusted proxy.
+    const parts = forwardedFor.split(',');
+    for (let i = parts.length - 1; i >= 0; i -= 1) {
+      const candidate = parts[i].trim();
+      if (candidate && candidate.length <= TRUSTED_IP_HEADER_MAX) {
+        return candidate;
+      }
+    }
+  }
+
+  return null;
+}
+
+export function requestBudgetKey(request: Request) {
+  return extractClientIp(request) ?? 'shared';
 }
 
 export function sessionInfo(token?: string): { account: string; isGuest: boolean } | null {
@@ -247,10 +269,19 @@ export function authenticatePasswordUser(rawEmail: string, password: string): { 
 }
 
 const counters = new Map<string, { count: number; until: number }>();
-export function rateLimited(key: string, limit: number) {
+
+export function rateLimitCheck(
+  key: string,
+  limit: number,
+  windowMs = 60_000
+): { limited: boolean; retryAfter: number } {
   const now = Date.now();
   const window = counters.get(key);
-  if (window && window.until > now) return ++window.count > limit;
+  if (window && window.until > now) {
+    window.count += 1;
+    const retryAfter = Math.max(1, Math.ceil((window.until - now) / 1000));
+    return { limited: window.count > limit, retryAfter };
+  }
   if (window) counters.delete(key);
   if (counters.size >= 10000) {
     for (const [k, v] of counters) if (v.until <= now) counters.delete(k);
@@ -260,6 +291,10 @@ export function rateLimited(key: string, limit: number) {
       counters.delete(oldest);
     }
   }
-  counters.set(key, { count: 1, until: now + 60000 });
-  return false;
+  counters.set(key, { count: 1, until: now + windowMs });
+  return { limited: false, retryAfter: Math.max(1, Math.ceil(windowMs / 1000)) };
+}
+
+export function rateLimited(key: string, limit: number) {
+  return rateLimitCheck(key, limit).limited;
 }

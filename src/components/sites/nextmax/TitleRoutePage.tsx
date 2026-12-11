@@ -1,7 +1,8 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getMediaItem } from '@/data/catalog';
-import { resolveEpisodeRuntime } from '@/data/catalogDetails';
+import { EPISODE_RUNTIME_SOURCE_BY_KEY } from '@/data/catalogDetails';
+import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
 import { matchesCatalogueSlug } from '@/lib/catalogueIdentity';
@@ -22,6 +23,8 @@ function enrichRecommendationPosters(items: RecommendationItem[]): Recommendatio
 }
 
 function prepareDetailForClient(detail: TitleDetail): TitleDetail {
+  const runtimeOverride = EPISODE_RUNTIME_SOURCE_BY_KEY[`${detail.type}:${detail.id}`];
+  const hasRealEpisodes = hasRealEpisodeMetadata(detail.seasons.flatMap((s) => s.episodes));
   return {
     ...detail,
     recommendations: enrichRecommendationPosters(detail.recommendations),
@@ -31,13 +34,17 @@ function prepareDetailForClient(detail: TitleDetail): TitleDetail {
           items: enrichRecommendationPosters(detail.collection.items),
         }
       : undefined,
-    seasons: detail.seasons.map((season) => ({
-      ...season,
-      episodes: season.episodes.map((ep) => ({
-        ...ep,
-        runtime: resolveEpisodeRuntime(detail, ep),
-      })),
-    })),
+    seasons: hasRealEpisodes
+      ? detail.seasons.map((season) => ({
+          ...season,
+          episodes: hasRealEpisodeMetadata(season.episodes)
+            ? season.episodes.map((ep) => ({
+                ...ep,
+                runtime: runtimeOverride ?? ep.runtime ?? null,
+              }))
+            : [],
+        }))
+      : [],
   };
 }
 
