@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { preload } from 'react-dom';
 
 type MediaImageProps = {
   src?: string | null;
@@ -9,6 +10,9 @@ type MediaImageProps = {
   width?: number;
   height?: number;
   loading?: 'lazy' | 'eager';
+  fetchPriority?: 'high' | 'low' | 'auto';
+  webpSrcSet?: string;
+  sizes?: string;
   /** Shown inside the fallback tile when the artwork is missing or broken. */
   label?: string;
   /** Fallbacks that are decorative rather than descriptive. */
@@ -102,6 +106,9 @@ function MediaImageContent({
   width,
   height,
   loading = 'lazy',
+  fetchPriority = loading === 'eager' ? 'high' : undefined,
+  webpSrcSet,
+  sizes,
   label,
   decorative = false,
   ratio = 'poster',
@@ -128,6 +135,33 @@ function MediaImageContent({
   const imgWidth = width ?? fallbackDims.width;
   const imgHeight = height ?? fallbackDims.height;
 
+  if (webpSrcSet && fetchPriority === 'high') {
+    preload(src, {
+      as: 'image',
+      type: 'image/webp',
+      imageSrcSet: webpSrcSet,
+      imageSizes: sizes,
+      fetchPriority,
+    });
+  }
+
+  const image = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      ref={checkFailure}
+      src={src}
+      alt={decorative ? '' : alt}
+      width={imgWidth}
+      height={imgHeight}
+      loading={loading}
+      fetchPriority={fetchPriority}
+      decoding="async"
+      className="media-frame-img"
+      style={ratio === 'poster' ? { position: 'relative' } : undefined}
+      onError={() => setFailed(true)}
+    />
+  );
+
   return (
     <span
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
@@ -135,20 +169,12 @@ function MediaImageContent({
       {ratio === 'poster' && (
         <MediaFallback alt={alt} label={label} decorative={decorative} ratio={ratio} placeholder />
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        ref={checkFailure}
-        src={src}
-        alt={decorative ? '' : alt}
-        width={imgWidth}
-        height={imgHeight}
-        loading={loading}
-        fetchPriority={loading === 'eager' ? 'high' : undefined}
-        decoding="async"
-        className="media-frame-img"
-        style={ratio === 'poster' ? { position: 'relative' } : undefined}
-        onError={() => setFailed(true)}
-      />
+      {webpSrcSet ? (
+        <picture>
+          <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />
+          {image}
+        </picture>
+      ) : image}
     </span>
   );
 }

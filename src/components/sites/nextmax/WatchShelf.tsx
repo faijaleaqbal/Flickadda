@@ -74,7 +74,6 @@ export function WatchShelf({ section, isFirst = false, note }: WatchShelfProps) 
               key={`${section.id}-${item.type}-${item.id}`}
               item={item}
               rank={section.ranked ? index + 1 : undefined}
-              loading={isFirst && index < 7 ? 'eager' : 'lazy'}
             />
           ))}
         </div>

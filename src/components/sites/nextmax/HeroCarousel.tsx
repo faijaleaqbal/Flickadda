@@ -15,6 +15,8 @@ export interface HomeHeroSlide {
   ratingLabel: string | null;
   watchHref: string;
   detailHref: string;
+  logoDimensions?: { width: number; height: number };
+  backdropWebpSrcSet?: string;
 }
 
 interface HeroCarouselProps {
@@ -32,12 +34,14 @@ function formatRuntime(minutes: number | null): string | null {
 function HeroTitle({
   title,
   logoPath,
+  logoDimensions,
   detailHref,
   isActive,
   eager,
 }: {
   title: string;
   logoPath: string | null;
+  logoDimensions?: HomeHeroSlide['logoDimensions'];
   detailHref: string;
   isActive: boolean;
   eager: boolean;
@@ -74,9 +78,15 @@ function HeroTitle({
           src={safeLogoUrl}
           alt=""
           aria-hidden="true"
+          width={logoDimensions?.width}
+          height={logoDimensions?.height}
+          style={logoDimensions && !logoReady ? {
+            width: logoDimensions.width,
+            aspectRatio: `${logoDimensions.width} / ${logoDimensions.height}`,
+          } : undefined}
           className={`home-hero-logo${logoReady ? '' : ' home-hero-logo-loading'}`}
           loading={eager ? 'eager' : 'lazy'}
-          fetchPriority={eager ? 'high' : undefined}
+          fetchPriority={eager ? 'auto' : 'low'}
           decoding="async"
           onLoad={(event) =>
             setLogoStatus(event.currentTarget.naturalWidth > 0 ? 'ready' : 'error')
@@ -159,7 +169,8 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
           className="hero-track"
           style={{ transform: `translate3d(-${safeIndex * 100}%, 0, 0)` }}
         >
-          {safeSlides.map(({ item, upcoming, dateLabel, ratingLabel, detailHref, watchHref }, index) => {
+          {safeSlides.map((slide, index) => {
+            const { item, upcoming, dateLabel, ratingLabel, detailHref, watchHref } = slide;
             const isHidden = index !== safeIndex;
             const eager = index === 0 || !isHidden;
             const runtimeLabel = upcoming ? null : formatRuntime(item.runtime);
@@ -182,6 +193,9 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   decorative
                   ratio="wide"
                   loading={eager ? 'eager' : 'lazy'}
+                  fetchPriority={index === 0 ? 'high' : isHidden ? 'low' : 'auto'}
+                  webpSrcSet={slide.backdropWebpSrcSet}
+                  sizes={slide.backdropWebpSrcSet ? '100vw' : undefined}
                 />
 
                 <div className="home-hero-inner">
@@ -198,6 +212,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       width={320}
                       height={480}
                       loading={eager ? 'eager' : 'lazy'}
+                      fetchPriority={eager ? 'auto' : 'low'}
                     />
                   </Link>
 
@@ -208,6 +223,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       key={`${slideKey}:${item.logoPath ?? ''}`}
                       title={item.title}
                       logoPath={item.logoPath}
+                      logoDimensions={slide.logoDimensions}
                       detailHref={detailHref}
                       isActive={!isHidden}
                       eager={eager}

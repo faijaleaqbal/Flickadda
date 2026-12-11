@@ -1183,6 +1183,7 @@ main {
   max-height: clamp(76px, 15vh, 168px);
   max-width: min(460px, 100%);
   width: auto;
+  height: auto;
   object-fit: contain;
   filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.72));
 }
