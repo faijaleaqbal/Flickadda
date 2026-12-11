@@ -192,11 +192,13 @@ export function ProfileProvider({
   initialKids,
   isGuestAccount = false,
   isAuthenticated = false,
+  accountReady = true,
 }: {
   children: React.ReactNode;
   initialKids: boolean;
   isGuestAccount?: boolean;
   isAuthenticated?: boolean;
+  accountReady?: boolean;
 }) {
   const authState: AuthState = isGuestAccount
     ? 'guest'
@@ -217,11 +219,12 @@ export function ProfileProvider({
       : SERVER_SNAPSHOT;
   }, [initialKids, isGuestAccount]);
 
-  const snapshot = useSyncExternalStore(
+  const rawSnapshot = useSyncExternalStore(
     subscribeStore,
     readClientSnapshot,
     () => serverSnapshot
   );
+  const snapshot = accountReady ? rawSnapshot : serverSnapshot;
 
   const [ambientColor, setAmbientColorState] = useState<string>('#7c3aed');
   const [modalTarget, setModalTarget] = useState<TitleModalTarget | null>(null);

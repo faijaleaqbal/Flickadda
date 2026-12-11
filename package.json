@@ -32,7 +32,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs --test scripts/provider-test.mjs scripts/live-movies-test.mjs scripts/catalogue-test.mjs",
+    "test": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs --test scripts/provider-test.mjs scripts/live-movies-test.mjs scripts/catalogue-test.mjs scripts/metadata-validation-test.mjs scripts/bulk-validation-test.mjs",
+    "validate:metadata": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs scripts/validate-metadata.mjs",
+    "validate:metadata:bulk": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs scripts/validate-bulk-catalogue.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {

@@ -112,6 +112,10 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
             ...item,
             posterPath: card.posterPath ?? item.posterPath,
             rating: card.rating ?? item.rating,
+            voteCount: card.voteCount || item.voteCount,
+            releaseDate: card.releaseDate || item.releaseDate,
+            status: card.status || item.status,
+            certification: card.certification || item.certification,
             year: card.year || item.year,
           };
         }),

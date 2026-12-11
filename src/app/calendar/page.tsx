@@ -124,7 +124,6 @@ export default function CalendarPage() {
                             {[
                               item.isAnime ? 'Anime' : item.type === 'tv' ? 'Series' : 'Film',
                               ...item.genres.slice(0, 2),
-                              item.certification || null,
                             ]
                               .filter(Boolean)
                               .join(' · ')}

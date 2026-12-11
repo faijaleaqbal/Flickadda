@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
-import { getCardDateLabel, getDisplayRating, formatVoteCount } from '@/lib/titleAvailability';
+import { getCardDateLabel } from '@/lib/titleAvailability';
 import { syncProfileCookies } from '@/lib/profileStorage';
 import { weightedRating } from '@/lib/ranking';
 import {
@@ -21,6 +21,7 @@ import { MediaImage } from './MediaImage';
 import { Pagination } from './Pagination';
 import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
+import { formatRatingLabel } from './ratingLabel';
 
 export type CatalogueCategory = 'movie' | 'tv' | 'anime';
 
@@ -80,26 +81,20 @@ export function PosterGridCard({
   item,
   badgeLabel,
   showWeighted = false,
+  loading = 'lazy',
 }: {
   item: MediaItem;
   badgeLabel?: string;
   showWeighted?: boolean;
+  loading?: 'lazy' | 'eager';
 }) {
   const badge = getBadgeLabel(item, badgeLabel);
-  const displayRating = getDisplayRating(item);
-  const weighted = showWeighted && displayRating !== null ? weightedRating(item) : null;
-  const dateLabel = getCardDateLabel(item);
-  const votesLabel = displayRating !== null ? formatVoteCount(item.voteCount) : '';
-  const ratingText =
-    weighted !== null
-      ? `Weighted ${weighted.toFixed(1)} (${displayRating!.toFixed(1)}${votesLabel ? ` · ${votesLabel}` : ''})`
-      : displayRating !== null
-        ? `${displayRating.toFixed(1)}${votesLabel ? ` (${votesLabel})` : ''}`
-        : null;
+  const ratingLabel = formatRatingLabel(item);
   const subParts = [
     badge,
-    dateLabel || null,
-    ratingText,
+    getCardDateLabel(item),
+    ratingLabel,
+    showWeighted && ratingLabel ? `Weighted ${weightedRating(item).toFixed(1)}` : null,
   ].filter(Boolean);
 
   return (
@@ -117,6 +112,7 @@ export function PosterGridCard({
           width={200}
           height={300}
           ratio="poster"
+          loading={loading}
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
@@ -266,12 +262,13 @@ export function CatalogueGridClient({
         />
       ) : (
         <div className="grid">
-          {paged.items.map((item) => (
+          {paged.items.map((item, index) => (
             <GridCard
               key={`${item.type}-${item.id}`}
               item={item}
               badgeLabel={meta.badge}
               showWeighted={activeSort === 'top'}
+              loading={index < 8 ? 'eager' : 'lazy'}
             />
           ))}
         </div>
@@ -343,8 +340,13 @@ export function KidsCatalogueClient({
         <section aria-labelledby="kids-movies-heading" className="kids-section">
           <h2 id="kids-movies-heading">Movies</h2>
           <div className="grid">
-            {movies.map((item) => (
-              <PosterGridCard key={`movie-${item.id}`} item={item} badgeLabel="FILM" />
+            {movies.map((item, index) => (
+              <PosterGridCard
+                key={`movie-${item.id}`}
+                item={item}
+                badgeLabel="FILM"
+                loading={index < 8 ? 'eager' : 'lazy'}
+              />
             ))}
           </div>
         </section>
@@ -354,8 +356,13 @@ export function KidsCatalogueClient({
         <section aria-labelledby="kids-shows-heading" className="kids-section">
           <h2 id="kids-shows-heading">Shows</h2>
           <div className="grid">
-            {shows.map((item) => (
-              <PosterGridCard key={`tv-${item.id}`} item={item} badgeLabel="SERIES" />
+            {shows.map((item, index) => (
+              <PosterGridCard
+                key={`tv-${item.id}`}
+                item={item}
+                badgeLabel="SERIES"
+                loading={movies.length === 0 && index < 8 ? 'eager' : 'lazy'}
+              />
             ))}
           </div>
         </section>

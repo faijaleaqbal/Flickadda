@@ -2109,6 +2109,10 @@ main {
   white-space: nowrap;
 }
 
+.cast-card .media-frame-img {
+  object-position: center 20%;
+}
+
 .rec-rail {
   display: flex;
   gap: 14px;
@@ -3185,12 +3189,13 @@ main {
   object-position: center 20%;
 }
 
-.media-frame[data-state="loading"] .media-frame-img {
-  opacity: 0;
-}
-
-.media-frame[data-state="loaded"] .media-frame-img {
-  opacity: 1;
+.media-fallback[data-placeholder="true"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
 }
 
 .media-fallback {

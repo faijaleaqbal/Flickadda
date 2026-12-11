@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { MediaItem } from '@/types/nextmax';
 import { computeEtag, etagMatches } from './serverCache';
+import { withCanonicalDisplayMetadata } from './titleAvailability';
 
 export interface CompactMediaCard {
   id: number;
@@ -10,6 +11,7 @@ export interface CompactMediaCard {
   releaseDate: string;
   rating: number | null;
   voteCount: number;
+  certification: string;
   status: string;
   posterPath: string | null;
   isAnime: boolean;
@@ -17,17 +19,19 @@ export interface CompactMediaCard {
 
 /** Projects a MediaItem down to the fields needed by cards, search grids, and saved-title lookups. */
 export function toCompactMediaCard(item: MediaItem): CompactMediaCard {
+  const canonical = withCanonicalDisplayMetadata(item);
   return {
-    id: item.id,
-    type: item.type,
-    title: item.title,
-    year: item.year,
-    releaseDate: item.releaseDate,
-    rating: item.rating,
-    voteCount: item.voteCount,
-    status: item.status,
-    posterPath: item.posterPath,
-    isAnime: item.isAnime,
+    id: canonical.id,
+    type: canonical.type,
+    title: canonical.title,
+    year: canonical.year,
+    releaseDate: canonical.releaseDate,
+    rating: canonical.rating,
+    voteCount: canonical.voteCount,
+    certification: canonical.certification,
+    status: canonical.status,
+    posterPath: canonical.posterPath,
+    isAnime: canonical.isAnime,
   };
 }
 

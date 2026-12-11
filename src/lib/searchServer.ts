@@ -1,12 +1,11 @@
 import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import type { CatalogueFilter } from '@/lib/classification';
 import { searchProviderTitles } from '@/lib/movieCatalogue.server';
+import { isCataloguePublished } from '@/lib/catalogueFilters';
 import { searchCatalogue, type SearchResult } from '@/lib/search';
 import type { MediaItem } from '@/types/nextmax';
 
-const LOCAL_BY_KEY = new Map<string, MediaItem>(
-  ALL_MEDIA_ITEMS.map((item) => [`${item.type}:${item.id}`, item])
-);
+const PUBLIC_LOCAL_ITEMS = ALL_MEDIA_ITEMS.filter(isCataloguePublished);
 
 export async function executeSearch(
   query: string,
@@ -25,26 +24,24 @@ export async function executeSearch(
     (kind) => type === 'all' || type === kind
   );
   const live =
-    kidsOnly || trimmed.length < 2
+    kidsOnly || type === 'kids' || trimmed.length < 2
       ? []
       : (await Promise.all(types.map((kind) => searchProviderTitles(kind, trimmed)))).flat();
 
   if (live.length === 0) {
-    return searchCatalogue(ALL_MEDIA_ITEMS, trimmed, { type, kidsOnly, limit });
+    return searchCatalogue(PUBLIC_LOCAL_ITEMS, trimmed, { type, kidsOnly, limit });
   }
 
-  const seenKeys = new Set<string>();
-  const mergedLive: MediaItem[] = [];
+  // Provider cards have already reconciled identity and merged trusted local fields.
+  const mergedLive = new Map<string, MediaItem>();
   for (const item of live) {
     const key = `${item.type}:${item.id}`;
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    mergedLive.push(LOCAL_BY_KEY.get(key) ?? item);
+    if (isCataloguePublished(item) && !mergedLive.has(key)) mergedLive.set(key, item);
   }
 
   const pool = [
-    ...mergedLive,
-    ...ALL_MEDIA_ITEMS.filter((item) => !seenKeys.has(`${item.type}:${item.id}`)),
+    ...mergedLive.values(),
+    ...PUBLIC_LOCAL_ITEMS.filter((item) => !mergedLive.has(`${item.type}:${item.id}`)),
   ];
   return searchCatalogue(pool, trimmed, { type, kidsOnly, limit });
 }

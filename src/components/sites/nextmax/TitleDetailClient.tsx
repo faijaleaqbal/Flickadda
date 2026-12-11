@@ -5,8 +5,6 @@ import { useEffect, useState } from 'react';
 import type { RecommendationItem, TitleDetail } from '@/types/nextmax';
 import {
   formatReleaseDate,
-  formatVoteCount,
-  getDisplayRating,
   getReleaseLabel,
   isUpcomingItem,
 } from '@/lib/titleAvailability';
@@ -19,6 +17,7 @@ import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
+import { formatRatingLabel } from './ratingLabel';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
@@ -37,6 +36,16 @@ function formatRuntime(minutes: number | null | undefined): string | null {
 function formatDateLabel(dateStr: string | undefined): string {
   if (!dateStr) return '';
   return formatReleaseDate(dateStr) || dateStr;
+}
+
+type CastEntry = TitleDetail['cast'][number] & {
+  profileUrl?: string | null;
+  image?: string | null;
+};
+
+function resolveCastHeadshot(member: CastEntry): string | null {
+  const candidate = member.profilePath ?? member.profileUrl ?? member.image ?? null;
+  return isSafeImageUrl(candidate) ? candidate : null;
 }
 
 function RecommendationRail({ items }: { items: RecommendationItem[] }) {
@@ -94,11 +103,13 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
   const heroBg = detail.backdropPath || detail.posterPath;
   const upcoming = isUpcomingItem(detail);
-  const runtimeLabel = upcoming ? 'Runtime TBA' : formatRuntime(detail.runtime);
-  const displayRating = getDisplayRating(detail);
-  const rawReleaseStatus = getReleaseLabel(detail);
+  const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
+  const unreleased = upcoming || inProduction;
+  const runtimeLabel = unreleased ? null : formatRuntime(detail.runtime);
+  const ratingLabel = unreleased ? null : formatRatingLabel(detail);
+  const hasOverview = Boolean(detail.overview || ratingLabel);
+  const rawReleaseStatus = inProduction ? 'In Production' : getReleaseLabel(detail);
   const releaseStatus = detail.type === 'tv' && rawReleaseStatus === 'Released' ? '' : rawReleaseStatus;
-  const voteCountLabel = formatVoteCount(detail.voteCount);
   const countryCode = countryForItem(detail);
   const savedListCount = getTitleListCount(detail.id, detail.type);
   const liked = isLiked(detail.id, detail.type);
@@ -109,7 +120,10 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const safeLogoUrl = showLogo ? detail.logoPath ?? undefined : undefined;
   const showLogoReady = showLogo && logoReady;
 
-  const hasRealEpisodes = detail.type === 'tv' && detail.seasons.some((s) => hasRealEpisodeMetadata(s.episodes));
+  const hasRealEpisodes =
+    detail.type === 'tv' &&
+    !inProduction &&
+    detail.seasons.some((s) => hasRealEpisodeMetadata(s.episodes));
   const episodeCount = hasRealEpisodes
     ? detail.seasons.reduce((sum, season) => sum + season.episodes.length, 0)
     : 0;
@@ -148,16 +162,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     releaseStatus ? { term: 'Status', value: releaseStatus } : null,
     releaseDate ? { term: 'Release date', value: releaseDate } : null,
     runtimeLabel ? { term: 'Runtime', value: runtimeLabel } : null,
-    !upcoming && detail.certification ? { term: 'Age rating', value: detail.certification } : null,
+    !unreleased && detail.certification ? { term: 'Age rating', value: detail.certification } : null,
     detail.genres.length > 0 ? { term: 'Genres', value: detail.genres.join(', ') } : null,
-    displayRating !== null
-      ? {
-          term: 'Score',
-          value: voteCountLabel
-            ? `${displayRating.toFixed(1)} / 10 · ${voteCountLabel}`
-            : `${displayRating.toFixed(1)} / 10`,
-        }
-      : null,
+    ratingLabel ? { term: 'Score', value: ratingLabel } : null,
     detail.type === 'tv' && seasonCount > 0
       ? { term: 'Seasons', value: String(seasonCount) }
       : null,
@@ -216,14 +223,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </h1>
 
               <div className="home-hero-meta">
-                {displayRating !== null && (
-                  <span>
-                    ★ {displayRating.toFixed(1)}
-                    {voteCountLabel ? ` · ${voteCountLabel}` : ''}
-                  </span>
-                )}
+                {ratingLabel && <span>{ratingLabel}</span>}
                 <AvailabilityBadge item={detail} />
-                {!upcoming && detail.certification && (
+                {!unreleased && detail.certification && (
                   <b className="home-hero-cert">{detail.certification}</b>
                 )}
                 {detail.year > 0 && <span>{detail.year}</span>}
@@ -243,8 +245,8 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
             )}
 
             <div className="title-dialog-actions">
-              {upcoming ? (
-                <span className="dialog-pill">Upcoming</span>
+              {unreleased ? (
+                <span className="dialog-pill">{inProduction ? 'In Production' : 'Upcoming'}</span>
               ) : (
                 <Link href={watchPath(detail.status === LIVE_MOVIE_STATUS ? detail : { type: detail.type, id: detail.id })} className="hero-play">
                   <PlayArrowIcon size={20} />
@@ -255,7 +257,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                   </span>
                 </Link>
               )}
-              {!upcoming && detail.sourceUnavailable && <span className="dialog-pill" role="status">Source unavailable</span>}
+              {!unreleased && detail.sourceUnavailable && <span className="dialog-pill" role="status">Source unavailable</span>}
 
               {authState === 'signed-out' ? (
                 <Link href="/login" className="dialog-pill">
@@ -364,7 +366,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
         </section>
 
         <nav className="title-detail-tabs" aria-label="Title sections">
-          <a href="#overview">Overview</a>
+          {hasOverview && <a href="#overview">Overview</a>}
           {detail.cast.length > 0 && <a href="#cast">Cast</a>}
           {hasRealEpisodes && <a href="#episodes">Episodes</a>}
           {detail.recommendations.length > 0 && <a href="#similar">More like this</a>}
@@ -379,6 +381,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 label={detail.title}
                 width={320}
                 height={480}
+                loading="eager"
               />
               <AvailabilityBadge item={detail} className="availability-badge-card" />
             </div>
@@ -397,54 +400,50 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
           </aside>
 
           <div className="title-detail-main">
-            <section id="overview" className="title-detail-section">
-              <h2>Overview</h2>
-              <p className="detail-overview">
-                {detail.overview || 'Synopsis coming soon.'}
-              </p>
-
-              {displayRating !== null && (
-                <div className="rating-box">
-                  <strong>
-                    {displayRating.toFixed(1)} <span>/10</span>
-                  </strong>
-                  <small>
-                    {voteCountLabel
-                      ? `Catalogue rating · ${voteCountLabel}`
-                      : 'Catalogue rating'}
-                  </small>
-                </div>
-              )}
-            </section>
+            {hasOverview && (
+              <section id="overview" className="title-detail-section">
+                <h2>Overview</h2>
+                {detail.overview && <p className="detail-overview">{detail.overview}</p>}
+                {ratingLabel && (
+                  <div className="rating-box">
+                    <strong>{ratingLabel}</strong>
+                    <small>Catalogue rating</small>
+                  </div>
+                )}
+              </section>
+            )}
 
             {detail.cast.length > 0 && (
               <section id="cast" className="title-detail-section">
                 <h2>Cast</h2>
                 <div className="cast-grid">
-                  {detail.cast.map((member) => (
-                    <div key={member.id} className="cast-card">
-                      {member.profilePath ? (
-                        <MediaImage
-                          src={member.profilePath}
-                          alt={member.name}
-                          label={member.name}
-                          width={52}
-                          height={52}
-                          ratio="square"
-                        />
-                      ) : (
-                        <div className="cast-placeholder" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-                            <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
-                          </svg>
+                  {detail.cast.map((member) => {
+                    const headshot = resolveCastHeadshot(member);
+                    return (
+                      <div key={member.id} className="cast-card">
+                        {headshot ? (
+                          <MediaImage
+                            src={headshot}
+                            alt={member.name}
+                            label={member.name}
+                            width={52}
+                            height={52}
+                            ratio="square"
+                          />
+                        ) : (
+                          <div className="cast-placeholder" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                              <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
+                            </svg>
+                          </div>
+                        )}
+                        <div className="cast-card-text">
+                          <strong>{member.name}</strong>
+                          <span>{member.character}</span>
                         </div>
-                      )}
-                      <div className="cast-card-text">
-                        <strong>{member.name}</strong>
-                        <span>{member.character}</span>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -484,7 +483,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                     </p>
                   )}
                   {currentSeason.episodes.map((ep) => {
-                    const epRuntime = ep.runtime ?? detail.runtime ?? null;
+                    const epRuntime = typeof ep.runtime === 'number' && ep.runtime > 0 ? ep.runtime : null;
                     return (
                       <Link
                         key={ep.id}

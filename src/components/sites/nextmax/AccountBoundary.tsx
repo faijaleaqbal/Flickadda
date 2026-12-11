@@ -41,9 +41,13 @@ export function AccountBoundary({
       </main>
     );
   }
-  if (!ready) return <main className="profile-entry" role="status">Loading your profile…</main>;
   return (
-    <ProfileProvider initialKids={initialKids} isGuestAccount={isGuest} isAuthenticated={true}>
+    <ProfileProvider
+      initialKids={initialKids}
+      isGuestAccount={isGuest}
+      isAuthenticated={true}
+      accountReady={ready}
+    >
       {children}
     </ProfileProvider>
   );

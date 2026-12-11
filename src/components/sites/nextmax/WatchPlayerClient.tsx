@@ -14,7 +14,8 @@ import {
   type BlockedStreamRule,
   type StreamProviderId,
 } from '@/data/providers';
-import { isUpcomingMovie } from '@/lib/titleAvailability';
+import { formatReleaseDate, isUpcomingItem } from '@/lib/titleAvailability';
+import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { titlePath, watchPath } from '@/lib/slug';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import type { TitleDetail } from '@/types/nextmax';
@@ -175,7 +176,14 @@ function WatchSession({
   const savedProvider = useSyncExternalStore(noopSubscribe, readSavedProviderPreference, () => null);
   const [manualProviderId, setManualProviderId] = useState<StreamProviderId | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const isUpcoming = isUpcomingMovie(detail);
+  const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
+  const isUpcoming = isUpcomingItem(detail) || inProduction;
+  const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
+  const currentSeason =
+    detail.type === 'tv'
+      ? seasons.find((s) => s.seasonNumber === season) ?? seasons[0]
+      : undefined;
+  const currentEpisode = currentSeason?.episodes?.find((ep) => ep.episodeNumber === episode);
 
   useEffect(() => {
     if (!profileReady || isKids || isUpcoming || !available) return;
@@ -189,7 +197,10 @@ function WatchSession({
       detail.type === 'tv' ? episode : undefined
     );
     if (!existing || existing.progressRatio <= 0.01) {
-      const durationSeconds = (detail.runtime && detail.runtime > 0 ? detail.runtime : 60) * 60;
+      const epOrSeriesRuntime =
+        (currentEpisode?.runtime && currentEpisode.runtime > 0 ? currentEpisode.runtime : null) ??
+        (detail.runtime && detail.runtime > 0 ? detail.runtime : null);
+      const durationSeconds = (epOrSeriesRuntime ?? 60) * 60;
       recordProgress({
         id: detail.id,
         type: detail.type,
@@ -210,6 +221,7 @@ function WatchSession({
     detail.id,
     detail.title,
     detail.runtime,
+    currentEpisode?.runtime,
     season,
     episode,
     getProgressForTitle,
@@ -231,11 +243,10 @@ function WatchSession({
     ? buildAllowedProviderEmbedUrl(selectedProvider, streamTarget, blockedRules)
     : null;
   const hasUsableSource = available && Boolean(selectedProvider && externalEmbedUrl);
-  const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
-  const currentSeason =
-    detail.type === 'tv'
-      ? seasons.find((s) => s.seasonNumber === season) ?? seasons[0]
-      : undefined;
+  const hasRealEpisodes =
+    detail.type === 'tv' &&
+    !inProduction &&
+    Boolean(currentSeason && Array.isArray(currentSeason.episodes) && hasRealEpisodeMetadata(currentSeason.episodes));
 
   useEffect(() => {
     setAmbientColor(detail.ambientColor || '#7c3aed');
@@ -262,7 +273,11 @@ function WatchSession({
             <p className="watch-disclosure">External players and their ads are not available in Kids profiles.</p>
           ) : isUpcoming ? (
             <div className="watch-unavailable">
-              <p>This title is marked as upcoming. No player is available yet.</p>
+              <p>
+                {inProduction
+                  ? 'This title is currently in production. No player is available yet.'
+                  : 'This title is marked as upcoming. No player is available yet.'}
+              </p>
               <Link href={titlePath(detail.type, detail.id, detail.title)} className="btn btn-ghost">View title details</Link>
             </div>
           ) : !hasUsableSource || !selectedProvider || !externalEmbedUrl ? (
@@ -315,7 +330,7 @@ function WatchSession({
             </>
           )}
 
-          {detail.type === 'tv' && seasons.length > 0 && (
+          {detail.type === 'tv' && hasRealEpisodes && seasons.length > 0 && (
             <nav className="season-tabs" aria-label="Seasons">
               {seasons.map((s) => (
                 <Link
@@ -333,12 +348,14 @@ function WatchSession({
             </nav>
           )}
 
-          {detail.type === 'tv' && currentSeason && Array.isArray(currentSeason.episodes) && (
+          {detail.type === 'tv' && hasRealEpisodes && currentSeason && (
             <>
               <h2>Episodes</h2>
               <div className="episode-list">
                 {currentSeason.episodes.map((ep) => {
                   const isCurrent = ep.episodeNumber === episode;
+                  const epRuntime = typeof ep.runtime === 'number' && ep.runtime > 0 ? ep.runtime : null;
+                  const airDateLabel = ep.airDate ? formatReleaseDate(ep.airDate) || ep.airDate : null;
                   return (
                     <Link
                       prefetch={false}
@@ -353,10 +370,13 @@ function WatchSession({
                         <strong>
                           {ep.episodeNumber}. {ep.name}
                         </strong>
-                        <p>
-                          {ep.airDate ? `${ep.airDate} · ` : ''}
-                          {ep.overview}
-                        </p>
+                        {(airDateLabel || epRuntime || ep.overview) && (
+                          <p>
+                            {[airDateLabel, epRuntime ? `${epRuntime} min` : null, ep.overview || null]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
                       </div>
                       {isCurrent && (
                         <span className="episode-now-playing">Selected</span>
