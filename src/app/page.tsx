@@ -37,6 +37,9 @@ export default async function HomePage() {
       ratingLabel: formatRatingLabel(item, today),
       watchHref: slide.watchHref,
       detailHref: titlePath(item.type, item.id, item.title),
+      logoDimensions: item.logoPath === slide.logoPath ? slide.logoDimensions : undefined,
+      backdropWebpSrcSet:
+        item.backdropPath === slide.backdropPath ? slide.backdropWebpSrcSet : undefined,
     }];
   });
 

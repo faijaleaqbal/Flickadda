@@ -98,7 +98,7 @@ export function HomeCatalogue({
             </div>
             <div className="grid">
               {latestItems.map((item) => (
-                <PosterGridCard key={`${item.type}-${item.id}`} item={item} loading="eager" />
+                <PosterGridCard key={`${item.type}-${item.id}`} item={item} />
               ))}
             </div>
           </section>

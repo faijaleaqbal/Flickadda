@@ -1,6 +1,9 @@
 import type { HeroSlide } from '@/types/nextmax';
 
-export const HERO_SLIDES: HeroSlide[] = [
+export const HERO_SLIDES: (HeroSlide & {
+  logoDimensions: { width: number; height: number };
+  backdropWebpSrcSet?: string;
+})[] = [
   {
     id: 1003596,
     type: 'movie',
@@ -15,7 +18,9 @@ export const HERO_SLIDES: HeroSlide[] = [
     mediaLabel: 'Film',
     posterPath: '/assets/media/posters/jzPwsojjFStf5lR5Nm07w2hH56G.jpg',
     backdropPath: '/assets/media/backdrops/rObL4of4eFA8yWaN9pRFo9aOVNi.jpg',
+    backdropWebpSrcSet: '/assets/media/backdrops/rObL4of4eFA8yWaN9pRFo9aOVNi-800.webp 800w, /assets/media/backdrops/rObL4of4eFA8yWaN9pRFo9aOVNi.webp 1280w',
     logoPath: '/assets/media/logos/ggTGX5lMwzoSbm2WmlAFBK0EQdO.png',
+    logoDimensions: { width: 499, height: 199 },
     ambientColor: '#354932',
     watchHref: '/watch/movie/1003596',
     detailHref: '/title/movie/1003596',
@@ -35,6 +40,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     posterPath: '/assets/media/posters/9l1NuFjel2j89hiuiJbsxfblqjy.jpg',
     backdropPath: '/assets/media/backdrops/egKlexikp6Gty2xgd7TacPnS3oF.jpg',
     logoPath: '/assets/media/logos/z2BW35kSA4QZrqs2LO5UpADoUWM.png',
+    logoDimensions: { width: 500, height: 93 },
     ambientColor: '#7c3aed',
     watchHref: '/watch/movie/1400940',
     detailHref: '/title/movie/1400940',
@@ -54,6 +60,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     posterPath: '/assets/media/posters/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg',
     backdropPath: '/assets/media/backdrops/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg',
     logoPath: '/assets/media/logos/oMAcqZReIpMm5SIH02bNuIdyIU0.png',
+    logoDimensions: { width: 498, height: 108 },
     ambientColor: '#8b5cf6',
     watchHref: '/watch/movie/1170608',
     detailHref: '/title/movie/1170608',
@@ -73,6 +80,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     posterPath: '/assets/media/posters/s5nq2q5tB9N0nUYsZE9LR1BuQw6.jpg',
     backdropPath: '/assets/media/backdrops/7SGz2lSS2JC2vIsoyfjX9ubYntD.jpg',
     logoPath: '/assets/media/logos/cxNapqIxbpCRssRJckLb9YnQ4LA.png',
+    logoDimensions: { width: 499, height: 261 },
     ambientColor: '#3b82f6',
     watchHref: '/watch/movie/1137888',
     detailHref: '/title/movie/1137888',
@@ -92,6 +100,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     posterPath: '/assets/media/posters/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg',
     backdropPath: '/assets/media/backdrops/c7btGYblBnfAaw713WvFM0Kimc7.jpg',
     logoPath: '/assets/media/logos/kX6ZX4GL7km04332caiOVapR2lb.png',
+    logoDimensions: { width: 500, height: 151 },
     ambientColor: '#0ea5e9',
     watchHref: '/watch/movie/1368337',
     detailHref: '/title/movie/1368337',
@@ -111,6 +120,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     posterPath: '/assets/media/posters/snFM00mpNAfUzUtkdEW0uDEvXA0.jpg',
     backdropPath: '/assets/media/backdrops/sl5NJ1vtyhP9Vr88bB4blULsJYp.jpg',
     logoPath: '/assets/media/logos/g9MoyXHtNgaR1UC2MoztL80iZl3.png',
+    logoDimensions: { width: 500, height: 70 },
     ambientColor: '#7c3aed',
     watchHref: '/watch/movie/791523',
     detailHref: '/title/movie/791523',
