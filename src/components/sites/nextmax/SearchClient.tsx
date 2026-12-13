@@ -36,8 +36,6 @@ const SEARCH_TABS: Array<{ value: SearchTab; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'movie', label: 'Movies' },
   { value: 'tv', label: 'Shows' },
-  { value: 'anime', label: 'Anime' },
-  { value: 'kids', label: 'Kids' },
 ];
 
 const MAX_SUGGESTIONS = 6;
@@ -79,7 +77,7 @@ export function SearchClient({
   const listboxId = useId();
 
   const urlQuery = (searchParams.get('q') ?? '').slice(0, 100);
-  const trimmedQuery = urlQuery.trim();
+  const urlTrimmedQuery = urlQuery.trim();
   const activeType = parseSearchType(searchParams.get('type') ?? '');
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const page = parseSearchPage(searchParams.get('page') ?? '1');
@@ -90,6 +88,17 @@ export function SearchClient({
     setDraftState({ forQuery: urlQuery, value });
     setActiveSuggestion(-1);
   };
+
+  /**
+   * Right after a submit the URL query string can lag behind the keystroke that
+   * triggered it, which used to leave the page on "Find something to watch"
+   * for a few seconds. The submitted text stands in for the URL query until the
+   * router catches up (and drops out as soon as the draft is edited again).
+   */
+  const [submittedQuery, setSubmittedQuery] = useState('');
+  const pendingQuery =
+    submittedQuery && submittedQuery === draft.trim() ? submittedQuery : '';
+  const trimmedQuery = urlTrimmedQuery || pendingQuery;
 
   const [focused, setFocused] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
@@ -178,8 +187,10 @@ export function SearchClient({
   }, []);
 
   const submit = (value: string) => {
+    const clean = value.trim();
     setFocused(false);
-    router.push(buildSearchHref(value, activeType, filters));
+    setSubmittedQuery(clean);
+    router.push(buildSearchHref(clean, activeType, filters));
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {

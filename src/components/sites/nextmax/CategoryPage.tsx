@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getCataloguePage, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { loadFullLibrary, loadLatestLibrary } from '@/lib/movieCatalogue.server';
 import {
@@ -31,8 +31,6 @@ function libraryPage(value: unknown) {
 const categories = {
   movies: ['movie', 'Movies', 'Browse recently added movies and explore popular, trending and top-rated films.'],
   shows: ['tv', 'TV Shows', 'Explore TV shows, browse popular and top-rated series, and find seasons and episodes.'],
-  anime: ['anime', 'Anime', 'Discover Japanese animated films and series, with shared classification across browse and search.'],
-  kids: ['kids', 'Kids Movies & Shows', 'Browse a curated allowlist with certification and family-safe genre checks. Unknown and unrated titles are excluded.'],
 } as const;
 
 const SORT_OPTIONS: SortOption[] = [
@@ -43,13 +41,9 @@ const SORT_OPTIONS: SortOption[] = [
   { value: 'top', label: 'TOP RATED' },
 ];
 
-const CURATED_SORT_OPTIONS = SORT_OPTIONS.filter(({ value }) => value !== 'library');
-
 const SORTS_BY_CATEGORY: Record<CatalogueCategory, SortOption[]> = {
   movie: SORT_OPTIONS,
   tv: SORT_OPTIONS,
-  anime: CURATED_SORT_OPTIONS,
-  kids: CURATED_SORT_OPTIONS,
 };
 
 type Category = keyof typeof categories;
@@ -118,10 +112,21 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
 
   const sorts = SORTS_BY_CATEGORY[kind];
   const defaultSort: ListingSort = 'latest';
+  // An unrecognised ?sort= value must land on the default view, not silently
+  // relabel curated data with a "Latest additions" heading.
+  if (sort && !sorts.some(({ value }) => value === sort)) {
+    redirect('/' + category);
+  }
   const activeSort = sorts.find(({ value }) => value === sort)?.value ?? defaultSort;
   const providerView = live !== undefined;
-  const basePool = providerView ? [] : getCataloguePool({ category: kind, sort: 'popular' });
-  const options = collectFilterOptions(basePool);
+  // Filter option counts come from the pool the page actually lists, so the
+  // per-country counts always sum to the total shown for the active sort.
+  const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
+  const sortedPool = providerView
+    ? []
+    : getCataloguePool({ category: kind, sort: catalogueSort });
+  const publishedPool = providerView ? [] : filterItems(sortedPool, EMPTY_FILTERS);
+  const options = collectFilterOptions(publishedPool);
   const publishedMoviePool = kind === 'movie'
     ? filterItems(getCataloguePool({ category: 'movie', sort: 'popular' }), EMPTY_FILTERS)
     : [];
@@ -130,11 +135,10 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
     label: languageLabel(code),
     count: publishedMoviePool.filter((item) => item.originalLanguage.toLowerCase() === code).length,
   })).filter((entry) => entry.count > 0);
-  const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
   const paged = providerView
     ? live ?? { items: [], page, totalPages: 1, totalItems: null }
     : paginate(
-        filterItems(getCataloguePool({ category: kind, sort: catalogueSort }), filters),
+        filterItems(sortedPool, filters),
         page,
         PAGE_SIZE
       );

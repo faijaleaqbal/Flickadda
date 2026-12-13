@@ -12,8 +12,6 @@ const NAV_ITEMS = [
   { href: '/', label: 'HOME' },
   { href: '/movies', label: 'MOVIES' },
   { href: '/shows', label: 'SHOWS' },
-  { href: '/anime', label: 'ANIME' },
-  { href: '/kids', label: 'KIDS' },
   { href: '/my-list', label: 'MY LIST' },
   { href: '/search', label: 'SEARCH' },
 ] as const;

@@ -188,14 +188,6 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
         </button>
       </form>
 
-      {(clientId || allowGuest) && <div className="login-divider" aria-hidden="true">
-        <span>or</span>
-      </div>}
-
-      {clientId && <div className="login-google-wrap">
-        <GoogleLogin clientId={clientId} next={safeNext} />
-      </div>}
-
       {allowGuest && <button
         type="button"
         className="btn btn-ghost login-guest-btn"
@@ -204,6 +196,14 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
       >
         {busy === 'guest' ? 'Opening guest session…' : 'Continue as Guest'}
       </button>}
+
+      {(clientId || allowGuest) && <div className="login-divider" aria-hidden="true">
+        <span>or</span>
+      </div>}
+
+      {clientId && <div className="login-google-wrap">
+        <GoogleLogin clientId={clientId} next={safeNext} />
+      </div>}
       </div>
     </section>
   );

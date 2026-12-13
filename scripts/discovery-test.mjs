@@ -5,13 +5,13 @@ import { EMPTY_FILTERS } from '../src/lib/catalogueFilters.ts';
 import { normalizeLiveMovieDetail } from '../src/lib/liveMovies.ts';
 import { buildManualProgressInput } from '../src/lib/watchProgress.ts';
 
-test('search supports Anime and Kids tabs through the shared classifier', () => {
-  const anime = searchCatalogue('Doraemon', { type: 'anime' });
-  assert.ok(anime.items.some((item) => item.id === 65733));
+test('search exposes only All, Movies and Shows tabs after the Anime/Kids removal', () => {
+  const shows = searchCatalogue('Doraemon', { type: 'tv' });
+  assert.ok(shows.items.some((item) => item.id === 65733));
 
-  const kids = searchCatalogue('Doraemon', { type: 'kids' });
-  assert.ok(kids.items.some((item) => item.id === 65733));
-
+  // Retired categories are not filters any more: nothing matches them.
+  assert.equal(searchCatalogue('Doraemon', { type: 'anime' }).total, 0);
+  assert.equal(searchCatalogue('Doraemon', { type: 'kids' }).total, 0);
   assert.equal(searchCatalogue('WWE Raw', { type: 'kids' }).total, 0);
 });
 
@@ -81,7 +81,10 @@ test('manual watch progress uses only viewer-supplied minutes and real runtime',
   assert.equal(clamped.positionSeconds, clamped.durationSeconds);
 });
 
-test('catalogue keeps a useful set of anime films and general TV does not include anime', () => {
-  const animeFilms = ALL_MEDIA_ITEMS.filter((item) => item.type === 'movie' && item.originalLanguage === 'ja' && item.genres.includes('Animation'));
-  assert.ok(animeFilms.length >= 20);
+test('catalogue keeps Japanese animation as ordinary Movies and Shows', () => {
+  const animated = ALL_MEDIA_ITEMS.filter(
+    (item) => item.type === 'movie' && item.originalLanguage === 'ja' && item.genres.includes('Animation')
+  );
+  assert.ok(animated.length >= 20);
+  assert.ok(animated.every((item) => !('anime' in item)));
 });

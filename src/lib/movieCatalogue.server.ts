@@ -37,7 +37,7 @@ const MAX_JSON_BYTES = 2_000_000;
 const MAX_INDEX_BYTES = 5_000_000;
 const UPSTREAM_TIMEOUT_MS = 5000;
 const SYNOPSIS_TIMEOUT_MS = 3000;
-const SEARCH_TIMEOUT_MS = 2500;
+const SEARCH_TIMEOUT_MS = 5000;
 const LATEST_INFO_TIMEOUT_MS = 2500;
 const LATEST_INFO_CONCURRENCY = 12;
 const LATEST_LIBRARY_PAGE_SIZE = 10;
@@ -112,11 +112,76 @@ async function fetchJson(
   );
 }
 
+/**
+ * Cinemeta sits behind an edge that intermittently 307s between
+ * v3-cinemeta.strem.io and cinemeta-live.strem.io, so these requests follow
+ * redirects while still validating that the body is JSON.
+ */
+async function fetchCinemeta(
+  url: string,
+  timeoutMs = SYNOPSIS_TIMEOUT_MS
+): Promise<Record<string, unknown> | null> {
+  return jsonCache.getOrLoad(`cinemeta:${url}`, async () => {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(timeoutMs),
+        next: { revalidate: 300 },
+      });
+      if (!response.ok) return null;
+      if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) return null;
+      const raw = await response.text();
+      if (raw.length > MAX_JSON_BYTES) return null;
+      const value: unknown = JSON.parse(raw);
+      return value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
 const fetchInfo = cache((type: MediaType, id: number, timeoutMs = UPSTREAM_TIMEOUT_MS) =>
   fetchJson(origin + `/info/${type}/${id}.json`, timeoutMs));
 
 function consistentProviderItem(item: MediaItem, local = getMediaItem(item.type, item.id)) {
   return !hasKnownIdentityConflict(item) && (!local || sameCatalogueIdentity(local, item));
+}
+
+/**
+ * Fills the gaps the provider leaves (it ships no synopsis, genres, runtime or
+ * rating) using the Cinemeta record for the same IMDb id. Identity is verified
+ * by TMDB id, so a mismatched Cinemeta entry is ignored rather than merged.
+ */
+async function enrichFromCinemeta(item: MediaItem, type: MediaType): Promise<MediaItem> {
+  if (!item.imdbId || !/^tt\d{5,12}$/.test(item.imdbId)) return item;
+  const kind = type === 'movie' ? 'movie' : 'series';
+  const data = await fetchCinemeta(
+    `https://v3-cinemeta.strem.io/meta/${kind}/${item.imdbId}.json`
+  );
+  const meta = data?.meta;
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return item;
+  const moviedbId = (meta as Record<string, unknown>).moviedb_id;
+  if (moviedbId !== undefined && moviedbId !== null && Number(moviedbId) !== item.id) return item;
+
+  const record = meta as Record<string, unknown>;
+  const next: MediaItem = { ...item };
+  const description = typeof record.description === 'string' ? record.description.trim() : '';
+  if (!next.overview && description && isCleanEnglishOverview(description)) {
+    next.overview = description;
+  }
+  if (next.genres.length === 0) {
+    const rawGenres = Array.isArray(record.genres) ? record.genres : Array.isArray(record.genre) ? record.genre : [];
+    next.genres = canonicalGenreList(rawGenres.filter((g): g is string => typeof g === 'string'));
+  }
+  if (next.runtime === null) next.runtime = parseRuntimeMinutes(record.runtime);
+  if (next.rating === null) {
+    const rating = Number(record.imdbRating);
+    if (Number.isFinite(rating) && rating > 0) next.rating = rating;
+  }
+  return next;
 }
 
 function mergeCardMetadata<T extends MediaItem>(local: T, live: MediaItem): T {
@@ -137,21 +202,29 @@ function displayProviderCard(item: MediaItem, local = getMediaItem(item.type, it
 
 function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDetail {
   const detail = local ? mergeCardMetadata(local, live) : { ...live, title: officialDisplayTitle(live) };
-  if (local && live.seasons.length > 0 && detail.seasons.length === 0) {
-    detail.seasons = live.seasons;
-  } else if (local && live.seasons.length > 0) {
-    detail.seasons = live.seasons.map((season) => {
-      const saved = local.seasons.find((s) => s.seasonNumber === season.seasonNumber);
-      if (saved && hasRealEpisodeMetadata(saved.episodes)) {
-        return saved;
+  if (local && live.seasons.length > 0) {
+    const localIsReal = local.seasons.some((season) => hasRealEpisodeMetadata(season.episodes));
+    if (!localIsReal || detail.seasons.length === 0) {
+      detail.seasons = live.seasons;
+    } else {
+      // Local seasons win: they carry the real episode names and runtimes. Any
+      // season the provider knows about but the catalogue does not is appended
+      // so the stated counts, the season tabs and the episode lists agree.
+      const known = new Set(detail.seasons.map((season) => season.seasonNumber));
+      const extra = live.seasons.filter((season) => !known.has(season.seasonNumber));
+      if (extra.length > 0) {
+        detail.seasons = [...detail.seasons, ...extra].sort(
+          (a, b) => a.seasonNumber - b.seasonNumber
+        );
       }
-      const byEpisode = new Map(saved?.episodes.map((ep) => [ep.episodeNumber, ep]));
-      return {
-        ...season,
-        name: saved?.name || season.name,
-        episodes: season.episodes.map((ep) => byEpisode.get(ep.episodeNumber) ?? ep),
-      };
-    });
+    }
+  }
+  if (detail.seasons.length > 0) {
+    detail.numberOfSeasons = detail.seasons.length;
+    detail.numberOfEpisodes = detail.seasons.reduce(
+      (sum, season) => sum + season.episodes.length,
+      0
+    );
   }
   return withCanonicalDisplayMetadata(detail);
 }
@@ -459,7 +532,9 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     const detail = mergeTitle(local, live);
     if (includeSynopsis && typeof row.imdb_id === 'string' && /^tt\d{5,12}$/.test(row.imdb_id)) {
       const kind = type === 'movie' ? 'movie' : 'series';
-      const data = await fetchJson(`https://v3-cinemeta.strem.io/meta/${kind}/${row.imdb_id}.json`, SYNOPSIS_TIMEOUT_MS);
+      // Cinemeta moved to this host and the old v3 host now 307-redirects,
+      // which the no-redirect fetch below treats as a hard failure.
+      const data = await fetchCinemeta(`https://v3-cinemeta.strem.io/meta/${kind}/${row.imdb_id}.json`);
       const meta = data?.meta;
       if (
         meta &&
@@ -485,7 +560,7 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
   const result = await providerSearchCache.getOrLoad(`${type}:${clean.toLowerCase()}`, async () => {
     const kind = type === 'movie' ? 'movie' : 'series';
     const url = `https://v3-cinemeta.strem.io/catalog/${kind}/top/search=${encodeURIComponent(clean)}.json`;
-    const data = await fetchJson(url, SEARCH_TIMEOUT_MS);
+    const data = await fetchCinemeta(url, SEARCH_TIMEOUT_MS);
     if (!data) return null;
     if (!Array.isArray(data.metas)) return [];
     const metas = data.metas.slice(0, 8).filter(
@@ -510,8 +585,11 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
         if (!item || (meta.moviedb_id && Number(meta.moviedb_id) !== item.id)) return null;
         const year = typeof meta.releaseInfo === 'string' ? Number(/^\d{4}/.exec(meta.releaseInfo)?.[0]) || 0 : 0;
         if (!sameCatalogueIdentity({ type: resolvedType, id: item.id, title: meta.name, year }, item)) return null;
-        const card = displayProviderCard(item);
-        return latestHoldReasons(card).filter((r) => r !== 'upcoming').length === 0 ? card : null;
+        const enriched = await enrichFromCinemeta(item, resolvedType);
+        const card = displayProviderCard(enriched);
+        // Provider search hits must stay findable even when the provider ships
+        // no synopsis; identity has already been verified above.
+        return card;
       })
     );
     const cards = hits.filter((item): item is MediaItem => item !== null && item !== undefined);

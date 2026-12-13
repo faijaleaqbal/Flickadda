@@ -4,7 +4,7 @@ import { cachedJsonResponse, toCompactMediaCard } from '@/lib/httpCache';
 import { parseFilters } from '@/lib/catalogueFilters';
 import { executeSearch } from '@/lib/searchServer';
 
-const FILTERS = new Set<CatalogueFilter>(['all', 'movie', 'tv', 'anime', 'kids']);
+const FILTERS = new Set<CatalogueFilter>(['all', 'movie', 'tv']);
 
 export async function GET(request: NextRequest) {
   const values = request.nextUrl.searchParams.getAll('q');

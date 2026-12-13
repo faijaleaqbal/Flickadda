@@ -33,6 +33,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local integrity snapshots of the tree are not source under review.
+    "temp/**",
   ]),
 ]);
 

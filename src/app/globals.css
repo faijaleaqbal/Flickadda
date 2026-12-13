@@ -4463,6 +4463,14 @@ main {
 .login-field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .login-error { margin: 0; font-size: 13px; color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 8px 12px; }
 .login-submit, .login-guest-btn { width: 100%; justify-content: center; }
+.login-guest-btn {
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-weight: 600;
+}
+.login-guest-btn:hover { background: rgba(255, 255, 255, 0.16); }
 .login-divider { display: flex; align-items: center; gap: 12px; color: var(--ink-faint); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; }
 .login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .login-google-wrap { display: grid; justify-items: center; gap: 4px; }

@@ -11,7 +11,6 @@ import {
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { countryForItem, countryLabel } from '@/lib/countries';
-import { isAnimeItem } from '@/lib/classification';
 import { languageLabel } from '@/lib/catalogueFilters';
 import { titlePath, watchPath } from '@/lib/slug';
 import { AvailabilityBadge } from './AvailabilityBadge';
@@ -114,10 +113,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const countryCode = countryForItem(detail);
   const savedListCount = getTitleListCount(detail.id, detail.type);
   const liked = isLiked(detail.id, detail.type);
-  const anime = isAnimeItem(detail);
-  const categoryHref = anime ? '/anime' : detail.type === 'tv' ? '/shows' : '/movies';
-  const categoryLabel = anime ? 'Anime' : detail.type === 'tv' ? 'Shows' : 'Movies';
-  const mediaKindLabel = anime ? 'Anime' : detail.type === 'tv' ? 'Series' : 'Film';
+  const categoryHref = detail.type === 'tv' ? '/shows' : '/movies';
+  const categoryLabel = detail.type === 'tv' ? 'Shows' : 'Movies';
+  const mediaKindLabel = detail.type === 'tv' ? 'Series' : 'Film';
   const showLogo = isSafeImageUrl(detail.logoPath) && !logoBroken;
   const safeLogoUrl = showLogo ? detail.logoPath ?? undefined : undefined;
   const showLogoReady = showLogo && logoReady;

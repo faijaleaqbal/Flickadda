@@ -52,9 +52,9 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  margin-block: -30px;
+  margin-block: 0;
   border-radius: 20px;
-  box-shadow: 0 14px 32px #0007;
+  box-shadow: 0 14px 32px #0004;
   color: white;
 }
 
@@ -87,12 +87,16 @@
 .caption a:hover, .prompt button:hover { text-decoration: underline; }
 
 .panel {
+  position: relative;
+  z-index: 2;
   display: grid;
   align-content: center;
   min-width: 0;
   gap: 14px;
   padding: 24px;
-  overflow: hidden;
+  overflow: visible;
+  background: var(--surface-2);
+  border-radius: 0 20px 20px 0;
 }
 
 .form { display: grid; gap: 14px; animation: enter .42s ease-out both; }
