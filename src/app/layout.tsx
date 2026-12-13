@@ -1,6 +1,4 @@
 import { sessionInfo, SESSION, accountValues } from '@/lib/account.server';
-import { DEVICE_COOKIE, readDeviceCookie } from '@/lib/device.server';
-import { DeviceRegistrar } from '@/components/sites/nextmax/DeviceRegistrar';
 import { AccountBoundary } from '@/components/sites/nextmax/AccountBoundary';
 import { cookies } from 'next/headers';
 import { SITE_ORIGIN } from '@/lib/seo';
@@ -91,14 +89,12 @@ export default async function RootLayout({
 }>) {
   const jar = await cookies();
   const session = sessionInfo(jar.get(SESSION)?.value);
-  const hasDevice = Boolean(readDeviceCookie(jar.get(DEVICE_COOKIE)?.value));
   return (
     <html
       lang="en"
       className={`${syne.variable} ${encodeSans.variable} ${yesevaOne.variable}`}
     >
       <body>
-        {!hasDevice && <DeviceRegistrar />}
         {session ? (
           <AccountBoundary
             key={session.account}
