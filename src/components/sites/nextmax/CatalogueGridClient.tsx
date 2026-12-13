@@ -249,7 +249,7 @@ export function CatalogueGridClient({
             {languageDiscovery.map((entry) => (
               <Link
                 key={entry.code}
-                href={`/movies?sort=popular&language=${entry.code}`}
+                href={buildCatalogueHref(meta.basePath, { ...filters, language: entry.code }, 1, 1, { sort: activeSort })}
                 className="sort-pill"
               >
                 {entry.label} <span>{entry.count}</span>

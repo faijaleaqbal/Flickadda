@@ -1,4 +1,5 @@
 import { statSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 
 import { getMediaItem } from '@/data/catalog';
@@ -259,6 +260,37 @@ export interface PagedRankedIndex {
   generatedAt: string;
   snapshotDate: string;
   previousSnapshotDate: string | null;
+}
+
+const libraries = new Map<MediaType, RankedIndex>();
+
+export function libraryIndex(type: MediaType): RankedIndex {
+  const cached = libraries.get(type);
+  if (cached) return cached;
+  const file = path.join(process.cwd(), 'src', 'data', `library-${type}.json.gz`);
+  const items: RankedCard[] = JSON.parse(gunzipSync(readFileSync(file)).toString());
+  const byId = new Map(items.map((card) => [card.id, card]));
+  for (const sort of RANKED_SORTS) {
+    for (const card of readIndex(type, sort)?.items ?? []) byId.set(card.id, card);
+  }
+  const cards = [...byId.values()].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.id - b.id);
+  const tally = (values: string[]) => {
+    const counts = new Map<string, number>();
+    for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+    return Array.from(counts, ([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
+  };
+  const index: RankedIndex = {
+    version: 1, type, sort: 'latest', basis: null, previousSnapshotDate: null,
+    generatedAt: statSync(file).mtime.toISOString(), snapshotDate: '', total: cards.length, items: cards,
+    facets: {
+      genres: tally(cards.flatMap((card) => card.genres)),
+      languages: tally(cards.map((card) => card.language)),
+      countries: tally(cards.map((card) => card.country)),
+      decades: tally(cards.map((card) => card.year ? decadeOf(card.year) : '')),
+    },
+  };
+  libraries.set(type, index);
+  return index;
 }
 
 export function paginateRankedIndex(

@@ -14,6 +14,7 @@
 // TMDB_API_KEY is read from the environment. It is never logged, written to the
 // cache or included in error messages.
 
+import { gzipSync } from 'node:zlib';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -609,6 +610,7 @@ async function main() {
   const stream = createWriteStream(CACHE_PATH, { flags: 'a' });
 
   const records = [];
+  const library = { movie: [], tv: [] };
   const metrics = new Map();
   const rejected = new Map();
   let fetched = 0;
@@ -655,6 +657,7 @@ async function main() {
         }
       }
 
+      if (FULL_SCAN && !record.adult && record.title) library[type].push(toCard(record, 0));
       metrics.set(key, { rating: record.rating, voteCount: record.voteCount });
       const reasons = gateReasons(record);
       if (reasons.length) {
@@ -754,6 +757,12 @@ async function main() {
   }
   for (const [name, payload] of lists) {
     await writeJson(path.join(OUT_DIR, `${name}.json`), payload);
+  }
+
+  if (FULL_SCAN && !LIMIT && !FROM_INDEX && !failed) {
+    for (const type of ['movie', 'tv']) {
+      await writeFile(path.join(OUT_DIR, '..', `library-${type}.json.gz`), gzipSync(JSON.stringify(library[type])));
+    }
   }
 
   // Record today's popularity so the next run can emit a real delta.
