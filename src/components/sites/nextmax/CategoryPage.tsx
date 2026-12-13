@@ -85,12 +85,16 @@ function rankedFilterOptions(facets: RankedFacets): FilterOptions {
   };
 }
 
-function indianLanguageDiscovery(index: RankedIndex | null) {
-  if (!index) return undefined;
+function indianLanguageDiscovery(
+  source: RankedFacets | null,
+  counts?: Map<string, number>
+): Array<{ code: string; label: string; count: number }> | undefined {
   const entries = INDIAN_LANGUAGES.map((code) => ({
     code,
     label: languageLabel(code),
-    count: index.facets.languages.find((facet) => facet.value === code)?.count ?? 0,
+    count: source
+      ? source.languages.find((facet) => facet.value === code)?.count ?? 0
+      : counts?.get(code) ?? 0,
   })).filter((entry) => entry.count > 0);
   return entries.length > 0 ? entries : undefined;
 }
@@ -193,6 +197,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   let options: FilterOptions;
   let indexBacked = false;
   let rankedBasis: RankedIndex['basis'] = null;
+  const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
 
   if (activeIndex) {
     const view = paginateRankedIndex(activeIndex, filters, page, PAGE_SIZE);
@@ -208,7 +213,6 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   } else {
     // Filter option counts come from the pool the page actually lists, so the
     // per-country counts always sum to the total shown for the active sort.
-    const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
     const sortedPool = providerView
       ? []
       : getCataloguePool({ category: kind, sort: catalogueSort });
@@ -221,22 +225,23 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
 
   let languageDiscovery;
   if (kind === 'movie') {
-    const popularIndex =
-      activeIndex?.sort === 'popular' ? activeIndex : await loadRankedIndex('movie', 'popular');
-    languageDiscovery = indianLanguageDiscovery(popularIndex);
-    if (!languageDiscovery) {
+    if (activeIndex) {
+      // Counts come from the index the page is listing.
+      languageDiscovery = indianLanguageDiscovery(activeIndex.facets);
+    } else if (!providerView) {
       const publishedMoviePool = filterItems(
-        getCataloguePool({ category: 'movie', sort: 'popular' }),
+        getCataloguePool({ category: 'movie', sort: catalogueSort }),
         EMPTY_FILTERS
       );
-      languageDiscovery = INDIAN_LANGUAGES.map((code) => ({
-        code,
-        label: languageLabel(code),
-        count: publishedMoviePool.filter(
-          (item) => item.originalLanguage.toLowerCase() === code
-        ).length,
-      })).filter((entry) => entry.count > 0);
+      const counts = new Map<string, number>();
+      for (const item of publishedMoviePool) {
+        const code = (item.originalLanguage || '').toLowerCase();
+        counts.set(code, (counts.get(code) ?? 0) + 1);
+      }
+      languageDiscovery = indianLanguageDiscovery(null, counts);
     }
+    // A provider-backed full-library page has no per-language totals for the
+    // whole feed, so it shows no chip counts rather than curated ones.
   }
 
   return (
