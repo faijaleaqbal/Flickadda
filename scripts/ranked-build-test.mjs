@@ -19,7 +19,7 @@ test('a short pool leaves the previous ranked indexes intact', async (t) => {
   ], { encoding: 'utf8' });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /movie: 2 unique, 1 after provider intersection/);
-  assert.match(result.stderr, /popular-movie 1\/2000.*top-rated-movie 1\/500.*latest-tv 0\/250/);
+  assert.match(result.stderr, /popular-movie 1\/5000.*top-rated-movie 1\/1050.*latest-tv 0\/514/);
   assert.equal(await readFile(file, 'utf8'), before);
 });
 

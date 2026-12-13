@@ -1,15 +1,12 @@
 import type { MediaItem } from '../types/nextmax';
 
-/**
- * Daytime-TV genres never belong in a discovery rail or a Popular / Trending
- * show list. They stay searchable and remain in the full library.
- * Keep in sync with EXCLUDED_SHOW_GENRES in scripts/build-ranked-indexes.mjs.
- */
-export const EXCLUDED_SHOW_GENRES = new Set(['talk', 'news', 'soap']);
+export const EXCLUDED_SHOW_GENRES = new Set(['talk', 'news', 'soap', 'reality', 'wrestling', 'variety']);
 
-export function isLowQualityShow(item: Pick<MediaItem, 'type' | 'genres'>): boolean {
+export function isLowQualityShow(item: Pick<MediaItem, 'type' | 'genres' | 'id' | 'title'>): boolean {
   return (
     item.type === 'tv' &&
-    item.genres.some((genre) => EXCLUDED_SHOW_GENRES.has(genre.toLowerCase()))
+    (item.id === 4656 ||
+      /^(Running Man|Infinite Challenge|Law of the Jungle|Men on a Mission|Knowing Bros)$|\b(WWE|AEW|wrestling|smackdown)\b/i.test(item.title) ||
+      item.genres.some((genre) => EXCLUDED_SHOW_GENRES.has(genre.toLowerCase())))
   );
 }
