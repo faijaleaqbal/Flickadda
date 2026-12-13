@@ -6,8 +6,9 @@
 //   node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs \
 //     scripts/build-ranked-indexes.mjs [--full-scan] [--limit N] [--concurrency N]
 //
-// Default mode is bounded: curated catalogue + provider latest feeds + TMDB
-// popular/top-rated/trending lists. --full-scan walks every provider ID and is
+// Default mode is bounded but wide: curated catalogue + provider latest feeds +
+// many pages of TMDB popular / top-rated / now-playing / airing-today lists +
+// per-language Indian discover lists. --full-scan walks every provider ID and is
 // meant for the production cron, never for a sandbox.
 //
 // TMDB_API_KEY is read from the environment. It is never logged, written to the
@@ -42,17 +43,26 @@ if (/\s/.test(API_KEY)) {
 
 const FULL_SCAN = hasFlag('--full-scan');
 const LIMIT = Math.max(0, Number(argValue('--limit', '0')) || 0);
-const CONCURRENCY = Math.max(1, Number(argValue('--concurrency', FULL_SCAN ? '40' : '8')) || 8);
+const CONCURRENCY = Math.max(1, Number(argValue('--concurrency', FULL_SCAN ? '40' : '16')) || 16);
+const LIST_CONCURRENCY = Math.max(1, Number(argValue('--list-concurrency', '8')) || 8);
+const MAX_CANDIDATES = Math.max(0, Number(argValue('--max-candidates', '25000')) || 25000);
 const OUT_DIR = path.resolve(process.cwd(), argValue('--out', 'src/data/ranked'));
 const CACHE_PATH = path.resolve(process.cwd(), argValue('--cache', 'temp/ranked/tmdb-cache.jsonl'));
+const METRICS_PATH = path.resolve(process.cwd(), argValue('--metrics', 'src/data/tmdbMetrics.generated.ts'));
 const SNAPSHOT_PATH = path.resolve(process.cwd(), 'temp/ranked/trending-snapshots.json');
 const SNAPSHOT_DAYS = 7;
-const TOP_LIMIT = 1000;
-const TMDB = 'https://api.themoviedb.org/3';
+const TOP_LIMIT = 5000;
+const LATEST_LIMIT = 2000;
+const TMDB = (process.env.TMDB_BASE_URL ?? 'https://api.themoviedb.org/3').replace(/\/+$/, '');
 const IMAGE = 'https://image.tmdb.org/t/p/w500';
 const PRIOR_RATING = 7.0;
 const PRIOR_VOTES = { movie: 500, tv: 200 };
 const SNAPSHOT_DATE = new Date().toISOString().slice(0, 10);
+const INDIAN_LANGUAGES = ['hi', 'ta', 'te', 'ml', 'kn', 'bn', 'mr', 'pa'];
+const LATEST_WINDOW_MONTHS = 18;
+const LATEST_MIN_VOTES = 20;
+const LATEST_MIN_RATING = 5;
+
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -234,23 +244,73 @@ async function latestFeedIds(type) {
   return ids;
 }
 
-async function tmdbListIds(pathname) {
-  const ids = [];
-  for (let page = 1; page <= 5; page += 1) {
-    const { status, data } = await tmdbFetch(pathname, { page });
-    if (status !== 200 || !Array.isArray(data?.results)) break;
-    for (const entry of data.results) {
-      const id = Number(entry?.id);
-      if (Number.isSafeInteger(id) && id > 0) ids.push(id);
+let listRequests = 0;
+
+/** Fetches several pages of a TMDB list with a bounded number in flight. */
+async function tmdbListPages(pathname, pages, params = {}) {
+  const rows = [];
+  let cursor = 1;
+  const worker = async () => {
+    while (true) {
+      const page = cursor;
+      cursor += 1;
+      if (page > pages) return;
+      const { status, data } = await tmdbFetch(pathname, { ...params, page });
+      listRequests += 1;
+      if (status !== 200 || !Array.isArray(data?.results)) {
+        if (page === 1) return; // An unknown/blocked list should not stall the run.
+        continue;
+      }
+      for (const entry of data.results) {
+        const id = Number(entry?.id);
+        if (Number.isSafeInteger(id) && id > 0) rows.push({ id, typeHint: entry.media_type });
+      }
+      const totalPages = Number(data.total_pages);
+      if (Number.isFinite(totalPages) && page >= Math.min(pages, totalPages)) {
+        // Nothing beyond the last page exists; drain the remaining workers fast.
+        cursor = pages + 1;
+        return;
+      }
     }
-  }
-  return ids;
+  };
+  await Promise.all(Array.from({ length: Math.min(LIST_CONCURRENCY, pages) }, worker));
+  return rows;
 }
+
+const MOVIE_DISCOVERY_LISTS = [
+  { path: '/movie/popular', pages: 100 },
+  { path: '/movie/top_rated', pages: 100 },
+  { path: '/movie/now_playing', pages: 20 },
+  { path: '/movie/upcoming', pages: 10 },
+  { path: '/trending/movie/day', pages: 20, trend: true },
+  { path: '/trending/movie/week', pages: 20, trend: true },
+];
+
+const TV_DISCOVERY_LISTS = [
+  { path: '/tv/popular', pages: 100 },
+  { path: '/tv/top_rated', pages: 100 },
+  { path: '/tv/airing_today', pages: 20 },
+  { path: '/tv/on_the_air', pages: 20 },
+  { path: '/trending/tv/day', pages: 20, trend: true },
+  { path: '/trending/tv/week', pages: 20, trend: true },
+];
 
 async function collectCandidates() {
   const candidates = new Map();
-  const add = (type, ids) => {
-    for (const id of ids) candidates.set(recordKey(type, id), { type, id });
+  let trendCounter = 0;
+  const add = (type, id, meta = {}) => {
+    const key = recordKey(type, id);
+    const existing = candidates.get(key);
+    if (existing) {
+      if (meta.trendRank && (!existing.trendRank || meta.trendRank < existing.trendRank)) {
+        existing.trendRank = meta.trendRank;
+      }
+      if (meta.feedRank && (!existing.feedRank || meta.feedRank < existing.feedRank)) {
+        existing.feedRank = meta.feedRank;
+      }
+      return;
+    }
+    candidates.set(key, { type, id, trendRank: meta.trendRank ?? 0, feedRank: meta.feedRank ?? 0 });
   };
 
   // Every emitted card must resolve on a detail page, so TMDB/discovery lists
@@ -264,8 +324,11 @@ async function collectCandidates() {
     movie: new Set(providerMovies),
     tv: new Set(providerShows),
   };
-  const addDiscovered = (type, ids) => {
-    add(type, ids.filter((id) => providerIds[type].has(id)));
+  const addDiscovered = (type, rows, meta = {}) => {
+    for (const row of rows) {
+      if (!providerIds[type].has(row.id)) continue;
+      add(type, row.id, meta.trend ? { trendRank: ++trendCounter } : meta);
+    }
   };
 
   add('movie', ALL_MEDIA_ITEMS.filter((item) => item.type === 'movie').map((item) => item.id));
@@ -274,20 +337,79 @@ async function collectCandidates() {
   if (FULL_SCAN) {
     add('movie', providerMovies);
     add('tv', providerShows);
-  } else {
-    addDiscovered('movie', await latestFeedIds('movie'));
-    addDiscovered('tv', await latestFeedIds('tv'));
-    addDiscovered('movie', await tmdbListIds('/movie/popular'));
-    addDiscovered('movie', await tmdbListIds('/movie/top_rated'));
-    addDiscovered('movie', await tmdbListIds('/trending/movie/day'));
-    addDiscovered('tv', await tmdbListIds('/tv/popular'));
-    addDiscovered('tv', await tmdbListIds('/tv/top_rated'));
-    addDiscovered('tv', await tmdbListIds('/trending/tv/day'));
+    return LIMIT > 0 ? [...candidates.values()].slice(0, LIMIT) : [...candidates.values()];
+  }
+
+  const feedMovies = await latestFeedIds('movie');
+  const feedShows = await latestFeedIds('tv');
+  feedMovies.forEach((id, index) => {
+    if (providerIds.movie.has(id)) add('movie', id, { feedRank: index + 1 });
+  });
+  feedShows.forEach((id, index) => {
+    if (providerIds.tv.has(id)) add('tv', id, { feedRank: index + 1 });
+  });
+
+  // Wide global lists: many pages each so Popular / Top Rated can hold thousands.
+  for (const list of MOVIE_DISCOVERY_LISTS) {
+    const rows = await tmdbListPages(list.path, list.pages);
+    addDiscovered('movie', rows, { trend: list.trend });
+  }
+  for (const list of TV_DISCOVERY_LISTS) {
+    const rows = await tmdbListPages(list.path, list.pages);
+    addDiscovered('tv', rows, { trend: list.trend });
+  }
+
+  // Indian cinema: per-language discover lists, so Hindi/Tamil/Telugu/Malayalam/
+  // Kannada/Bengali/Marathi/Punjabi films and series are represented.
+  const indianRequests = [];
+  for (const language of INDIAN_LANGUAGES) {
+    indianRequests.push(
+      tmdbListPages('/discover/movie', 25, {
+        with_original_language: language,
+        sort_by: 'popularity.desc',
+        'vote_count.gte': 20,
+        include_adult: false,
+      }).then((rows) => addDiscovered('movie', rows)),
+      tmdbListPages('/discover/tv', 25, {
+        with_original_language: language,
+        sort_by: 'popularity.desc',
+        'vote_count.gte': 10,
+        include_adult: false,
+      }).then((rows) => addDiscovered('tv', rows))
+    );
+  }
+  // Two at a time: each discover list is already page-parallel.
+  for (let index = 0; index < indianRequests.length; index += 2) {
+    await Promise.all(indianRequests.slice(index, index + 2));
   }
 
   const list = [...candidates.values()];
-  return LIMIT > 0 ? list.slice(0, LIMIT) : list;
+  // The global cap is applied round-robin across movies and shows. A plain
+  // slice would let the (much larger) movie pool consume the whole budget and
+  // leave Popular/Trending shows at a few hundred titles.
+  let capped = list;
+  if (MAX_CANDIDATES > 0 && list.length > MAX_CANDIDATES) {
+    const movies = list.filter((entry) => entry.type === 'movie');
+    const shows = list.filter((entry) => entry.type === 'tv');
+    const balanced = [];
+    const share = Math.ceil(MAX_CANDIDATES / 2);
+    const movieTake = Math.min(movies.length, share);
+    balanced.push(...movies.slice(0, movieTake));
+    const showTake = Math.min(shows.length, MAX_CANDIDATES - movieTake);
+    balanced.push(...shows.slice(0, showTake));
+    if (balanced.length < MAX_CANDIDATES) {
+      const remaining = MAX_CANDIDATES - balanced.length;
+      balanced.push(...movies.slice(movieTake, movieTake + remaining));
+    }
+    capped = balanced;
+  }
+  const movieCount = capped.filter((entry) => entry.type === 'movie').length;
+  console.log(
+    `Candidate pool: ${capped.length} provider-backed IDs (${movieCount} movies, ${capped.length - movieCount} shows; ${listRequests} list pages fetched, ${list.length - capped.length} over the cap).`
+  );
+  return LIMIT > 0 ? capped.slice(0, LIMIT) : capped;
 }
+
 
 function animeClassified(record) {
   return record.language === 'ja' && record.genres.some((genre) => genre.toLowerCase() === 'animation');
@@ -301,8 +423,7 @@ function gateReasons(record) {
   if (!(record.rating > 0)) reasons.add('no-rating');
   if (!(record.voteCount >= 1)) reasons.add('no-votes');
   if (!record.title || !record.year) reasons.add('no-metadata');
-  if (record.genres.length === 0 || !record.language || !record.country) reasons.add('no-metadata');
-  if (record.type === 'movie' ? !(record.runtime > 0) : !(record.seasons > 0)) reasons.add('no-metadata');
+  if (record.genres.length === 0) reasons.add('no-genres');
   if (record.releaseDate && record.releaseDate > SNAPSHOT_DATE) reasons.add('upcoming');
   return [...reasons];
 }
@@ -311,10 +432,38 @@ function popularityScore(record) {
   return record.popularity * Math.log10(10 + record.voteCount);
 }
 
+const EXCLUDED_SHOW_GENRES = new Set(['talk', 'news', 'soap']);
+const TOP_RATED_MIN_VOTES = { movie: 500, tv: 200 };
+const TOP_RATED_FLOOR = 0;
+
+function isLowQualityShow(record) {
+  return record.type === 'tv' && record.genres.some((genre) => EXCLUDED_SHOW_GENRES.has(genre.toLowerCase()));
+}
+
 function weightedRating(record) {
   const m = PRIOR_VOTES[record.type] ?? 500;
   const v = record.voteCount;
   return (v / (v + m)) * record.rating + (m / (v + m)) * PRIOR_RATING;
+}
+
+function topRatedEligible(record) {
+  return (
+    record.voteCount >= (TOP_RATED_MIN_VOTES[record.type] ?? 500) &&
+    weightedRating(record) >= TOP_RATED_FLOOR
+  );
+}
+
+function monthsAgo(months) {
+  const now = new Date();
+  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, now.getUTCDate()));
+  return date.toISOString().slice(0, 10);
+}
+
+function latestEligible(record) {
+  if (!record.releaseDate) return false;
+  if (record.releaseDate > SNAPSHOT_DATE) return false;
+  if (record.releaseDate < monthsAgo(LATEST_WINDOW_MONTHS)) return false;
+  return record.voteCount >= LATEST_MIN_VOTES && record.rating >= LATEST_MIN_RATING;
 }
 
 function decadeOf(year) {
@@ -363,9 +512,19 @@ function toCard(record, rankScore) {
 }
 
 function ranked(records, sort, snapshot) {
-  const eligible = sort === 'top-rated'
-    ? records.filter((record) => record.voteCount >= (PRIOR_VOTES[record.type] ?? 500))
-    : records;
+  // Talk, news and soap shows are excluded from every ranked show list, so the
+  // homepage rails and the Popular/Trending pages cannot be headed by daytime
+  // TV. They stay searchable and remain in the full library.
+  const pool = sort === 'latest' ? records : records.filter((record) => !isLowQualityShow(record));
+
+  let eligible;
+  if (sort === 'top-rated') {
+    eligible = pool.filter(topRatedEligible);
+  } else if (sort === 'latest') {
+    eligible = pool.filter(latestEligible);
+  } else {
+    eligible = pool;
+  }
 
   let scored;
   let basis = null;
@@ -380,11 +539,22 @@ function ranked(records, sort, snapshot) {
     }));
   } else {
     const previous = snapshot.previous;
-    basis = previous ? 'delta' : 'popularity';
+    basis = previous ? 'delta' : 'trending-signal';
     scored = eligible.map((record) => {
-      const before = previous?.[record.type]?.[record.id];
-      const score = typeof before === 'number' ? record.popularity - before : record.popularity;
-      return { record, score };
+      if (previous) {
+        const before = previous?.[record.type]?.[record.id];
+        if (typeof before === 'number') {
+          return { record, score: record.popularity - before };
+        }
+        // A title that did not exist in the previous snapshot has no delta; it
+        // ranks by its current momentum proxy instead of jumping to the top.
+        return { record, score: record.popularity / Math.log10(10 + record.voteCount) };
+      }
+      // Before two snapshots exist: TMDB's own daily/weekly trending order is
+      // the recent-momentum signal, with popularity breaking ties. This is not
+      // a reordered copy of Popular.
+      const trendSignal = record.trendRank > 0 ? 600 - Math.min(record.trendRank, 600) : 0;
+      return { record, score: trendSignal * 500 + record.popularity };
     });
   }
 
@@ -398,9 +568,10 @@ function ranked(records, sort, snapshot) {
     return a.record.id - b.record.id;
   });
 
+  const limit = sort === 'latest' ? LATEST_LIMIT : TOP_LIMIT;
   return {
     basis,
-    items: scored.slice(0, TOP_LIMIT).map(({ record, score }) => toCard(record, score)),
+    items: scored.slice(0, limit).map(({ record, score }) => toCard(record, score)),
   };
 }
 
@@ -434,6 +605,7 @@ async function main() {
   const stream = createWriteStream(CACHE_PATH, { flags: 'a' });
 
   const records = [];
+  const metrics = new Map();
   const rejected = new Map();
   let fetched = 0;
   let cacheHits = 0;
@@ -479,11 +651,14 @@ async function main() {
         }
       }
 
+      metrics.set(key, { rating: record.rating, voteCount: record.voteCount });
       const reasons = gateReasons(record);
       if (reasons.length) {
         for (const reason of reasons) rejected.set(reason, (rejected.get(reason) ?? 0) + 1);
         continue;
       }
+      record.trendRank = candidates[index].trendRank ?? 0;
+      record.feedRank = candidates[index].feedRank ?? 0;
       records.push(record);
     }
   };
@@ -498,6 +673,7 @@ async function main() {
   await mkdir(OUT_DIR, { recursive: true });
   const generatedAt = new Date().toISOString();
   const totals = { popular: 0, 'top-rated': 0, trending: 0, latest: 0 };
+  const listSizes = {};
   const byType = { movie: [], tv: [] };
   for (const record of records) byType[record.type]?.push(record);
 
@@ -518,6 +694,8 @@ async function main() {
       };
       await writeJson(path.join(OUT_DIR, `${sort}-${type}.json`), payload);
       totals[sort] += items.length;
+      listSizes[`${sort}-${type}`] = items.length;
+      console.log(`  ${sort}-${type}: ${items.length} titles (gate pass: ${byType[type].length})`);
     }
   }
 
@@ -533,6 +711,28 @@ async function main() {
   snapshots.days = Object.fromEntries(keep.map((day) => [day, snapshots.days[day]]));
   await mkdir(path.dirname(SNAPSHOT_PATH), { recursive: true });
   await writeJson(SNAPSHOT_PATH, snapshots);
+
+  // Curated records are always candidates, so their TMDB metrics are on hand
+  // even when the gate rejected the card. Persisting them lets detail pages and
+  // search show the same vote count the ranked lists do.
+  const curatedKeys = new Set(ALL_MEDIA_ITEMS.map((item) => recordKey(item.type, item.id)));
+  const curatedMetrics = {};
+  for (const key of [...curatedKeys].sort()) {
+    const value = metrics.get(key);
+    if (value) curatedMetrics[key] = value;
+  }
+  await mkdir(path.dirname(METRICS_PATH), { recursive: true });
+  await writeFile(
+    METRICS_PATH,
+    '// Generated by scripts/build-ranked-indexes.mjs — do not edit by hand.\n' +
+      '// TMDB score/vote metrics for curated records, captured at build time so the\n' +
+      '// whole site can use one vote source.\n' +
+      `export const TMDB_METRICS: Record<string, { rating: number; voteCount: number }> = ${JSON.stringify(curatedMetrics)};\n`,
+    'utf8'
+  );
+  console.log(
+    `TMDB metrics written for ${Object.keys(curatedMetrics).length} of ${curatedKeys.size} curated records.`
+  );
 
   const topRatedMovies = JSON.parse(
     await readFile(path.join(OUT_DIR, 'top-rated-movie.json'), 'utf8')
@@ -551,8 +751,34 @@ async function main() {
     `Index sizes: popular ${totals.popular} | top-rated ${totals['top-rated']} | trending ${totals.trending} | latest ${totals.latest}`
   );
   console.log(
-    `Trending basis: ${previous ? `delta vs ${previous.date}` : 'popularity (first snapshot; rail labels it as current popularity)'}`
+    `Trending basis: ${previous ? `delta vs ${previous.date}` : 'trending-signal (TMDB daily/weekly trending order until a second snapshot exists)'}`
   );
+
+  // The audit target is 2,000 movies and 1,000 shows in Popular and Trending.
+  // When a list is short, print the actual limiting factor instead of leaving a
+  // small list unexplained.
+  const TARGETS = {
+    'popular-movie': 2000,
+    'trending-movie': 2000,
+    'popular-tv': 1000,
+    'trending-tv': 1000,
+  };
+  const candidateCounts = { movie: 0, tv: 0 };
+  for (const candidate of candidates) candidateCounts[candidate.type] += 1;
+  const targetLines = Object.entries(TARGETS).map(([list, target]) => {
+    const size = listSizes[list] ?? 0;
+    if (size >= target) return `${list} ${size}/${target} OK`;
+    const type = list.endsWith('-movie') ? 'movie' : 'tv';
+    const gate = byType[type].length;
+    const pool = candidateCounts[type];
+    const limiter = pool < target
+      ? `only ${pool} ${type} candidates (raise --max-candidates or run --full-scan)`
+      : gate < target
+        ? `gate passed ${gate} of ${pool} ${type} candidates (artwork/score/votes/genres)`
+        : `${gate} eligible ${type} titles`;
+    return `${list} ${size}/${target} SHORT — ${limiter}`;
+  });
+  console.log(`Target check: ${targetLines.join(' | ')}`);
 
   for (const [label, items] of [['movies', topRatedMovies], ['shows', topRatedShows]]) {
     console.log(`\nTop Rated ${label} (top ${Math.min(20, items.length)}):`);
