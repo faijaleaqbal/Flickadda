@@ -142,6 +142,19 @@ function applySecurityHeaders(request: NextRequest, response: NextResponse, path
     response.headers.set('Cache-Control', 'no-store');
   }
 
+  // Retire the old fingerprint cookie without using its value or touching the session cookie.
+  const retiredDeviceCookie = 'flickadda_device';
+  if (request.cookies.has(retiredDeviceCookie)) {
+    response.cookies.set(retiredDeviceCookie, '', {
+      path: '/',
+      maxAge: 0,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isHttpsRequest(request),
+    });
+    response.headers.set('Cache-Control', 'private, no-store');
+  }
+
   return response;
 }
 
