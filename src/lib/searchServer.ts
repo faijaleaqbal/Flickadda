@@ -9,6 +9,7 @@ import {
 } from '@/lib/catalogueFilters';
 import { searchCatalogue, type SearchResult } from '@/lib/search';
 import { splitQueryYear } from '@/lib/searchQuery';
+import { withTmdbVotesAll } from '@/lib/tmdbVotes.server';
 import type { MediaItem } from '@/types/nextmax';
 
 const PUBLIC_LOCAL_ITEMS = ALL_MEDIA_ITEMS.filter(isCataloguePublished);
@@ -57,7 +58,8 @@ export async function executeSearch(
   };
 
   if (live.length === 0) {
-    return searchCatalogue(PUBLIC_LOCAL_ITEMS, trimmed, searchOptions);
+    const local = searchCatalogue(PUBLIC_LOCAL_ITEMS, trimmed, searchOptions);
+    return { ...local, items: await withTmdbVotesAll(local.items) };
   }
 
   // Provider cards have already reconciled identity and merged trusted local fields.
@@ -71,8 +73,9 @@ export async function executeSearch(
     ...mergedLive.values(),
     ...PUBLIC_LOCAL_ITEMS.filter((item) => !mergedLive.has(`${item.type}:${item.id}`)),
   ];
-  return searchCatalogue(pool, trimmed, {
+  const result = searchCatalogue(pool, trimmed, {
     ...searchOptions,
     publishedOverrides: new Set(mergedLive.keys()),
   });
+  return { ...result, items: await withTmdbVotesAll(result.items) };
 }

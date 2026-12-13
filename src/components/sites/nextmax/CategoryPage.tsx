@@ -19,6 +19,7 @@ import {
   resolveRankedCard,
 } from '@/lib/rankedIndexes.server';
 import { publicMetadata } from '@/lib/seo';
+import { withTmdbVotesAll } from '@/lib/tmdbVotes.server';
 import type { CatalogueSort } from '@/types/nextmax';
 import type { RankedFacets, RankedIndex, RankedSort } from '@/types/ranked';
 import {
@@ -159,20 +160,24 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const live = rawLive
     ? {
         ...rawLive,
-        items: rawLive.items.map((item) => {
-          const card = getMediaItem(item.type, item.id);
-          if (!card || card.title.toLowerCase() !== item.title.toLowerCase()) return item;
-          return {
-            ...item,
-            posterPath: card.posterPath ?? item.posterPath,
-            rating: card.rating ?? item.rating,
-            voteCount: card.voteCount || item.voteCount,
-            releaseDate: card.releaseDate || item.releaseDate,
-            status: card.status || item.status,
-            certification: card.certification || item.certification,
-            year: card.year || item.year,
-          };
-        }),
+        items: await withTmdbVotesAll(
+          await Promise.all(
+            rawLive.items.map(async (item) => {
+              const card = getMediaItem(item.type, item.id);
+              if (!card || card.title.toLowerCase() !== item.title.toLowerCase()) return item;
+              // Artwork and dates can come from the curated record; score and
+              // vote count are resolved from TMDB below, never from a second source.
+              return {
+                ...item,
+                posterPath: card.posterPath ?? item.posterPath,
+                releaseDate: card.releaseDate || item.releaseDate,
+                status: card.status || item.status,
+                certification: card.certification || item.certification,
+                year: card.year || item.year,
+              };
+            })
+          )
+        ),
       }
     : rawLive;
 

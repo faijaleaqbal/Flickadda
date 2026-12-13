@@ -30,6 +30,7 @@ import {
   parseRuntimeMinutes,
 } from './metadataSanitize';
 import { BoundedTtlCache } from './serverCache';
+import { withTmdbVotes } from './tmdbVotes.server';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 const origin = 'https://vidsrc.sh';
@@ -551,7 +552,8 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     }
     return withCanonicalDisplayMetadata(detail);
   });
-  return result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
+  const fallback = result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
+  return fallback ? withTmdbVotes(fallback) : null;
 });
 
 export async function searchProviderTitles(type: MediaType, query: string): Promise<MediaItem[]> {
