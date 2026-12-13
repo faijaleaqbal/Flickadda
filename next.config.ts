@@ -48,8 +48,10 @@ const nextConfig: NextConfig = {
     ];
   },
   outputFileTracingIncludes: {
-    '/movies': ['./src/data/provider-index/movie.txt'],
-    '/shows': ['./src/data/provider-index/tv.txt'],
+    '/': ['./src/data/ranked/*.json'],
+    '/movies': ['./src/data/provider-index/movie.txt', './src/data/ranked/*.json'],
+    '/shows': ['./src/data/provider-index/tv.txt', './src/data/ranked/*.json'],
+    '/api/list': ['./src/data/ranked/*.json'],
   },
   async headers() {
     return [
