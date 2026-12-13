@@ -1,3 +1,4 @@
+import { withTmdbVotesAll } from '@/lib/tmdbVotes.server';
 import type { HomeHeroSlide } from '@/components/sites/nextmax/HeroCarousel';
 import { HomeCatalogue } from '@/components/sites/nextmax/HomeCatalogue';
 import { formatRatingLabel } from '@/components/sites/nextmax/ratingLabel';
@@ -40,9 +41,12 @@ function curatedLatest(heroKeys: ReadonlySet<string>, today: string): MediaItem[
 
 export default async function HomePage() {
   const today = new Date().toISOString().slice(0, 10);
+  const heroes = await withTmdbVotesAll(HERO_SLIDES
+    .map((slide) => getMediaItem(slide.type, slide.id))
+    .filter((item): item is MediaItem => Boolean(item)));
   const slides = HERO_SLIDES.flatMap<HomeHeroSlide>((slide) => {
-    const raw = getMediaItem(slide.type, slide.id);
-    if (!raw) return [];
+    const raw = heroes.find((item) => item.type === slide.type && item.id === slide.id);
+    if (!raw || (raw.originalLanguage === 'ja' && raw.genres.includes('Animation'))) return [];
     const item = withCanonicalDisplayMetadata(raw, today);
     return [{
       item,

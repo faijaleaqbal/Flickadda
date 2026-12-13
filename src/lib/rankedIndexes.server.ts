@@ -2,7 +2,7 @@ import { statSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 
-import { getMediaItem } from '@/data/catalog';
+import { ALL_MEDIA_ITEMS, getMediaItem } from '@/data/catalog';
 import { normalizeTitle } from './classification';
 import type { MediaItem, MediaType } from '@/types/nextmax';
 import {
@@ -178,7 +178,13 @@ export function resolveRankedCard(card: RankedCard): MediaItem {
   if (curated && normalizeTitle(curated.title) === normalizeTitle(card.title)) {
     return {
       ...curated,
-      rating: card.rating > 0 ? card.rating : curated.rating,
+      releaseDate: card.releaseDate || curated.releaseDate,
+      year: card.year || curated.year,
+      originalLanguage: card.language,
+      genres: card.genres,
+      country: card.country,
+      posterPath: card.posterPath || curated.posterPath,
+      rating: card.rating > 0 ? card.rating : null,
       voteCount: card.voteCount,
       popularity: card.popularity || curated.popularity,
     };
@@ -262,6 +268,13 @@ export interface PagedRankedIndex {
   previousSnapshotDate: string | null;
 }
 
+const libraryCards = new Map<MediaType, Map<number, RankedCard>>();
+
+export function libraryCard(type: MediaType, id: number) {
+  libraryIndex(type);
+  return libraryCards.get(type)?.get(id);
+}
+
 const libraries = new Map<MediaType, RankedIndex>();
 
 export function libraryIndex(type: MediaType): RankedIndex {
@@ -272,6 +285,15 @@ export function libraryIndex(type: MediaType): RankedIndex {
   const byId = new Map(items.map((card) => [card.id, card]));
   for (const sort of RANKED_SORTS) {
     for (const card of readIndex(type, sort)?.items ?? []) byId.set(card.id, card);
+  }
+  for (const item of ALL_MEDIA_ITEMS) {
+    if (item.type !== type || !item.posterPath || !item.releaseDate || byId.has(item.id)) continue;
+    byId.set(item.id, {
+      id: item.id, type, title: item.title, year: item.year, releaseDate: item.releaseDate,
+      rating: item.rating ?? 0, voteCount: item.voteCount ?? 0, popularity: item.popularity ?? 0,
+      posterPath: item.posterPath, genres: item.genres, language: item.originalLanguage || '',
+      country: item.country || '', runtime: item.runtime, seasons: item.numberOfSeasons ?? 0, rankScore: 0,
+    });
   }
   const cards = [...byId.values()].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.id - b.id);
   const tally = (values: string[]) => {
@@ -289,6 +311,7 @@ export function libraryIndex(type: MediaType): RankedIndex {
       decades: tally(cards.map((card) => card.year ? decadeOf(card.year) : '')),
     },
   };
+  libraryCards.set(type, byId);
   libraries.set(type, index);
   return index;
 }
@@ -299,7 +322,10 @@ export function paginateRankedIndex(
   page: number,
   pageSize = 20
 ): PagedRankedIndex {
-  const filtered = index.items.filter((card) => matchesRankedFilters(card, filters));
+  const upcoming = filters.release === 'upcoming';
+  const source = upcoming ? libraryIndex(index.type) : index;
+  const filtered = source.items.filter((card) => matchesRankedFilters(card, filters));
+  if (upcoming) filtered.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate));
   const totalItems = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
@@ -310,7 +336,7 @@ export function paginateRankedIndex(
     totalPages,
     totalItems,
     pageSize,
-    facets: index.facets,
+    facets: source.facets,
     basis: index.basis,
     generatedAt: index.generatedAt,
     snapshotDate: index.snapshotDate,

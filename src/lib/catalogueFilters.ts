@@ -1,3 +1,4 @@
+import { EVOLUTION_ID } from './slug';
 import type { MediaItem } from '../types/nextmax';
 import { isUpcomingItem } from './titleAvailability';
 import { countryForItem, countryLabel, normalizeCountryCode } from './countries';
@@ -62,6 +63,7 @@ export function isCataloguePublished(item: ListingMetadata): boolean {
   if (upcoming) {
     return isValidProviderPoster(item.posterPath);
   }
+  if (item.type === 'tv' && item.id === EVOLUTION_ID) return true;
   if (!hasCatalogueRating(item.rating)) return false;
   if (!isValidProviderPoster(item.posterPath) && !isCleanEnglishOverview(item.overview) && item.genres.length === 0) {
     return false;

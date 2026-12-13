@@ -1,7 +1,8 @@
+import { isUpcomingItem } from './titleAvailability';
 import { TMDB_METRICS } from '@/data/tmdbMetrics.generated';
 import { RANKED_SORTS, type RankedSort } from '@/types/ranked';
 import type { MediaItem, MediaType } from '@/types/nextmax';
-import { loadRankedIndex } from './rankedIndexes.server';
+import { libraryCard, loadRankedIndex } from './rankedIndexes.server';
 
 /**
  * One vote source: TMDB's vote_average / vote_count.
@@ -11,8 +12,7 @@ import { loadRankedIndex } from './rankedIndexes.server';
  * gate rejected). Everything that shows a score or a vote count resolves here
  * first, so a card, its detail page and search cannot disagree.
  *
- * A title that appears in neither source keeps whatever the provider supplied;
- * no count is ever converted or invented.
+ * The library snapshot covers provider titles outside the ranked indexes.
  */
 
 export interface TmdbVotes {
@@ -44,7 +44,7 @@ async function buildMap(): Promise<Map<string, TmdbVotes>> {
     }
   }
   for (const [key, value] of Object.entries(TMDB_METRICS)) {
-    if (!value || !Number.isFinite(value.voteCount) || value.voteCount <= 0) continue;
+    if (map.has(key) || !value || !Number.isFinite(value.voteCount) || value.voteCount <= 0) continue;
     map.set(key, { rating: value.rating, voteCount: value.voteCount });
   }
   return map;
@@ -72,29 +72,20 @@ export async function tmdbVotesFor(type: MediaType, id: number): Promise<TmdbVot
 }
 
 /** Replaces a card's score/vote count with TMDB values when they are known. */
-export async function withTmdbVotes<T extends Pick<MediaItem, 'type' | 'id' | 'rating' | 'voteCount'>>(
+export async function withTmdbVotes<T extends Pick<MediaItem, 'type' | 'id' | 'rating' | 'voteCount' | 'releaseDate' | 'status'>>(
   item: T
 ): Promise<T> {
+  if (isUpcomingItem(item)) return { ...item, rating: null, voteCount: 0 };
   const votes = await tmdbVotesFor(item.type, item.id);
-  if (!votes) return item;
-  return {
-    ...item,
-    rating: votes.rating > 0 ? votes.rating : item.rating,
-    voteCount: votes.voteCount,
-  };
+  const card = libraryCard(item.type, item.id);
+  const releaseDate = card?.releaseDate || item.releaseDate;
+  if (isUpcomingItem({ ...item, releaseDate })) return { ...item, releaseDate, rating: null, voteCount: 0 };
+  const source = votes ?? card;
+  return { ...item, releaseDate, rating: source?.rating || null, voteCount: source?.voteCount ?? 0 };
 }
 
-export async function withTmdbVotesAll<T extends Pick<MediaItem, 'type' | 'id' | 'rating' | 'voteCount'>>(
+export async function withTmdbVotesAll<T extends Pick<MediaItem, 'type' | 'id' | 'rating' | 'voteCount' | 'releaseDate' | 'status'>>(
   items: T[]
 ): Promise<T[]> {
-  const map = await getMap();
-  return items.map((item) => {
-    const votes = map.get(keyOf(item.type, item.id));
-    if (!votes) return item;
-    return {
-      ...item,
-      rating: votes.rating > 0 ? votes.rating : item.rating,
-      voteCount: votes.voteCount,
-    };
-  });
+  return Promise.all(items.map(withTmdbVotes));
 }

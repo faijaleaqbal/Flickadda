@@ -1,3 +1,5 @@
+import { EVOLUTION_ID } from '../lib/slug';
+import { TMDB_METRICS } from './tmdbMetrics.generated';
 import type {
   CatalogueSort,
   CastMember,
@@ -1281,6 +1283,20 @@ export const BASE_CATALOG: RawSeedItem[] = [
     popularity: 952,
     numberOfSeasons: 7,
     numberOfEpisodes: 155,
+  },
+  {
+    id: EVOLUTION_ID,
+    type: 'tv',
+    title: 'Criminal Minds: Evolution',
+    overview: 'The BAU reunites to investigate a network of serial killers that took shape during the pandemic.',
+    year: 2022,
+    releaseDate: '2022-11-24',
+    rating: null,
+    certification: 'TV-MA',
+    runtime: null,
+    genres: ['Crime', 'Drama', 'Mystery'],
+    poster: 'criminal-minds-2005.jpg',
+    shelves: [],
   },
   {
     id: 4057,
@@ -3094,8 +3110,8 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
     tagline: item.tagline ?? '',
     year: item.year,
     releaseDate: item.releaseDate ?? '',
-    rating: enriched?.rating ?? item.rating,
-    voteCount: (enriched?.voteCount && enriched.voteCount > 0) ? enriched.voteCount : (item.voteCount ?? 0),
+    rating: TMDB_METRICS[key]?.rating || enriched?.rating || item.rating,
+    voteCount: TMDB_METRICS[key]?.voteCount ?? 0,
     certification: item.certification,
     runtime: item.runtime ?? enriched?.runtime ?? null,
     genres,

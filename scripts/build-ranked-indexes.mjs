@@ -620,6 +620,7 @@ async function main() {
   await mkdir(path.dirname(CACHE_PATH), { recursive: true });
   const stream = createWriteStream(CACHE_PATH, { flags: 'a' });
 
+  const curatedKeys = new Set(ALL_MEDIA_ITEMS.map((item) => recordKey(item.type, item.id)));
   const records = [];
   const library = { movie: [], tv: [] };
   const metrics = new Map();
@@ -643,7 +644,7 @@ async function main() {
 
       let record = null;
       const cached = cache.get(key);
-      if (cached?.ok && cached.data && cached.ts >= Date.parse(SNAPSHOT_DATE)) {
+      if (cached?.ok && cached.data && cached.ts >= Date.parse(SNAPSHOT_DATE) && !curatedKeys.has(key)) {
         cacheHits += 1;
         record = cached.data;
       } else if (cached?.status === 404 && typeof cached.ts === 'number' && Date.now() - cached.ts < 7 * 86_400_000) {
@@ -796,7 +797,6 @@ async function main() {
   // even when the gate rejected the card. Persisting them lets detail pages and
   // search show the same vote count the ranked lists do.
   if (metrics.size > 0) {
-    const curatedKeys = new Set(ALL_MEDIA_ITEMS.map((item) => recordKey(item.type, item.id)));
     const curatedMetrics = {};
     for (const key of [...curatedKeys].sort()) {
       const value = metrics.get(key);

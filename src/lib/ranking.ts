@@ -39,12 +39,7 @@ export function isTopRatedEligible(
   if (isUpcomingItem(item, today)) return false;
   if (item.rating === null || item.rating <= 0) return false;
   const votes = item.voteCount ?? 0;
-  if (votes < minimumVotes(item)) {
-    // Older titles with a real rating but an unavailable vote count still belong
-    // in the ranking; they sort below vote-qualified titles.
-    const currentYear = Number((today ?? new Date().toISOString()).slice(0, 4));
-    if (!(votes === 0 && item.year > 0 && item.year < currentYear)) return false;
-  }
+  if (votes < minimumVotes(item)) return false;
   return weightedRating(item) >= TOP_RATED_FLOOR;
 }
 

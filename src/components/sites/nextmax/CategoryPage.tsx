@@ -228,7 +228,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
       totalPages: view.totalPages,
       totalItems: view.totalItems,
     };
-    options = rankedFilterOptions(activeIndex.facets);
+    options = rankedFilterOptions(view.facets);
     indexBacked = true;
     rankedBasis = activeIndex.basis;
   } else {
