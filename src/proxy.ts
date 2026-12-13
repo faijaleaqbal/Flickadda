@@ -12,7 +12,9 @@ import {
 
 const AUTH_REQUIRED_PREFIXES = [
   '/my-list',
-  '/watchlist',
+  // /watchlist is not gated: it only issues a permanent redirect to /my-list,
+  // which is itself gated. Gating it here turned the legacy URL into a login
+  // bounce and hid the redirect.
   '/profiles',
   '/watch',
   '/api/account',
