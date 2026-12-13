@@ -12,11 +12,15 @@ type MediaImageProps = {
   loading?: 'lazy' | 'eager';
   fetchPriority?: 'high' | 'low' | 'auto';
   webpSrcSet?: string;
+  /** Responsive candidates for the <img> itself (JPEG/PNG posters). */
+  srcSet?: string;
   sizes?: string;
   /** Shown inside the fallback tile when the artwork is missing or broken. */
   label?: string;
   /** Fallbacks that are decorative rather than descriptive. */
   decorative?: boolean;
+  /** Paint-safety tile behind a loading poster. Off when the poster is known. */
+  showPlaceholder?: boolean;
   ratio?: 'poster' | 'backdrop' | 'square' | 'wide';
 };
 
@@ -108,9 +112,11 @@ function MediaImageContent({
   loading = 'lazy',
   fetchPriority = loading === 'eager' ? 'high' : undefined,
   webpSrcSet,
+  srcSet,
   sizes,
   label,
   decorative = false,
+  showPlaceholder = true,
   ratio = 'poster',
 }: MediaImageProps & { src: string }) {
   const [failed, setFailed] = useState(false);
@@ -153,6 +159,8 @@ function MediaImageContent({
       alt={decorative ? '' : alt}
       width={imgWidth}
       height={imgHeight}
+      srcSet={srcSet}
+      sizes={srcSet ? sizes : undefined}
       loading={loading}
       fetchPriority={fetchPriority}
       decoding="async"
@@ -166,7 +174,7 @@ function MediaImageContent({
     <span
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
-      {ratio === 'poster' && (
+      {ratio === 'poster' && showPlaceholder && (
         <MediaFallback alt={alt} label={label} decorative={decorative} ratio={ratio} placeholder />
       )}
       {webpSrcSet ? (

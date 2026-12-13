@@ -1,0 +1,282 @@
+import { statSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { getMediaItem } from '@/data/catalog';
+import { normalizeTitle } from './classification';
+import type { MediaItem, MediaType } from '@/types/nextmax';
+import {
+  RANKED_SORTS,
+  type RankedCard,
+  type RankedFacets,
+  type RankedIndex,
+  type RankedSort,
+} from '@/types/ranked';
+
+/**
+ * Server-only access to the precomputed ranked indexes. Files are read once,
+ * re-read when the mtime changes, and otherwise served from a 5-minute TTL
+ * cache. Nothing here ever sends the whole list to the browser.
+ */
+
+const TTL_MS = 5 * 60_000;
+
+interface CachedIndex {
+  index: RankedIndex | null;
+  mtimeMs: number;
+  loadedAt: number;
+}
+
+const cache = new Map<string, CachedIndex>();
+const inFlight = new Map<string, Promise<RankedIndex | null>>();
+
+function rankedDir(): string {
+  const override = process.env.RANKED_INDEX_DIR?.trim();
+  return override ? path.resolve(override) : path.join(process.cwd(), 'src', 'data', 'ranked');
+}
+
+function fileFor(type: MediaType, sort: RankedSort): string {
+  return path.join(rankedDir(), `${sort}-${type}.json`);
+}
+
+function isFacetList(value: unknown): value is RankedFacets['genres'] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry) =>
+        entry &&
+        typeof entry === 'object' &&
+        typeof (entry as { value?: unknown }).value === 'string' &&
+        typeof (entry as { count?: unknown }).count === 'number'
+    )
+  );
+}
+
+function isRankedCard(value: unknown): value is RankedCard {
+  if (!value || typeof value !== 'object') return false;
+  const card = value as Partial<RankedCard>;
+  return (
+    Number.isSafeInteger(card.id) &&
+    (card.type === 'movie' || card.type === 'tv') &&
+    typeof card.title === 'string' &&
+    typeof card.rating === 'number' &&
+    typeof card.voteCount === 'number' &&
+    Array.isArray(card.genres)
+  );
+}
+
+function parseIndex(raw: string): RankedIndex | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const index = parsed as Partial<RankedIndex>;
+    if (
+      index.version !== 1 ||
+      !RANKED_SORTS.includes(index.sort as RankedSort) ||
+      (index.type !== 'movie' && index.type !== 'tv') ||
+      !Array.isArray(index.items) ||
+      !index.facets ||
+      !isFacetList(index.facets.genres) ||
+      !isFacetList(index.facets.languages) ||
+      !isFacetList(index.facets.countries) ||
+      !isFacetList(index.facets.decades)
+    ) {
+      return null;
+    }
+    return {
+      ...(index as RankedIndex),
+      items: (index.items as unknown[]).filter(isRankedCard),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function readIndex(type: MediaType, sort: RankedSort): RankedIndex | null {
+  const file = fileFor(type, sort);
+  const key = `${type}:${sort}`;
+  const now = Date.now();
+  const cached = cache.get(key);
+
+  let mtimeMs = 0;
+  try {
+    mtimeMs = statSync(file).mtimeMs;
+  } catch {
+    cache.delete(key);
+    return null;
+  }
+
+  if (cached && cached.mtimeMs === mtimeMs && now - cached.loadedAt < TTL_MS) {
+    return cached.index;
+  }
+
+  let index: RankedIndex | null = null;
+  try {
+    index = parseIndex(readFileSync(file, 'utf8'));
+  } catch {
+    index = null;
+  }
+  cache.set(key, { index, mtimeMs, loadedAt: now });
+  return index;
+}
+
+export function isRankedSort(value: unknown): value is RankedSort {
+  return typeof value === 'string' && RANKED_SORTS.includes(value as RankedSort);
+}
+
+export function loadRankedIndex(type: MediaType, sort: RankedSort): Promise<RankedIndex | null> {
+  const key = `${type}:${sort}`;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const task = Promise.resolve().then(() => readIndex(type, sort));
+  inFlight.set(key, task);
+  task.finally(() => inFlight.delete(key));
+  return task;
+}
+
+export function hasRankedIndex(type: MediaType, sort: RankedSort): boolean {
+  return readIndex(type, sort) !== null;
+}
+
+/** Converts an index card into the card shape the grids already render. */
+export function rankedCardToMediaItem(card: RankedCard): MediaItem {
+  return {
+    id: card.id,
+    type: card.type,
+    title: card.title,
+    overview: '',
+    tagline: '',
+    year: card.year,
+    releaseDate: card.releaseDate,
+    rating: card.rating > 0 ? card.rating : null,
+    voteCount: card.voteCount,
+    certification: '',
+    runtime: card.runtime,
+    genres: card.genres,
+    status: '',
+    originalLanguage: card.language,
+    country: card.country,
+    posterPath: card.posterPath,
+    backdropPath: null,
+    logoPath: null,
+    ambientColor: '',
+    trailerKey: null,
+    shelves: [],
+    popularity: card.popularity,
+    ...(card.type === 'tv' && card.seasons > 0 ? { numberOfSeasons: card.seasons } : {}),
+  };
+}
+
+/**
+ * The curated record wins on a type:id match so the card shows exactly what
+ * the detail page shows. A title mismatch never overrides the index card.
+ */
+export function resolveRankedCard(card: RankedCard): MediaItem {
+  const curated = getMediaItem(card.type, card.id);
+  if (curated && normalizeTitle(curated.title) === normalizeTitle(card.title)) {
+    return curated;
+  }
+  return rankedCardToMediaItem(card);
+}
+
+export interface RankedFilters {
+  genre: string;
+  language: string;
+  country: string;
+  decade: string;
+  rating: string;
+  runtime: string;
+  release: string;
+}
+
+export const EMPTY_RANKED_FILTERS: RankedFilters = {
+  genre: '',
+  language: '',
+  country: '',
+  decade: '',
+  rating: '',
+  runtime: '',
+  release: '',
+};
+
+const RUNTIME_BUCKETS = [
+  { value: 'short', min: 0, max: 90 },
+  { value: 'standard', min: 90, max: 150 },
+  { value: 'long', min: 150, max: Number.MAX_SAFE_INTEGER },
+  { value: 'under-30', min: 0, max: 29 },
+  { value: '30-60', min: 30, max: 60 },
+  { value: 'over-60', min: 61, max: Number.MAX_SAFE_INTEGER },
+] as const;
+
+function decadeOf(year: number): string {
+  return String(Math.floor(year / 10) * 10);
+}
+
+export function matchesRankedFilters(card: RankedCard, filters: RankedFilters): boolean {
+  if (filters.genre) {
+    const genre = filters.genre.toLowerCase();
+    if (!card.genres.some((entry) => entry.toLowerCase() === genre)) return false;
+  }
+  if (filters.language && card.language.toLowerCase() !== filters.language.toLowerCase()) {
+    return false;
+  }
+  if (filters.country && card.country.toUpperCase() !== filters.country.toUpperCase()) {
+    return false;
+  }
+  if (filters.decade && decadeOf(card.year) !== filters.decade) return false;
+  if (filters.rating) {
+    const minimum = Number(filters.rating);
+    if (!Number.isFinite(minimum) || card.rating < minimum) return false;
+  }
+  if (filters.runtime) {
+    const bucket = RUNTIME_BUCKETS.find((entry) => entry.value === filters.runtime);
+    if (!bucket || card.runtime === null || card.runtime <= 0) return false;
+    if (card.runtime < bucket.min || card.runtime > bucket.max) return false;
+  }
+  if (filters.release) {
+    const today = new Date().toISOString().slice(0, 10);
+    const upcoming = Boolean(card.releaseDate) && card.releaseDate > today;
+    if (filters.release === 'upcoming' && !upcoming) return false;
+    if (filters.release === 'released' && upcoming) return false;
+  }
+  return true;
+}
+
+export interface PagedRankedIndex {
+  items: RankedCard[];
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  facets: RankedFacets;
+  basis: RankedIndex['basis'];
+  generatedAt: string;
+  snapshotDate: string;
+  previousSnapshotDate: string | null;
+}
+
+export function paginateRankedIndex(
+  index: RankedIndex,
+  filters: RankedFilters,
+  page: number,
+  pageSize = 20
+): PagedRankedIndex {
+  const filtered = index.items.filter((card) => matchesRankedFilters(card, filters));
+  const totalItems = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
+  const start = (safePage - 1) * pageSize;
+  return {
+    items: filtered.slice(start, start + pageSize),
+    page: safePage,
+    totalPages,
+    totalItems,
+    pageSize,
+    facets: index.facets,
+    basis: index.basis,
+    generatedAt: index.generatedAt,
+    snapshotDate: index.snapshotDate,
+    previousSnapshotDate: index.previousSnapshotDate,
+  };
+}
+
+

@@ -1,6 +1,7 @@
 'use client';
 
 import type { MediaItem } from '@/types/nextmax';
+import { rankedPosterSources } from '@/lib/rankedPoster';
 import { getCardDateLabel, isUpcomingItem } from '@/lib/titleAvailability';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { AddIcon, CheckIcon } from './icons';
@@ -41,6 +42,8 @@ export function PosterCard({ item, rank, contextLabel, loading = 'lazy' }: Poste
     formatRatingLabel(item),
   ].filter(Boolean);
 
+  const poster = rankedPosterSources(item.posterPath);
+
   return (
     <article
       className={`watch-card${rank !== undefined ? ' watch-card-ranked' : ''}`}
@@ -61,12 +64,15 @@ export function PosterCard({ item, rank, contextLabel, loading = 'lazy' }: Poste
         title={item.title}
       >
         <MediaImage
-          src={item.posterPath}
+          src={poster.src}
+          srcSet={poster.srcSet}
+          sizes="(max-width: 640px) 42vw, 210px"
           alt={item.title}
           label={item.title}
           width={200}
           height={300}
           loading={loading}
+          showPlaceholder={false}
         />
         <AvailabilityBadge item={item} className="availability-badge-card" />
         {progressPct > 0 && (

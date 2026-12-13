@@ -22,9 +22,16 @@ interface HomeCatalogueProps {
   slides: HomeHeroSlide[];
   latestItems: MediaItem[];
   shelves: ShelfSection[];
+  shelfNotes?: Partial<Record<ShelfId, string>>;
 }
 
-export function HomeCatalogue({ slides, latestItems, shelves }: HomeCatalogueProps) {
+export function HomeCatalogue({
+  slides,
+  latestItems,
+  shelves,
+  shelfNotes,
+}: HomeCatalogueProps) {
+  const notes: Partial<Record<ShelfId, string>> = { ...SHELF_NOTES, ...shelfNotes };
   return (
     <>
       <SiteHeader />
@@ -75,7 +82,7 @@ export function HomeCatalogue({ slides, latestItems, shelves }: HomeCataloguePro
             key={section.id}
             section={section}
             isFirst={index === 0}
-            note={SHELF_NOTES[section.id]}
+            note={notes[section.id]}
           />
         ))}
 

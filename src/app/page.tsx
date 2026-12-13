@@ -4,6 +4,7 @@ import { formatRatingLabel } from '@/components/sites/nextmax/ratingLabel';
 import { buildHomeShelves, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { HERO_SLIDES } from '@/data/heroSlides';
 import { isCataloguePublished, latestMetadataGaps } from '@/lib/catalogueFilters';
+import { buildRankedHomeRails } from '@/lib/homeRankedRails.server';
 import { titleKey } from '@/lib/homeRails';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
@@ -55,11 +56,16 @@ export default async function HomePage() {
   const reservedKeys = new Set(heroKeys);
   latestItems.forEach((item) => reservedKeys.add(titleKey(item)));
 
-  const shelves = buildHomeShelves({ reservedKeys }).map((section) => ({
-    ...section,
-    title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
-    items: section.items.map((item) => withCanonicalDisplayMetadata(item, today)),
-  }));
+  // Ranked indexes back the rails. Before the first index build (or in a
+  // deployment without them) the curated shelves remain the honest fallback.
+  const rankedHome = await buildRankedHomeRails(reservedKeys);
+  const shelves = rankedHome.shelves.length > 0
+    ? rankedHome.shelves
+    : buildHomeShelves({ reservedKeys }).map((section) => ({
+        ...section,
+        title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
+        items: section.items.map((item) => withCanonicalDisplayMetadata(item, today)),
+      }));
 
   return (
     <>
@@ -68,6 +74,7 @@ export default async function HomePage() {
         slides={slides}
         latestItems={latestItems}
         shelves={shelves}
+        shelfNotes={rankedHome.shelves.length > 0 ? rankedHome.notes : undefined}
       />
     </>
   );

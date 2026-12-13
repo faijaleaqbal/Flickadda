@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
+import { rankedPosterSources } from '@/lib/rankedPoster';
 import { getCardDateLabel } from '@/lib/titleAvailability';
 import { weightedRating } from '@/lib/ranking';
 import {
@@ -81,6 +82,7 @@ export function PosterGridCard({
 }) {
   const badge = getBadgeLabel(item, badgeLabel);
   const ratingLabel = formatRatingLabel(item);
+  const poster = rankedPosterSources(item.posterPath);
   const subParts = [
     badge,
     getCardDateLabel(item),
@@ -97,13 +99,16 @@ export function PosterGridCard({
     >
       <div className="poster-media">
         <MediaImage
-          src={item.posterPath}
+          src={poster.src}
+          srcSet={poster.srcSet}
+          sizes="(max-width: 640px) 42vw, 200px"
           alt={item.title}
           label={item.title}
           width={200}
           height={300}
           ratio="poster"
           loading={loading}
+          showPlaceholder={false}
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
@@ -125,9 +130,18 @@ const SORT_LABELS: Record<ListingSort, string> = {
 const SORT_INTROS: Record<ListingSort, string> = {
   library: 'Browse the full title library, updated daily.',
   latest: 'Recent additions to the catalogue.',
-  popular: 'Popular titles across the curated catalogue.',
-  trending: 'Trending titles across the curated catalogue.',
+  popular: 'Popular titles across the catalogue.',
+  trending: 'Trending titles across the catalogue.',
   top: 'Top rated titles ranked by weighted rating and vote count.',
+};
+
+const INDEX_INTROS: Record<ListingSort, string> = {
+  library: '',
+  latest: '',
+  popular: 'Full library: ranked by popularity and vote count.',
+  trending:
+    'Full library: ordered by current popularity. Daily trend deltas begin after the next snapshot.',
+  top: 'Full library: Bayesian weighted rating, with 500+ votes for movies and 200+ for shows.',
 };
 
 export function CatalogueGridClient({
@@ -141,6 +155,8 @@ export function CatalogueGridClient({
   options,
   filters,
   languageDiscovery,
+  indexBacked,
+  rankedBasis,
 }: {
   category: CatalogueCategory;
   sorts: SortOption[];
@@ -152,6 +168,8 @@ export function CatalogueGridClient({
   options: FilterOptions;
   filters: CatalogueFilterState;
   languageDiscovery?: Array<{ code: string; label: string; count: number }>;
+  indexBacked: boolean;
+  rankedBasis: 'delta' | 'popularity' | null;
 }) {
   const meta = CATEGORY_META[category];
   const router = useRouter();
@@ -213,9 +231,13 @@ export function CatalogueGridClient({
 
       <p className="page-intro">
         <strong>{SORT_LABELS[activeSort]}</strong> —{' '}
-        {!providerView && (activeSort === 'library' || activeSort === 'latest')
-          ? meta.intro
-          : SORT_INTROS[activeSort]}
+        {indexBacked && activeSort === 'trending' && rankedBasis === 'delta'
+          ? 'Full library: ranked by the daily change in popularity.'
+          : indexBacked
+            ? INDEX_INTROS[activeSort]
+            : !providerView && (activeSort === 'library' || activeSort === 'latest')
+              ? meta.intro
+              : SORT_INTROS[activeSort]}
       </p>
 
       {languageDiscovery && languageDiscovery.length > 0 && (
@@ -245,8 +267,10 @@ export function CatalogueGridClient({
         resultCount={paged.totalItems ?? paged.items.length}
         scopeLabel={
           providerView
-            ? 'Full Library pages come from the provider feed. Choosing a filter (or Popular / Trending / Top Rated) searches the curated catalogue.'
-            : 'Curated catalogue (use Full Library for all titles)'
+            ? 'Full Library pages come from the provider feed. Choosing a filter (or Popular / Trending / Top Rated) searches the ranked full-library index.'
+            : indexBacked
+              ? `Full library · ${(paged.totalItems ?? 0).toLocaleString('en-US')} ranked titles`
+              : undefined
         }
         runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
         preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
@@ -269,7 +293,7 @@ export function CatalogueGridClient({
               key={`${item.type}-${item.id}`}
               item={item}
               badgeLabel={meta.badge}
-              showWeighted={activeSort === 'top'}
+              showWeighted={activeSort === 'top' && !indexBacked}
               loading={index < 8 ? 'eager' : 'lazy'}
             />
           ))}
