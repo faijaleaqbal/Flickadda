@@ -35,6 +35,7 @@ const PAGE_SIZE = 20;
 const INDIAN_LANGUAGES = ['hi', 'ta', 'te', 'ml', 'kn', 'bn', 'mr', 'pa'] as const;
 
 const RANKED_SORT_BY_LISTING: Partial<Record<ListingSort, RankedSort>> = {
+  latest: 'latest',
   popular: 'popular',
   trending: 'trending',
   top: 'top-rated',

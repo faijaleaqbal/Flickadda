@@ -306,7 +306,7 @@ export function CatalogueGridClient({
           page={paged.page}
           totalPages={paged.totalPages}
           totalItems={paged.totalItems}
-          pageSize={activeSort === 'latest' ? 10 : PAGE_SIZE}
+          pageSize={indexBacked || activeSort !== 'latest' ? PAGE_SIZE : 10}
           pageItemCount={paged.items.length}
           extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
         />

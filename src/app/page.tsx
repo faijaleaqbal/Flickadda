@@ -6,6 +6,7 @@ import { HERO_SLIDES } from '@/data/heroSlides';
 import { isCataloguePublished, latestMetadataGaps } from '@/lib/catalogueFilters';
 import { buildRankedHomeRails } from '@/lib/homeRankedRails.server';
 import { titleKey } from '@/lib/homeRails';
+import { loadRankedIndex, resolveRankedCard } from '@/lib/rankedIndexes.server';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
 import {
@@ -13,12 +14,29 @@ import {
   isUpcomingItem,
   withCanonicalDisplayMetadata,
 } from '@/lib/titleAvailability';
+import type { MediaItem } from '@/types/nextmax';
 
 export const metadata = publicMetadata(
   '/',
   'FlickAdda | Movies & Web Series Catalogue',
   'Explore movies and web series on FlickAdda. Browse featured titles, discover series and save favourites to your watchlist.'
 );
+
+/** Fallback used only before the first ranked index exists. */
+function curatedLatest(heroKeys: ReadonlySet<string>, today: string): MediaItem[] {
+  const seen = new Set(heroKeys);
+  const items: MediaItem[] = [];
+  for (const raw of getCataloguePool({ category: 'movie', sort: 'latest' })) {
+    if (!isCataloguePublished(raw)) continue;
+    if (!isUpcomingItem(raw, today) && latestMetadataGaps(raw).length > 0) continue;
+    const key = titleKey(raw);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push(withCanonicalDisplayMetadata(raw, today));
+    if (items.length === 6) break;
+  }
+  return items;
+}
 
 export default async function HomePage() {
   const today = new Date().toISOString().slice(0, 10);
@@ -41,17 +59,15 @@ export default async function HomePage() {
 
   const heroKeys = new Set(slides.map(({ item }) => titleKey(item)));
 
-  const latestItems = [];
-  const seen = new Set(heroKeys);
-  for (const raw of getCataloguePool({ category: 'movie', sort: 'latest' })) {
-    if (!isCataloguePublished(raw)) continue;
-    if (!isUpcomingItem(raw, today) && latestMetadataGaps(raw).length > 0) continue;
-    const key = titleKey(raw);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    latestItems.push(withCanonicalDisplayMetadata(raw, today));
-    if (latestItems.length === 6) break;
-  }
+  // The homepage rail and the Latest page read the same precomputed index, so
+  // the six titles shown here are the first six the page lists.
+  const latestIndex = await loadRankedIndex('movie', 'latest');
+  const latestFromIndex = (latestIndex?.items ?? [])
+    .filter((card) => !heroKeys.has(titleKey(card)))
+    .slice(0, 6)
+    .map((card) => withCanonicalDisplayMetadata(resolveRankedCard(card), today));
+  const latestItems: MediaItem[] =
+    latestFromIndex.length > 0 ? latestFromIndex : curatedLatest(heroKeys, today);
 
   const reservedKeys = new Set(heroKeys);
   latestItems.forEach((item) => reservedKeys.add(titleKey(item)));
