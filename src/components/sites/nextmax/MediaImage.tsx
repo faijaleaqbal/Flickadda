@@ -19,6 +19,8 @@ type MediaImageProps = {
   label?: string;
   /** Fallbacks that are decorative rather than descriptive. */
   decorative?: boolean;
+  /** Paint-safety tile behind a loading poster. Off when the poster is known. */
+  showPlaceholder?: boolean;
   ratio?: 'poster' | 'backdrop' | 'square' | 'wide';
 };
 
@@ -114,6 +116,7 @@ function MediaImageContent({
   sizes,
   label,
   decorative = false,
+  showPlaceholder = true,
   ratio = 'poster',
 }: MediaImageProps & { src: string }) {
   const [failed, setFailed] = useState(false);
@@ -171,7 +174,7 @@ function MediaImageContent({
     <span
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
-      {ratio === 'poster' && (
+      {ratio === 'poster' && showPlaceholder && (
         <MediaFallback alt={alt} label={label} decorative={decorative} ratio={ratio} placeholder />
       )}
       {webpSrcSet ? (

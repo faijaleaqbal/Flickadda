@@ -108,6 +108,7 @@ export function PosterGridCard({
           height={300}
           ratio="poster"
           loading={loading}
+          showPlaceholder={false}
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
