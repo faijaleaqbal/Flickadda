@@ -95,3 +95,38 @@ standalone build ships the data.
 
 Movies and Web Series only. No Anime/Kids section, rail, label or copy; anime
 titles are excluded from general rails by the quality gate.
+
+## Candidates must be provider-backed
+
+Every card links to a detail page, and that page only renders when the provider
+has a record for the ID. Bounded mode therefore intersects the TMDB discovery
+lists and the provider "latest" feeds with the local ID index
+(`src/data/provider-index/*.txt`, a local file read). Curated records are
+provider-backed already and are always kept. Known-dead IDs from the local
+provider caches are dropped before any TMDB call.
+
+## Current state (2026-12-13)
+
+- Builder, loader, `/api/list`, catalogue wiring and home rails are implemented.
+- `src/data/ranked/*.json` is **not** generated in this workspace:
+  `TMDB_API_KEY` is absent from the environment and `.env.local` (only
+  `GOOGLE_CLIENT_ID` is set), and TMDB answers 401 without it. The builder
+  aborts with a one-line message rather than emitting fake vote counts.
+- Until the indexes exist: home rails fall back to the curated shelves,
+  `?sort=popular|trending|top` falls back to the curated pool, and
+  `/api/list` returns 503. Nothing renders an empty or mislabelled list.
+- Local verification used `temp/ranked-fixture/` (1,000 synthetic-vote cards
+  built from provider-verified titles) via `RANKED_INDEX_DIR`; that fixture is
+  gitignored and never shipped.
+
+### Production cron
+
+```
+node scripts/build-ranked-indexes.mjs --full-scan   # or npm run ranked:build:full
+```
+
+Runs nightly. Writes `src/data/ranked/*.json` and appends one popularity
+snapshot per day to `temp/ranked/trending-snapshots.json` (7 kept). The second
+run onward produces real trending deltas; the first run's trending rail is
+labelled as current popularity.
+
