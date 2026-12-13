@@ -190,7 +190,6 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
 
   if (activeIndex) {
     const view = paginateRankedIndex(activeIndex, filters, page, PAGE_SIZE);
-    if (page > view.totalPages) notFound();
     paged = {
       items: view.items.map(resolveRankedCard),
       page: view.page,
