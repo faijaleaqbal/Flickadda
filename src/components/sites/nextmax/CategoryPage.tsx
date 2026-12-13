@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getCataloguePage, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { loadFullLibrary, loadLatestLibrary } from '@/lib/movieCatalogue.server';
 import {
+  CATALOGUE_DECADES,
   collectFilterOptions,
   EMPTY_FILTERS,
   filterItems,
@@ -9,9 +10,17 @@ import {
   languageLabel,
   paginate,
   parseFilters,
+  type FilterOptions,
 } from '@/lib/catalogueFilters';
+import { countryLabel } from '@/lib/countries';
+import {
+  loadRankedIndex,
+  paginateRankedIndex,
+  resolveRankedCard,
+} from '@/lib/rankedIndexes.server';
 import { publicMetadata } from '@/lib/seo';
 import type { CatalogueSort } from '@/types/nextmax';
+import type { RankedFacets, RankedIndex, RankedSort } from '@/types/ranked';
 import {
   CatalogueGridClient,
   type CatalogueCategory,
@@ -23,6 +32,12 @@ import { SiteFooter } from './SiteFooter';
 
 const PAGE_SIZE = 20;
 const INDIAN_LANGUAGES = ['hi', 'ta', 'te', 'ml', 'kn', 'bn', 'mr', 'pa'] as const;
+
+const RANKED_SORT_BY_LISTING: Partial<Record<ListingSort, RankedSort>> = {
+  popular: 'popular',
+  trending: 'trending',
+  top: 'top-rated',
+};
 
 function libraryPage(value: unknown) {
   return /^[1-9]\d{0,4}$/.test(String(value)) && !Array.isArray(value) ? Number(value) : null;
@@ -45,6 +60,38 @@ const SORTS_BY_CATEGORY: Record<CatalogueCategory, SortOption[]> = {
   movie: SORT_OPTIONS,
   tv: SORT_OPTIONS,
 };
+
+/** Filter menus for an index-backed list come from its precomputed facets. */
+function rankedFilterOptions(facets: RankedFacets): FilterOptions {
+  const countryOptions = facets.countries.map(({ value, count }) => ({
+    code: value,
+    label: countryLabel(value),
+    count,
+  }));
+  const decades = new Set<string>([
+    ...facets.decades.map(({ value }) => value),
+    ...CATALOGUE_DECADES,
+  ]);
+  return {
+    genres: facets.genres.map(({ value }) => value),
+    decades: [...decades].sort((a, b) => Number(b) - Number(a)),
+    languages: facets.languages.map(({ value }) => value),
+    countries: countryOptions.map((option) => option.code),
+    countryOptions,
+    countryCounts: Object.fromEntries(countryOptions.map((option) => [option.code, option.count])),
+    hasCountryData: countryOptions.length > 0,
+  };
+}
+
+function indianLanguageDiscovery(index: RankedIndex | null) {
+  if (!index) return undefined;
+  const entries = INDIAN_LANGUAGES.map((code) => ({
+    code,
+    label: languageLabel(code),
+    count: index.facets.languages.find((facet) => facet.value === code)?.count ?? 0,
+  })).filter((entry) => entry.count > 0);
+  return entries.length > 0 ? entries : undefined;
+}
 
 type Category = keyof typeof categories;
 export type CategoryProps = {
@@ -82,13 +129,32 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const filters = parseFilters(query);
   const filtered = hasActiveFilters(filters);
   const [kind] = categories[category];
+
+  const sorts = SORTS_BY_CATEGORY[kind];
+  const defaultSort: ListingSort = 'latest';
+  // An unrecognised ?sort= value must land on the default view, not silently
+  // relabel curated data with a "Latest additions" heading.
+  if (sort && !sorts.some(({ value }) => value === sort)) {
+    redirect('/' + category);
+  }
+  const activeSort = sorts.find(({ value }) => value === sort)?.value ?? defaultSort;
+
+  const rankedSort = RANKED_SORT_BY_LISTING[activeSort] ?? null;
+  const activeIndex = rankedSort ? await loadRankedIndex(kind, rankedSort) : null;
+
   const totalPages = getCataloguePage({ category: kind }).totalPages;
   const supportsProviderLibrary = kind === 'movie' || kind === 'tv';
-  const liveSort = supportsProviderLibrary && !filtered && (!sort || sort === 'latest' || sort === 'library');
+  const liveSort =
+    !activeIndex &&
+    supportsProviderLibrary &&
+    !filtered &&
+    (!sort || sort === 'latest' || sort === 'library');
   const rawLive = liveSort
     ? await (sort === 'library' ? loadFullLibrary(kind, page) : loadLatestLibrary(kind, page))
     : undefined;
-  if (!filtered && page > (rawLive?.totalPages ?? (liveSort ? Infinity : totalPages))) notFound();
+  if (!filtered && !activeIndex && page > (rawLive?.totalPages ?? (liveSort ? Infinity : totalPages))) {
+    notFound();
+  }
 
   const live = rawLive
     ? {
@@ -110,38 +176,63 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
       }
     : rawLive;
 
-  const sorts = SORTS_BY_CATEGORY[kind];
-  const defaultSort: ListingSort = 'latest';
-  // An unrecognised ?sort= value must land on the default view, not silently
-  // relabel curated data with a "Latest additions" heading.
-  if (sort && !sorts.some(({ value }) => value === sort)) {
-    redirect('/' + category);
-  }
-  const activeSort = sorts.find(({ value }) => value === sort)?.value ?? defaultSort;
   const providerView = live !== undefined;
-  // Filter option counts come from the pool the page actually lists, so the
-  // per-country counts always sum to the total shown for the active sort.
-  const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
-  const sortedPool = providerView
-    ? []
-    : getCataloguePool({ category: kind, sort: catalogueSort });
-  const publishedPool = providerView ? [] : filterItems(sortedPool, EMPTY_FILTERS);
-  const options = collectFilterOptions(publishedPool);
-  const publishedMoviePool = kind === 'movie'
-    ? filterItems(getCataloguePool({ category: 'movie', sort: 'popular' }), EMPTY_FILTERS)
-    : [];
-  const languageDiscovery = INDIAN_LANGUAGES.map((code) => ({
-    code,
-    label: languageLabel(code),
-    count: publishedMoviePool.filter((item) => item.originalLanguage.toLowerCase() === code).length,
-  })).filter((entry) => entry.count > 0);
-  const paged = providerView
-    ? live ?? { items: [], page, totalPages: 1, totalItems: null }
-    : paginate(
-        filterItems(sortedPool, filters),
-        page,
-        PAGE_SIZE
+
+  let paged: {
+    items: ReturnType<typeof resolveRankedCard>[];
+    page: number;
+    totalPages: number;
+    totalItems: number | null;
+  };
+  let options: FilterOptions;
+  let indexBacked = false;
+  let rankedBasis: RankedIndex['basis'] = null;
+
+  if (activeIndex) {
+    const view = paginateRankedIndex(activeIndex, filters, page, PAGE_SIZE);
+    if (page > view.totalPages) notFound();
+    paged = {
+      items: view.items.map(resolveRankedCard),
+      page: view.page,
+      totalPages: view.totalPages,
+      totalItems: view.totalItems,
+    };
+    options = rankedFilterOptions(activeIndex.facets);
+    indexBacked = true;
+    rankedBasis = activeIndex.basis;
+  } else {
+    // Filter option counts come from the pool the page actually lists, so the
+    // per-country counts always sum to the total shown for the active sort.
+    const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
+    const sortedPool = providerView
+      ? []
+      : getCataloguePool({ category: kind, sort: catalogueSort });
+    const publishedPool = providerView ? [] : filterItems(sortedPool, EMPTY_FILTERS);
+    options = collectFilterOptions(publishedPool);
+    paged = providerView
+      ? live ?? { items: [], page, totalPages: 1, totalItems: null }
+      : paginate(filterItems(sortedPool, filters), page, PAGE_SIZE);
+  }
+
+  let languageDiscovery;
+  if (kind === 'movie') {
+    const popularIndex =
+      activeIndex?.sort === 'popular' ? activeIndex : await loadRankedIndex('movie', 'popular');
+    languageDiscovery = indianLanguageDiscovery(popularIndex);
+    if (!languageDiscovery) {
+      const publishedMoviePool = filterItems(
+        getCataloguePool({ category: 'movie', sort: 'popular' }),
+        EMPTY_FILTERS
       );
+      languageDiscovery = INDIAN_LANGUAGES.map((code) => ({
+        code,
+        label: languageLabel(code),
+        count: publishedMoviePool.filter(
+          (item) => item.originalLanguage.toLowerCase() === code
+        ).length,
+      })).filter((entry) => entry.count > 0);
+    }
+  }
 
   return (
     <>
@@ -158,6 +249,8 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
           options={options}
           filters={filters}
           languageDiscovery={kind === 'movie' ? languageDiscovery : undefined}
+          indexBacked={indexBacked}
+          rankedBasis={rankedBasis}
         />
       </main>
       <SiteFooter />

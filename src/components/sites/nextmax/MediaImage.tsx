@@ -12,6 +12,8 @@ type MediaImageProps = {
   loading?: 'lazy' | 'eager';
   fetchPriority?: 'high' | 'low' | 'auto';
   webpSrcSet?: string;
+  /** Responsive candidates for the <img> itself (JPEG/PNG posters). */
+  srcSet?: string;
   sizes?: string;
   /** Shown inside the fallback tile when the artwork is missing or broken. */
   label?: string;
@@ -108,6 +110,7 @@ function MediaImageContent({
   loading = 'lazy',
   fetchPriority = loading === 'eager' ? 'high' : undefined,
   webpSrcSet,
+  srcSet,
   sizes,
   label,
   decorative = false,
@@ -153,6 +156,8 @@ function MediaImageContent({
       alt={decorative ? '' : alt}
       width={imgWidth}
       height={imgHeight}
+      srcSet={srcSet}
+      sizes={srcSet ? sizes : undefined}
       loading={loading}
       fetchPriority={fetchPriority}
       decoding="async"
