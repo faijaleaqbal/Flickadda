@@ -1,6 +1,6 @@
 import type { MediaItem, MediaType, ShelfId, ShelfSection } from '@/types/nextmax';
 import type { RankedSort } from '@/types/ranked';
-import { titleKey } from './homeRails';
+import { isLowQualityShow } from './showGenres';
 import { loadRankedIndex, resolveRankedCard } from './rankedIndexes.server';
 import { withCanonicalDisplayMetadata } from './titleAvailability';
 
@@ -50,6 +50,14 @@ const RAILS: RailDefinition[] = [
     moreHref: '/shows?sort=trending',
   },
   {
+    id: 'popular-shows',
+    type: 'tv',
+    sort: 'popular',
+    title: 'Popular shows',
+    moreLabel: 'View all popular shows',
+    moreHref: '/shows?sort=popular',
+  },
+  {
     id: 'top-rated-shows',
     type: 'tv',
     sort: 'top-rated',
@@ -64,16 +72,8 @@ export interface RankedHomeRails {
   notes: Partial<Record<ShelfId, string>>;
 }
 
-/**
- * Builds home rails from the ranked indexes. Titles already claimed by the hero
- * (or by a previous rail) are skipped and the rail backfills from the same
- * index, so a rail keeps its full length without repeating a poster.
- */
-export async function buildRankedHomeRails(
-  reservedKeys: ReadonlySet<string>
-): Promise<RankedHomeRails> {
+export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
   const indexes = await Promise.all(RAILS.map((rail) => loadRankedIndex(rail.type, rail.sort)));
-  const seen = new Set<string>(reservedKeys);
   const shelves: ShelfSection[] = [];
   const notes: Partial<Record<ShelfId, string>> = {};
 
@@ -84,11 +84,9 @@ export async function buildRankedHomeRails(
     const items: MediaItem[] = [];
     for (const card of index.items.slice(0, PER_RAIL_SCAN)) {
       if (items.length >= PER_RAIL) break;
-      if (seen.has(titleKey(card))) continue;
+      if (isLowQualityShow(card) || (card.language === 'ja' && card.genres.includes('Animation'))) continue;
       const item = withCanonicalDisplayMetadata(resolveRankedCard(card));
-      const key = titleKey(item);
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (isLowQualityShow(item) || (item.originalLanguage === 'ja' && item.genres.includes('Animation'))) continue;
       items.push(item);
     }
     if (items.length === 0) return;

@@ -63,7 +63,6 @@ export function HomeCatalogue({
             <div className="home-latest-head">
               <div>
                 <h2 id="home-latest-title">Latest additions</h2>
-                <p>Recent releases with real artwork and a vote history — the same order as the Latest page.</p>
               </div>
               <Link href="/movies" className="sort-pill">
                 View all latest movies

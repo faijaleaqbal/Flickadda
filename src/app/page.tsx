@@ -63,7 +63,7 @@ export default async function HomePage() {
   // the six titles shown here are the first six the page lists.
   const latestIndex = await loadRankedIndex('movie', 'latest');
   const latestFromIndex = (latestIndex?.items ?? [])
-    .filter((card) => !heroKeys.has(titleKey(card)))
+    .filter((card) => !(card.language === 'ja' && card.genres.includes('Animation')))
     .slice(0, 6)
     .map((card) => withCanonicalDisplayMetadata(resolveRankedCard(card), today));
   const latestItems: MediaItem[] =
@@ -74,7 +74,7 @@ export default async function HomePage() {
 
   // Ranked indexes back the rails. Before the first index build (or in a
   // deployment without them) the curated shelves remain the honest fallback.
-  const rankedHome = await buildRankedHomeRails(reservedKeys);
+  const rankedHome = await buildRankedHomeRails();
   const shelves = rankedHome.shelves.length > 0
     ? rankedHome.shelves
     : buildHomeShelves({ reservedKeys }).map((section) => ({
