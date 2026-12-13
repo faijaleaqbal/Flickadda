@@ -2,6 +2,7 @@ import type { MediaItem } from '../types/nextmax';
 import { TMDB_IDENTITIES } from '../data/tmdbIdentities.generated';
 import { matchesCategory, type CatalogueFilter } from './classification';
 import {
+  collectFilterOptions,
   isCataloguePublished,
   matchesFilters,
   type CatalogueFilterState,
@@ -38,6 +39,7 @@ export interface SearchOptions {
 }
 
 export interface SearchResult {
+  facets?: ReturnType<typeof collectFilterOptions>;
   items: MediaItem[];
   total: number;
   query: string;
@@ -318,6 +320,7 @@ export function searchCatalogue(
   const suggestions = suggestionSource.slice(0, options.limit ?? 8).map(({ item }) => item.title);
 
   return {
+    facets: collectFilterOptions(chosen.map(({ item }) => item)),
     items: resultItems,
     total,
     query: trimmed,

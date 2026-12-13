@@ -86,7 +86,7 @@ export function FilterBar({
       key: 'language',
       label: 'Language',
       value: filters.language,
-      choices: options.languages.map((code) => ({ value: code, label: languageLabel(code) })),
+      choices: options.languages.map((code) => ({ value: code, label: languageLabel(code) })).filter(({ value, label }) => label !== value.toUpperCase()),
     },
     ...(options.hasCountryData
       ? [
@@ -94,9 +94,9 @@ export function FilterBar({
             key: 'country' as FilterParamKey,
             label: 'Country',
             value: filters.country,
-            choices: options.countryOptions.map((option) => ({
+            choices: options.countryOptions.filter((option) => option.label !== option.code).map((option) => ({
               value: option.code,
-              label: formatCountryOptionLabel(option.code, option.count),
+              label: formatCountryOptionLabel(option.code),
             })),
           },
         ]

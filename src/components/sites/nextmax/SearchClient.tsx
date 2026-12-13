@@ -305,7 +305,7 @@ export function SearchClient({
         <FilterBar
           basePath="/search"
           filters={filters}
-          options={options}
+          options={result.facets ?? options}
           resultCount={result.total}
           scopeLabel={activeType === 'all' ? 'All titles' : SEARCH_TABS.find((tab) => tab.value === activeType)?.label}
           preserve={{

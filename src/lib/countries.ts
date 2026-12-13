@@ -140,7 +140,12 @@ export function countryForItem(
   return countryForLanguage(item.originalLanguage);
 }
 
+const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 export const COUNTRY_LABELS: Record<string, string> = {
+  SU: 'Soviet Union',
+  XC: 'Czechoslovakia',
+  YU: 'Yugoslavia',
+  XI: 'East Germany',
   US: 'United States',
   GB: 'United Kingdom',
   UK: 'United Kingdom',
@@ -219,7 +224,8 @@ export const COUNTRY_LABELS: Record<string, string> = {
 
 export function countryLabel(code: string): string {
   const normalized = normalizeCountryCode(code);
-  return COUNTRY_LABELS[normalized] ?? normalized;
+  if (!/^[A-Z]{2}$/.test(normalized)) return normalized;
+  return COUNTRY_LABELS[normalized] ?? regionNames.of(normalized) ?? normalized;
 }
 
 export function formatCountryOptionLabel(code: string, count?: number): string {

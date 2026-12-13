@@ -267,8 +267,12 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   so: 'Somali',
 };
 
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+
 export function languageLabel(code: string): string {
-  return LANGUAGE_LABELS[code.toLowerCase()] ?? code.toUpperCase();
+  if (code.toLowerCase() === 'cn') return 'Cantonese';
+  if (!/^[a-z]{2,3}$/i.test(code)) return code.toUpperCase();
+  return LANGUAGE_LABELS[code.toLowerCase()] ?? languageNames.of(code) ?? code.toUpperCase();
 }
 
 export function decadeLabel(decade: string): string {
