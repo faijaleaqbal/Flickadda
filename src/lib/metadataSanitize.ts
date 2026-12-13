@@ -1,7 +1,7 @@
 import type { MediaType } from '../types/nextmax';
 
 const TRAILING_SERIES_SUFFIX_RE =
-  /\s*\((?:TV\s+(?:Mini\s+)?Series|Mini\s+Series|Film|Movie|Video|Short)(?:\s+\d{4}(?:\s*[–-]\s*(?:\d{4})?)?)?\s*\)\s*$/i;
+  /\s*\((?:TV\s+(?:Mini\s+)?(?:Series|Movie|Special)|Mini\s+Series|Podcast\s+Series|Film|Movie|Video|Short)(?:\s+\d{4}(?:\s*[–-]\s*(?:\d{4})?)?)?\s*\)\s*$/i;
 const TRAILING_YEAR_PAREN_RE = /\s*\(((?:18|19|20|21)\d{2})(?:\s*[–-]\s*(?:(?:18|19|20|21)\d{2})?)?\)\s*$/;
 const TRAILING_BARE_YEAR_RE = /\s+((?:18|19|20|21)\d{2})$/;
 
@@ -15,6 +15,19 @@ export function cleanProviderTitle(
 ): { title: string; extractedYear: number } {
   let title = rawTitle.replace(/\s+/g, ' ').trim();
   let extractedYear = knownYear && knownYear > 0 ? knownYear : 0;
+
+  // Provider feeds append the release year after the type suffix
+  // ("Chefs Ahoy (TV Series 2026– ) 2026"), so remove that bare year first and
+  // then the now-trailing parenthetical.
+  const bareMatch = title.match(TRAILING_BARE_YEAR_RE);
+  if (bareMatch) {
+    const yr = Number(bareMatch[1]);
+    if (!knownYear || knownYear === yr) {
+      if (!extractedYear) extractedYear = yr;
+      const stripped = title.slice(0, bareMatch.index).trim();
+      if (stripped) title = stripped;
+    }
+  }
 
   for (let i = 0; i < 3; i += 1) {
     const seriesMatch = title.match(TRAILING_SERIES_SUFFIX_RE);
@@ -38,16 +51,6 @@ export function cleanProviderTitle(
     }
 
     break;
-  }
-
-  const bareMatch = title.match(TRAILING_BARE_YEAR_RE);
-  if (bareMatch) {
-    const yr = Number(bareMatch[1]);
-    if (!knownYear || knownYear === yr) {
-      if (!extractedYear) extractedYear = yr;
-      const stripped = title.slice(0, bareMatch.index).trim();
-      if (stripped) title = stripped;
-    }
   }
 
   return { title: title.slice(0, 200), extractedYear };

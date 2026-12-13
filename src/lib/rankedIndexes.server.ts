@@ -167,13 +167,20 @@ export function rankedCardToMediaItem(card: RankedCard): MediaItem {
 }
 
 /**
- * The curated record wins on a type:id match so the card shows exactly what
- * the detail page shows. A title mismatch never overrides the index card.
+ * The curated record wins for display metadata (overview, poster, backdrop) so
+ * the card shows what the detail page shows. Score and vote count always come
+ * from the ranked index — one vote source — and a title mismatch never
+ * overrides the index card.
  */
 export function resolveRankedCard(card: RankedCard): MediaItem {
   const curated = getMediaItem(card.type, card.id);
   if (curated && normalizeTitle(curated.title) === normalizeTitle(card.title)) {
-    return curated;
+    return {
+      ...curated,
+      rating: card.rating > 0 ? card.rating : curated.rating,
+      voteCount: card.voteCount,
+      popularity: card.popularity || curated.popularity,
+    };
   }
   return rankedCardToMediaItem(card);
 }

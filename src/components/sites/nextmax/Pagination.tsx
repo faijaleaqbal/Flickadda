@@ -18,6 +18,12 @@ interface PaginationProps {
   label?: string;
 }
 
+function singular(noun: string): string {
+  if (noun === 'titles') return 'title';
+  if (noun === 'shows') return 'show';
+  return noun.replace(/s$/, '');
+}
+
 function pageWindow(page: number, totalPages: number): Array<number | 'gap'> {
   if (totalPages <= 7) {
     return Array.from({ length: totalPages }, (_, index) => index + 1);
@@ -49,6 +55,8 @@ export function Pagination({
   label = 'Pagination',
 }: PaginationProps) {
   const knownTotal = totalItems ?? null;
+  // "Showing 1 of 1 title", never "1 titles".
+  const noun = knownTotal === 1 ? singular(itemNoun) : itemNoun;
   const shownOnPage = pageItemCount ?? pageSize;
   const estimatedTotal = totalPages * pageSize;
   const from = knownTotal === null ? (page - 1) * pageSize + 1 : knownTotal === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -62,13 +70,13 @@ export function Pagination({
         {knownTotal === null ? (
           <>
             Page <strong>{page}</strong> of <strong>{totalPages.toLocaleString('en-US')}</strong> ·{' '}
-            <strong>{shownOnPage}</strong> {itemNoun} on this page (
+            <strong>{shownOnPage}</strong> {noun} on this page (
             {estimatedTotal.toLocaleString('en-US')} latest {itemNoun})
           </>
         ) : knownTotal > 0 ? (
           <>
             Showing <strong>{from}–{to}</strong> of <strong>{knownTotal.toLocaleString('en-US')}</strong>{' '}
-            {itemNoun}
+            {noun}
           </>
         ) : (
           <>No {itemNoun} match these filters</>

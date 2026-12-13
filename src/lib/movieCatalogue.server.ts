@@ -30,6 +30,7 @@ import {
   parseRuntimeMinutes,
 } from './metadataSanitize';
 import { BoundedTtlCache } from './serverCache';
+import { withTmdbVotes } from './tmdbVotes.server';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 const origin = 'https://vidsrc.sh';
@@ -190,7 +191,13 @@ function mergeCardMetadata<T extends MediaItem>(local: T, live: MediaItem): T {
     imdbId: live.imdbId ?? local.imdbId,
     year: hasCatalogueYear(local.year) ? local.year : live.year,
     rating: hasCatalogueRating(local.rating) ? local.rating : live.rating,
-    posterPath: isValidProviderPoster(local.posterPath) ? local.posterPath : live.posterPath,
+    // A poster may only come from the record whose title we display. When the
+    // curated row no longer matches the live identity, its artwork can belong
+    // to a different title, so the provider's poster for this exact id wins.
+    posterPath:
+      isValidProviderPoster(local.posterPath) && sameCatalogueIdentity(local, live)
+        ? local.posterPath
+        : live.posterPath,
     overview: isCleanEnglishOverview(local.overview) ? local.overview : live.overview,
   };
 }
@@ -551,7 +558,8 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     }
     return withCanonicalDisplayMetadata(detail);
   });
-  return result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
+  const fallback = result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
+  return fallback ? withTmdbVotes(fallback) : null;
 });
 
 export async function searchProviderTitles(type: MediaType, query: string): Promise<MediaItem[]> {

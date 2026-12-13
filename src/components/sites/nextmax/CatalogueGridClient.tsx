@@ -138,10 +138,9 @@ const SORT_INTROS: Record<ListingSort, string> = {
 const INDEX_INTROS: Record<ListingSort, string> = {
   library: '',
   latest: '',
-  popular: 'Full library: ranked by popularity and vote count.',
-  trending:
-    'Full library: ordered by current popularity. Daily trend deltas begin after the next snapshot.',
-  top: 'Full library: Bayesian weighted rating, with 500+ votes for movies and 200+ for shows.',
+  popular: 'Ranked titles: ordered by current popularity and vote count.',
+  trending: 'Ranked titles: ordered by the recent trending signal.',
+  top: 'Ranked titles: Bayesian weighted rating, with 3,000+ votes for movies and 1,000+ for shows.',
 };
 
 export function CatalogueGridClient({
@@ -169,7 +168,7 @@ export function CatalogueGridClient({
   filters: CatalogueFilterState;
   languageDiscovery?: Array<{ code: string; label: string; count: number }>;
   indexBacked: boolean;
-  rankedBasis: 'delta' | 'popularity' | null;
+  rankedBasis: 'delta' | 'trending-signal' | 'popularity' | null;
 }) {
   const meta = CATEGORY_META[category];
   const router = useRouter();
@@ -232,7 +231,7 @@ export function CatalogueGridClient({
       <p className="page-intro">
         <strong>{SORT_LABELS[activeSort]}</strong> —{' '}
         {indexBacked && activeSort === 'trending' && rankedBasis === 'delta'
-          ? 'Full library: ranked by the daily change in popularity.'
+          ? 'Ranked titles: ordered by the daily change in popularity.'
           : indexBacked
             ? INDEX_INTROS[activeSort]
             : !providerView && (activeSort === 'library' || activeSort === 'latest')
@@ -266,11 +265,11 @@ export function CatalogueGridClient({
         options={options}
         resultCount={paged.totalItems ?? paged.items.length}
         scopeLabel={
-          providerView
-            ? 'Full Library pages come from the provider feed. Choosing a filter (or Popular / Trending / Top Rated) searches the ranked full-library index.'
-            : indexBacked
-              ? `Full library · ${(paged.totalItems ?? 0).toLocaleString('en-US')} ranked titles`
-              : undefined
+          indexBacked
+            ? `Ranked titles · ${(paged.totalItems ?? 0).toLocaleString('en-US')} ${
+                paged.totalItems === 1 ? 'title' : 'titles'
+              }`
+            : undefined
         }
         runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
         preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
@@ -294,7 +293,7 @@ export function CatalogueGridClient({
               item={item}
               badgeLabel={meta.badge}
               showWeighted={activeSort === 'top' && !indexBacked}
-              loading={index < 8 ? 'eager' : 'lazy'}
+              loading={index < 12 ? 'eager' : 'lazy'}
             />
           ))}
         </div>
@@ -307,7 +306,7 @@ export function CatalogueGridClient({
           page={paged.page}
           totalPages={paged.totalPages}
           totalItems={paged.totalItems}
-          pageSize={activeSort === 'latest' ? 10 : PAGE_SIZE}
+          pageSize={indexBacked || activeSort !== 'latest' ? PAGE_SIZE : 10}
           pageItemCount={paged.items.length}
           extra={activeSort !== defaultSort ? { sort: activeSort } : {}}
         />

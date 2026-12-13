@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getCataloguePage, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { loadFullLibrary, loadLatestLibrary } from '@/lib/movieCatalogue.server';
 import {
+  buildCatalogueHref,
   CATALOGUE_DECADES,
   collectFilterOptions,
   EMPTY_FILTERS,
@@ -19,6 +20,7 @@ import {
   resolveRankedCard,
 } from '@/lib/rankedIndexes.server';
 import { publicMetadata } from '@/lib/seo';
+import { withTmdbVotesAll } from '@/lib/tmdbVotes.server';
 import type { CatalogueSort } from '@/types/nextmax';
 import type { RankedFacets, RankedIndex, RankedSort } from '@/types/ranked';
 import {
@@ -34,6 +36,7 @@ const PAGE_SIZE = 20;
 const INDIAN_LANGUAGES = ['hi', 'ta', 'te', 'ml', 'kn', 'bn', 'mr', 'pa'] as const;
 
 const RANKED_SORT_BY_LISTING: Partial<Record<ListingSort, RankedSort>> = {
+  latest: 'latest',
   popular: 'popular',
   trending: 'trending',
   top: 'top-rated',
@@ -83,12 +86,16 @@ function rankedFilterOptions(facets: RankedFacets): FilterOptions {
   };
 }
 
-function indianLanguageDiscovery(index: RankedIndex | null) {
-  if (!index) return undefined;
+function indianLanguageDiscovery(
+  source: RankedFacets | null,
+  counts?: Map<string, number>
+): Array<{ code: string; label: string; count: number }> | undefined {
   const entries = INDIAN_LANGUAGES.map((code) => ({
     code,
     label: languageLabel(code),
-    count: index.facets.languages.find((facet) => facet.value === code)?.count ?? 0,
+    count: source
+      ? source.languages.find((facet) => facet.value === code)?.count ?? 0
+      : counts?.get(code) ?? 0,
   })).filter((entry) => entry.count > 0);
   return entries.length > 0 ? entries : undefined;
 }
@@ -108,10 +115,29 @@ export type CategoryProps = {
   }>;
 };
 
+/** A page past the end is redirected to the clamped page, so the title must clamp too. */
+async function clampedListingPage(
+  kind: CatalogueCategory,
+  page: number,
+  query: Record<string, string | string[] | undefined>
+): Promise<number> {
+  if (page <= 1) return page;
+  const rawSort = typeof query.sort === 'string' ? query.sort : undefined;
+  const sort = rawSort === 'top-rated' ? 'top' : rawSort;
+  const activeSort = SORTS_BY_CATEGORY[kind].find((option) => option.value === sort)?.value ?? 'latest';
+  const rankedSort = RANKED_SORT_BY_LISTING[activeSort];
+  if (!rankedSort) return page;
+  const index = await loadRankedIndex(kind, rankedSort);
+  if (!index) return page;
+  const filters = parseFilters(query as Parameters<typeof parseFilters>[0]);
+  return paginateRankedIndex(index, filters, page, PAGE_SIZE).page;
+}
+
 export async function categoryMetadata(category: Category, { searchParams }: CategoryProps) {
   const query = await searchParams;
-  const page = libraryPage(query.page ?? 1) ?? 1;
-  const [, name, description] = categories[category];
+  const requestedPage = libraryPage(query.page ?? 1) ?? 1;
+  const [kind, name, description] = categories[category];
+  const page = await clampedListingPage(kind, requestedPage, query);
   const path = '/' + category + (page > 1 ? '?page=' + page : '');
   const metadata = publicMetadata(path, name + (page > 1 ? ' · Page ' + page : '') + ' — FlickAdda', description);
   // Sorted or filtered views can have different members.
@@ -125,7 +151,8 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const query = await searchParams;
   const page = libraryPage(query.page ?? 1);
   if (!page) notFound();
-  const sort = typeof query.sort === 'string' ? query.sort : undefined;
+  const rawSort = typeof query.sort === 'string' ? query.sort : undefined;
+  const sort = rawSort === 'top-rated' ? 'top' : rawSort;
   const filters = parseFilters(query);
   const filtered = hasActiveFilters(filters);
   const [kind] = categories[category];
@@ -159,20 +186,24 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const live = rawLive
     ? {
         ...rawLive,
-        items: rawLive.items.map((item) => {
-          const card = getMediaItem(item.type, item.id);
-          if (!card || card.title.toLowerCase() !== item.title.toLowerCase()) return item;
-          return {
-            ...item,
-            posterPath: card.posterPath ?? item.posterPath,
-            rating: card.rating ?? item.rating,
-            voteCount: card.voteCount || item.voteCount,
-            releaseDate: card.releaseDate || item.releaseDate,
-            status: card.status || item.status,
-            certification: card.certification || item.certification,
-            year: card.year || item.year,
-          };
-        }),
+        items: await withTmdbVotesAll(
+          await Promise.all(
+            rawLive.items.map(async (item) => {
+              const card = getMediaItem(item.type, item.id);
+              if (!card || card.title.toLowerCase() !== item.title.toLowerCase()) return item;
+              // Artwork and dates can come from the curated record; score and
+              // vote count are resolved from TMDB below, never from a second source.
+              return {
+                ...item,
+                posterPath: card.posterPath ?? item.posterPath,
+                releaseDate: card.releaseDate || item.releaseDate,
+                status: card.status || item.status,
+                certification: card.certification || item.certification,
+                year: card.year || item.year,
+              };
+            })
+          )
+        ),
       }
     : rawLive;
 
@@ -187,6 +218,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   let options: FilterOptions;
   let indexBacked = false;
   let rankedBasis: RankedIndex['basis'] = null;
+  const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
 
   if (activeIndex) {
     const view = paginateRankedIndex(activeIndex, filters, page, PAGE_SIZE);
@@ -202,7 +234,6 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   } else {
     // Filter option counts come from the pool the page actually lists, so the
     // per-country counts always sum to the total shown for the active sort.
-    const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
     const sortedPool = providerView
       ? []
       : getCataloguePool({ category: kind, sort: catalogueSort });
@@ -213,24 +244,40 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
       : paginate(filterItems(sortedPool, filters), page, PAGE_SIZE);
   }
 
+  // An out-of-range page is clamped by the pagers, but the document title is
+  // built from the URL. Redirect to the clamped page so URL, heading and title
+  // agree instead of saying "Page 50" while showing page 20.
+  if (paged.page !== page) {
+    redirect(
+      buildCatalogueHref(
+        '/' + category,
+        filters,
+        paged.page,
+        1,
+        activeSort !== defaultSort ? { sort: activeSort } : {}
+      )
+    );
+  }
+
   let languageDiscovery;
   if (kind === 'movie') {
-    const popularIndex =
-      activeIndex?.sort === 'popular' ? activeIndex : await loadRankedIndex('movie', 'popular');
-    languageDiscovery = indianLanguageDiscovery(popularIndex);
-    if (!languageDiscovery) {
+    if (activeIndex) {
+      // Counts come from the index the page is listing.
+      languageDiscovery = indianLanguageDiscovery(activeIndex.facets);
+    } else if (!providerView) {
       const publishedMoviePool = filterItems(
-        getCataloguePool({ category: 'movie', sort: 'popular' }),
+        getCataloguePool({ category: 'movie', sort: catalogueSort }),
         EMPTY_FILTERS
       );
-      languageDiscovery = INDIAN_LANGUAGES.map((code) => ({
-        code,
-        label: languageLabel(code),
-        count: publishedMoviePool.filter(
-          (item) => item.originalLanguage.toLowerCase() === code
-        ).length,
-      })).filter((entry) => entry.count > 0);
+      const counts = new Map<string, number>();
+      for (const item of publishedMoviePool) {
+        const code = (item.originalLanguage || '').toLowerCase();
+        counts.set(code, (counts.get(code) ?? 0) + 1);
+      }
+      languageDiscovery = indianLanguageDiscovery(null, counts);
     }
+    // A provider-backed full-library page has no per-language totals for the
+    // whole feed, so it shows no chip counts rather than curated ones.
   }
 
   return (
