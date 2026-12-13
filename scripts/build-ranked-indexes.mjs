@@ -253,21 +253,36 @@ async function collectCandidates() {
     for (const id of ids) candidates.set(recordKey(type, id), { type, id });
   };
 
+  // Every emitted card must resolve on a detail page, so TMDB/discovery lists
+  // are intersected with the local provider ID index. Curated records are
+  // provider-backed already and are always kept.
+  const [providerMovies, providerShows] = await Promise.all([
+    loadProviderIndex('movie'),
+    loadProviderIndex('tv'),
+  ]);
+  const providerIds = {
+    movie: new Set(providerMovies),
+    tv: new Set(providerShows),
+  };
+  const addDiscovered = (type, ids) => {
+    add(type, ids.filter((id) => providerIds[type].has(id)));
+  };
+
   add('movie', ALL_MEDIA_ITEMS.filter((item) => item.type === 'movie').map((item) => item.id));
   add('tv', ALL_MEDIA_ITEMS.filter((item) => item.type === 'tv').map((item) => item.id));
 
   if (FULL_SCAN) {
-    add('movie', await loadProviderIndex('movie'));
-    add('tv', await loadProviderIndex('tv'));
+    add('movie', providerMovies);
+    add('tv', providerShows);
   } else {
-    add('movie', await latestFeedIds('movie'));
-    add('tv', await latestFeedIds('tv'));
-    add('movie', await tmdbListIds('/movie/popular'));
-    add('movie', await tmdbListIds('/movie/top_rated'));
-    add('movie', await tmdbListIds('/trending/movie/day'));
-    add('tv', await tmdbListIds('/tv/popular'));
-    add('tv', await tmdbListIds('/tv/top_rated'));
-    add('tv', await tmdbListIds('/trending/tv/day'));
+    addDiscovered('movie', await latestFeedIds('movie'));
+    addDiscovered('tv', await latestFeedIds('tv'));
+    addDiscovered('movie', await tmdbListIds('/movie/popular'));
+    addDiscovered('movie', await tmdbListIds('/movie/top_rated'));
+    addDiscovered('movie', await tmdbListIds('/trending/movie/day'));
+    addDiscovered('tv', await tmdbListIds('/tv/popular'));
+    addDiscovered('tv', await tmdbListIds('/tv/top_rated'));
+    addDiscovered('tv', await tmdbListIds('/trending/tv/day'));
   }
 
   const list = [...candidates.values()];
