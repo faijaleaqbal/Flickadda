@@ -229,7 +229,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 {!unreleased && detail.certification && (
                   <b className="home-hero-cert">{detail.certification}</b>
                 )}
-                {detail.year > 0 && <span>{detail.year}</span>}
+                {upcoming && releaseDate ? <span>{releaseDate}</span> : detail.year > 0 && <span>{detail.year}</span>}
                 {runtimeLabel && <span>{runtimeLabel}</span>}
                 <span>{mediaKindLabel}</span>
                 {detail.originalLanguage && (

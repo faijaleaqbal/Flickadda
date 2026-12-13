@@ -36,3 +36,31 @@ test('server library filters include historical and Hindi records and paginate b
   const historical = paginateRankedIndex(libraryIndex('movie'), { ...EMPTY_RANKED_FILTERS, decade: '1930' }, 1);
   assert.ok(historical.totalItems > 0);
 });
+
+test('ranked pools stay unique, vote-qualified and in rail order', async () => {
+  const { loadRankedIndex } = await import('../src/lib/rankedIndexes.server.ts');
+  const { buildRankedHomeRails } = await import('../src/lib/homeRankedRails.server.ts');
+  const { isLowQualityShow } = await import('../src/lib/showGenres.ts');
+  const { shelves } = await buildRankedHomeRails();
+  for (const type of ['movie', 'tv']) {
+    for (const sort of ['popular', 'trending', 'top-rated', 'latest']) {
+      const { items, total } = await loadRankedIndex(type, sort);
+      assert.equal(new Set(items.map((card) => card.id)).size, total);
+      assert.equal(items.length, total);
+      for (const card of items) {
+        assert.equal(card.type, type);
+        assert.ok(!(card.language === 'ja' && card.genres.includes('Animation')));
+        assert.ok(card.releaseDate <= new Date().toISOString().slice(0, 10));
+        if (sort === 'popular' || sort === 'trending') {
+          assert.ok(card.voteCount >= 25 && card.rating > 0 && !isLowQualityShow(card));
+        }
+        if (sort === 'top-rated') {
+          assert.ok(card.rating >= 7 && card.voteCount >= (type === 'movie' ? 3000 : 1000));
+        }
+      }
+      const href = '/' + (type === 'tv' ? 'shows' : 'movies') + '?sort=' + (sort === 'top-rated' ? 'top' : sort);
+      const shelf = shelves.find((rail) => rail.moreHref === href);
+      if (sort !== 'latest') assert.deepEqual(shelf.items.map((x) => x.id), items.filter((x) => !isLowQualityShow(x)).slice(0, 20).map((x) => x.id));
+    }
+  }
+});

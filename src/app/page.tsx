@@ -28,7 +28,7 @@ function curatedLatest(heroKeys: ReadonlySet<string>, today: string): MediaItem[
   const seen = new Set(heroKeys);
   const items: MediaItem[] = [];
   for (const raw of getCataloguePool({ category: 'movie', sort: 'latest' })) {
-    if (!isCataloguePublished(raw)) continue;
+    if (!isCataloguePublished(raw) || (raw.originalLanguage === 'ja' && raw.genres.includes('Animation'))) continue;
     if (!isUpcomingItem(raw, today) && latestMetadataGaps(raw).length > 0) continue;
     const key = titleKey(raw);
     if (seen.has(key)) continue;

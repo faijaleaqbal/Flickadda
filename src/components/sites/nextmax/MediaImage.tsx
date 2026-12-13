@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { preload } from 'react-dom';
+import posterColors from '@/data/posterColors.json';
 
 type MediaImageProps = {
   src?: string | null;
@@ -160,6 +161,7 @@ function MediaImageContent({
   const preview = ratio === 'poster' && loading === 'eager' && /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+\/[a-zA-Z0-9_.-]+$/.test(src)
     ? src.replace(/\/w\d+\//, '/w92/')
     : null;
+  const color = (posterColors as Record<string, string>)[src.split('/').at(-1) ?? ''];
   const image = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -181,6 +183,7 @@ function MediaImageContent({
 
   return (
     <span
+      style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
       {preview && (

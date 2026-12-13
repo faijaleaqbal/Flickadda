@@ -307,7 +307,6 @@ export function SearchClient({
           filters={filters}
           options={result.facets ?? options}
           resultCount={result.total}
-          scopeLabel={activeType === 'all' ? 'All titles' : SEARCH_TABS.find((tab) => tab.value === activeType)?.label}
           preserve={{
             q: trimmedQuery,
             ...(activeType !== 'all' ? { type: activeType } : {}),
@@ -357,13 +356,6 @@ export function SearchClient({
         )
       ) : (
         <>
-          <div className="page-meta">
-            <span>
-              {result.total} {result.total === 1 ? 'RESULT' : 'RESULTS'}
-            </span>
-            <span>QUERY: {trimmedQuery.toUpperCase()}</span>
-          </div>
-
           <div className="grid">
             {result.items.map((item, index) => (
               <PosterGridCard

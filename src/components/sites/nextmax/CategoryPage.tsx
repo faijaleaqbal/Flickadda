@@ -261,10 +261,10 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
 
   let languageDiscovery;
   if (kind === 'movie') {
-    if (activeIndex) {
+    if (activeIndex && filters.release !== 'upcoming') {
       // Counts come from the index the page is listing.
       languageDiscovery = indianLanguageDiscovery(activeIndex.facets);
-    } else if (!providerView) {
+    } else if (!providerView && !activeIndex) {
       const publishedMoviePool = filterItems(
         getCataloguePool({ category: 'movie', sort: catalogueSort }),
         EMPTY_FILTERS

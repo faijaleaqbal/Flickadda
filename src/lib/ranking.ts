@@ -73,6 +73,7 @@ export function compareTopRated(a: MediaItem, b: MediaItem): number {
 export function rankTopRated(items: MediaItem[], limit?: number, today?: string): MediaItem[] {
   const resolvedToday = today ?? new Date().toISOString().slice(0, 10);
   const ranked = items
+    .filter((item) => !(item.originalLanguage === 'ja' && item.genres.includes('Animation')))
     .filter((item) => isTopRatedEligible(item, resolvedToday))
     .sort(compareTopRated);
   return typeof limit === 'number' ? ranked.slice(0, limit) : ranked;

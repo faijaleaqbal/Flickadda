@@ -628,6 +628,7 @@ async function main() {
   let fetched = 0;
   let cacheHits = 0;
   let failed = 0;
+  let missing = 0;
   let cursor = 0;
 
   const worker = async () => {
@@ -649,7 +650,7 @@ async function main() {
         record = cached.data;
       } else if (cached?.status === 404 && typeof cached.ts === 'number' && Date.now() - cached.ts < 7 * 86_400_000) {
         cacheHits += 1;
-        failed += 1;
+        missing += 1;
         continue;
       } else {
         const { status, data } = await tmdbFetch(`/${type}/${id}`);
@@ -663,7 +664,8 @@ async function main() {
           }
           stream.write(JSON.stringify({ k: key, ok: true, ts: Date.now(), data: record }) + '\n');
         } else {
-          failed += 1;
+          if (status === 404) missing += 1;
+          else failed += 1;
           stream.write(JSON.stringify({ k: key, ok: false, ts: Date.now(), status }) + '\n');
           continue;
         }
@@ -746,7 +748,7 @@ async function main() {
   }
 
   console.log(
-    `Fetched ${fetched} | cache hits ${cacheHits} | failed ${failed} | eligible ${records.length}`
+    `Fetched ${fetched} | cache hits ${cacheHits} | missing ${missing} | failed ${failed} | eligible ${records.length}`
   );
   console.log(
     `Rejected: ${[...rejected.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' | ') || 'none'}`

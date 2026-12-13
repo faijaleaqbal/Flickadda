@@ -238,6 +238,7 @@ export function matchesRankedFilters(card: RankedCard, filters: RankedFilters): 
   }
   if (filters.decade && decadeOf(card.year) !== filters.decade) return false;
   if (filters.rating) {
+    if (filters.release === 'upcoming' || !card.voteCount) return false;
     const minimum = Number(filters.rating);
     if (!Number.isFinite(minimum) || card.rating < minimum) return false;
   }
@@ -290,7 +291,7 @@ export function libraryIndex(type: MediaType): RankedIndex {
     if (item.type !== type || !item.posterPath || !item.releaseDate || byId.has(item.id)) continue;
     byId.set(item.id, {
       id: item.id, type, title: item.title, year: item.year, releaseDate: item.releaseDate,
-      rating: item.rating ?? 0, voteCount: item.voteCount ?? 0, popularity: item.popularity ?? 0,
+      rating: item.voteCount ? item.rating ?? 0 : 0, voteCount: item.voteCount ?? 0, popularity: item.popularity ?? 0,
       posterPath: item.posterPath, genres: item.genres, language: item.originalLanguage || '',
       country: item.country || '', runtime: item.runtime, seasons: item.numberOfSeasons ?? 0, rankScore: 0,
     });
@@ -324,7 +325,10 @@ export function paginateRankedIndex(
 ): PagedRankedIndex {
   const upcoming = filters.release === 'upcoming';
   const source = upcoming ? libraryIndex(index.type) : index;
-  const filtered = source.items.filter((card) => matchesRankedFilters(card, filters));
+  const filtered = source.items.filter((card) =>
+    (!upcoming || index === source || !(card.language === 'ja' && card.genres.includes('Animation'))) &&
+    matchesRankedFilters(card, filters)
+  );
   if (upcoming) filtered.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate));
   const totalItems = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
