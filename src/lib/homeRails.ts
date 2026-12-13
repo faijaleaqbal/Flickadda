@@ -1,6 +1,7 @@
 import type { MediaItem, ShelfId, ShelfSection } from '../types/nextmax';
 import { isCataloguePublished, latestMetadataGaps } from './catalogueFilters';
 import { compareTopRated, rankTopRated } from './ranking';
+import { isLowQualityShow } from './showGenres';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 export interface DedupeOptions {
@@ -66,6 +67,7 @@ export function dedupeHomeShelves(
     const eligible = (item: MediaItem) =>
       isCataloguePublished(item) &&
       (isUpcomingItem(item) || latestMetadataGaps(item).length === 0) &&
+      !isLowQualityShow(item) &&
       shelfMatches(section.id, item);
 
     const items: MediaItem[] = [];

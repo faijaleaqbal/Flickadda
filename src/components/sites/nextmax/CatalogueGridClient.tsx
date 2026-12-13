@@ -140,7 +140,7 @@ const INDEX_INTROS: Record<ListingSort, string> = {
   latest: '',
   popular: 'Ranked titles: ordered by current popularity and vote count.',
   trending: 'Ranked titles: ordered by the recent trending signal.',
-  top: 'Ranked titles: Bayesian weighted rating, with 500+ votes for movies and 200+ for shows.',
+  top: 'Ranked titles: Bayesian weighted rating, with 3,000+ votes for movies and 1,000+ for shows.',
 };
 
 export function CatalogueGridClient({
@@ -168,7 +168,7 @@ export function CatalogueGridClient({
   filters: CatalogueFilterState;
   languageDiscovery?: Array<{ code: string; label: string; count: number }>;
   indexBacked: boolean;
-  rankedBasis: 'delta' | 'popularity' | null;
+  rankedBasis: 'delta' | 'trending-signal' | 'popularity' | null;
 }) {
   const meta = CATEGORY_META[category];
   const router = useRouter();

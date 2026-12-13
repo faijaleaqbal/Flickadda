@@ -42,8 +42,8 @@ export interface RankedIndex {
   generatedAt: string;
   snapshotDate: string;
   previousSnapshotDate: string | null;
-  /** Trending only: real deltas once two snapshots exist, popularity until then. */
-  basis: 'delta' | 'popularity' | null;
+  /** Trending only: real deltas once two snapshots exist, TMDB signal until then. */
+  basis: 'delta' | 'trending-signal' | 'popularity' | null;
   total: number;
   facets: RankedFacets;
   items: RankedCard[];

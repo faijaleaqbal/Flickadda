@@ -56,7 +56,9 @@ const LATEST_LIMIT = 2000;
 const TMDB = (process.env.TMDB_BASE_URL ?? 'https://api.themoviedb.org/3').replace(/\/+$/, '');
 const IMAGE = 'https://image.tmdb.org/t/p/w500';
 const PRIOR_RATING = 7.0;
-const PRIOR_VOTES = { movie: 500, tv: 200 };
+// Heavy shrinkage: a title needs a deep vote history before its raw average can
+// pull the weighted score above the prior. This keeps 10-vote flukes out.
+const PRIOR_VOTES = { movie: 3000, tv: 1500 };
 const SNAPSHOT_DATE = new Date().toISOString().slice(0, 10);
 const INDIAN_LANGUAGES = ['hi', 'ta', 'te', 'ml', 'kn', 'bn', 'mr', 'pa'];
 const LATEST_WINDOW_MONTHS = 18;
@@ -433,8 +435,9 @@ function popularityScore(record) {
 }
 
 const EXCLUDED_SHOW_GENRES = new Set(['talk', 'news', 'soap']);
-const TOP_RATED_MIN_VOTES = { movie: 500, tv: 200 };
-const TOP_RATED_FLOOR = 0;
+const TOP_RATED_MIN_VOTES = { movie: 3000, tv: 1000 };
+// Hard floor on the weighted score so the 2.5-6.0 tail can never appear.
+const TOP_RATED_FLOOR = 7.0;
 
 function isLowQualityShow(record) {
   return record.type === 'tv' && record.genres.some((genre) => EXCLUDED_SHOW_GENRES.has(genre.toLowerCase()));

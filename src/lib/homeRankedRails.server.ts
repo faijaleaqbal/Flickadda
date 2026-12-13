@@ -104,15 +104,17 @@ export async function buildRankedHomeRails(
     if (rail.sort === 'trending') {
       notes[rail.id] =
         index.basis === 'delta'
-          ? 'Ranked by the daily change in popularity across the full library.'
-          : 'Ordered by current popularity across the full library; daily trend deltas begin after the next snapshot.';
+          ? 'Ranked by the daily change in popularity.'
+          : index.basis === 'trending-signal'
+            ? 'Ordered by the current TMDB trending signal (daily and weekly lists).'
+            : 'Ranked by current popularity.';
     } else if (rail.sort === 'top-rated') {
       notes[rail.id] =
         rail.type === 'movie'
-          ? 'Bayesian weighted rating — movies with 500+ votes.'
-          : 'Bayesian weighted rating — shows with 200+ votes.';
+          ? 'Bayesian weighted rating — movies with 3,000+ votes.'
+          : 'Bayesian weighted rating — shows with 1,000+ votes.';
     } else {
-      notes[rail.id] = 'Ranked by popularity and vote count across the full library.';
+      notes[rail.id] = 'Ranked by popularity and vote count.';
     }
   });
 
