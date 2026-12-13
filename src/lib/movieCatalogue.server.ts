@@ -1,3 +1,4 @@
+import { libraryCard } from './rankedIndexes.server';
 import { EVOLUTION_ID } from './slug';
 import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
@@ -566,7 +567,13 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     return withCanonicalDisplayMetadata(detail);
   });
   const fallback = result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
-  return fallback ? withTmdbVotes(fallback) : null;
+  if (!fallback) return null;
+  return withTmdbVotes({
+    ...fallback,
+    recommendations: fallback.recommendations.map((item) => ({
+      ...item, posterPath: libraryCard(item.type, item.id)?.posterPath || item.posterPath,
+    })),
+  });
 });
 
 export async function searchProviderTitles(type: MediaType, query: string): Promise<MediaItem[]> {

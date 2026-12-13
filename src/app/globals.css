@@ -2219,7 +2219,6 @@ main {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-soft);
-  transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 
 .sort-pill:hover {
@@ -2227,8 +2226,7 @@ main {
   border-color: rgba(255, 255, 255, 0.36);
 }
 
-.sort-pill[aria-current="page"],
-.sort-pill[data-active="true"] {
+.sort-pill[aria-current="page"] {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
@@ -3100,7 +3098,15 @@ main {
   background: var(--surface-2);
 }
 
+.poster-preview {
+  position: absolute;
+  inset: -8px;
+  background-size: cover;
+  filter: blur(8px);
+}
+
 .media-frame-poster {
+  position: relative;
   aspect-ratio: 2 / 3;
 }
 

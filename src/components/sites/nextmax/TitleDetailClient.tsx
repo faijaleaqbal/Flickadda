@@ -51,7 +51,7 @@ function resolveCastHeadshot(member: CastEntry): string | null {
 function RecommendationRail({ items }: { items: RecommendationItem[] }) {
   return (
     <div className="rec-rail">
-      {items.map((rec) => (
+      {items.map((rec, index) => (
         <Link
           key={`${rec.type}-${rec.id}`}
           href={titlePath(rec.type, rec.id, rec.title)}
@@ -59,6 +59,7 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
         >
           <MediaImage
             src={rec.posterPath}
+            loading={index < 6 ? 'eager' : 'lazy'}
             alt={rec.title}
             label={rec.title}
             width={118}

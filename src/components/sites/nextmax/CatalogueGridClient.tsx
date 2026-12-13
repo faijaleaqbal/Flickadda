@@ -108,7 +108,6 @@ export function PosterGridCard({
           height={300}
           ratio="poster"
           loading={loading}
-          showPlaceholder={false}
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
@@ -202,7 +201,6 @@ export function CatalogueGridClient({
                 key={opt.value}
                 href={buildSortHref(opt.value)}
                 className="sort-pill"
-                data-active={isActive ? 'true' : undefined}
                 aria-current={isActive ? 'page' : undefined}
               >
                 {opt.label}

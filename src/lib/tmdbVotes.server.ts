@@ -81,7 +81,8 @@ export async function withTmdbVotes<T extends Pick<MediaItem, 'type' | 'id' | 'r
   const releaseDate = card?.releaseDate || item.releaseDate;
   if (isUpcomingItem({ ...item, releaseDate })) return { ...item, releaseDate, rating: null, voteCount: 0 };
   const source = votes ?? card;
-  return { ...item, releaseDate, rating: source?.rating || null, voteCount: source?.voteCount ?? 0 };
+  const artwork = card?.posterPath ? { posterPath: card.posterPath } : {};
+  return { ...item, ...artwork, releaseDate, rating: source?.rating || null, voteCount: source?.voteCount ?? 0 };
 }
 
 export async function withTmdbVotesAll<T extends Pick<MediaItem, 'type' | 'id' | 'rating' | 'voteCount' | 'releaseDate' | 'status'>>(

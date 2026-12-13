@@ -72,7 +72,6 @@ export function PosterCard({ item, rank, contextLabel, loading = 'lazy' }: Poste
           width={200}
           height={300}
           loading={loading}
-          showPlaceholder={loading === 'eager'}
         />
         <AvailabilityBadge item={item} className="availability-badge-card" />
         {progressPct > 0 && (
