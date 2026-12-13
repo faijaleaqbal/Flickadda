@@ -293,7 +293,7 @@ export function CatalogueGridClient({
               item={item}
               badgeLabel={meta.badge}
               showWeighted={activeSort === 'top' && !indexBacked}
-              loading={index < 8 ? 'eager' : 'lazy'}
+              loading={index < 12 ? 'eager' : 'lazy'}
             />
           ))}
         </div>

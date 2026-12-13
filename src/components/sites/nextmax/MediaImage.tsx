@@ -141,14 +141,23 @@ function MediaImageContent({
   const imgWidth = width ?? fallbackDims.width;
   const imgHeight = height ?? fallbackDims.height;
 
-  if (webpSrcSet && fetchPriority === 'high') {
-    preload(src, {
-      as: 'image',
-      type: 'image/webp',
-      imageSrcSet: webpSrcSet,
-      imageSizes: sizes,
-      fetchPriority,
-    });
+  if (fetchPriority === 'high') {
+    // Start the above-the-fold posters before the browser finishes parsing the
+    // grid, so the first row paints without a round trip per card.
+    preload(src, webpSrcSet
+      ? {
+          as: 'image',
+          type: 'image/webp',
+          imageSrcSet: webpSrcSet,
+          imageSizes: sizes,
+          fetchPriority,
+        }
+      : {
+          as: 'image',
+          imageSrcSet: srcSet,
+          imageSizes: srcSet ? sizes : undefined,
+          fetchPriority,
+        });
   }
 
   const image = (

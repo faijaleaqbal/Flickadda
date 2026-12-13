@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getCataloguePage, getCataloguePool, getMediaItem } from '@/data/catalog';
 import { loadFullLibrary, loadLatestLibrary } from '@/lib/movieCatalogue.server';
 import {
+  buildCatalogueHref,
   CATALOGUE_DECADES,
   collectFilterOptions,
   EMPTY_FILTERS,
@@ -114,10 +115,29 @@ export type CategoryProps = {
   }>;
 };
 
+/** A page past the end is redirected to the clamped page, so the title must clamp too. */
+async function clampedListingPage(
+  kind: CatalogueCategory,
+  page: number,
+  query: Record<string, string | string[] | undefined>
+): Promise<number> {
+  if (page <= 1) return page;
+  const rawSort = typeof query.sort === 'string' ? query.sort : undefined;
+  const sort = rawSort === 'top-rated' ? 'top' : rawSort;
+  const activeSort = SORTS_BY_CATEGORY[kind].find((option) => option.value === sort)?.value ?? 'latest';
+  const rankedSort = RANKED_SORT_BY_LISTING[activeSort];
+  if (!rankedSort) return page;
+  const index = await loadRankedIndex(kind, rankedSort);
+  if (!index) return page;
+  const filters = parseFilters(query as Parameters<typeof parseFilters>[0]);
+  return paginateRankedIndex(index, filters, page, PAGE_SIZE).page;
+}
+
 export async function categoryMetadata(category: Category, { searchParams }: CategoryProps) {
   const query = await searchParams;
-  const page = libraryPage(query.page ?? 1) ?? 1;
-  const [, name, description] = categories[category];
+  const requestedPage = libraryPage(query.page ?? 1) ?? 1;
+  const [kind, name, description] = categories[category];
+  const page = await clampedListingPage(kind, requestedPage, query);
   const path = '/' + category + (page > 1 ? '?page=' + page : '');
   const metadata = publicMetadata(path, name + (page > 1 ? ' · Page ' + page : '') + ' — FlickAdda', description);
   // Sorted or filtered views can have different members.
@@ -131,7 +151,8 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const query = await searchParams;
   const page = libraryPage(query.page ?? 1);
   if (!page) notFound();
-  const sort = typeof query.sort === 'string' ? query.sort : undefined;
+  const rawSort = typeof query.sort === 'string' ? query.sort : undefined;
+  const sort = rawSort === 'top-rated' ? 'top' : rawSort;
   const filters = parseFilters(query);
   const filtered = hasActiveFilters(filters);
   const [kind] = categories[category];
@@ -221,6 +242,21 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
     paged = providerView
       ? live ?? { items: [], page, totalPages: 1, totalItems: null }
       : paginate(filterItems(sortedPool, filters), page, PAGE_SIZE);
+  }
+
+  // An out-of-range page is clamped by the pagers, but the document title is
+  // built from the URL. Redirect to the clamped page so URL, heading and title
+  // agree instead of saying "Page 50" while showing page 20.
+  if (paged.page !== page) {
+    redirect(
+      buildCatalogueHref(
+        '/' + category,
+        filters,
+        paged.page,
+        1,
+        activeSort !== defaultSort ? { sort: activeSort } : {}
+      )
+    );
   }
 
   let languageDiscovery;

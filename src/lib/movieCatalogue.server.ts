@@ -191,7 +191,13 @@ function mergeCardMetadata<T extends MediaItem>(local: T, live: MediaItem): T {
     imdbId: live.imdbId ?? local.imdbId,
     year: hasCatalogueYear(local.year) ? local.year : live.year,
     rating: hasCatalogueRating(local.rating) ? local.rating : live.rating,
-    posterPath: isValidProviderPoster(local.posterPath) ? local.posterPath : live.posterPath,
+    // A poster may only come from the record whose title we display. When the
+    // curated row no longer matches the live identity, its artwork can belong
+    // to a different title, so the provider's poster for this exact id wins.
+    posterPath:
+      isValidProviderPoster(local.posterPath) && sameCatalogueIdentity(local, live)
+        ? local.posterPath
+        : live.posterPath,
     overview: isCleanEnglishOverview(local.overview) ? local.overview : live.overview,
   };
 }

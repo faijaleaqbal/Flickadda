@@ -351,6 +351,15 @@ export function proxy(request: NextRequest) {
   // only reach the browser after the shell had already streamed).
   if ((path === '/movies' || path === '/shows') && request.nextUrl.searchParams.has('sort')) {
     const sort = request.nextUrl.searchParams.get('sort') ?? '';
+    if (sort === 'top-rated') {
+      // ?sort=top-rated is the API spelling; the pages use ?sort=top.
+      const target = new URL(path, request.url);
+      request.nextUrl.searchParams.forEach((value, key) => {
+        if (key !== 'sort') target.searchParams.append(key, value);
+      });
+      target.searchParams.set('sort', 'top');
+      return applySecurityHeaders(request, NextResponse.redirect(target, 302), path);
+    }
     if (!LISTING_SORTS.has(sort)) {
       const target = new URL(path, request.url);
       request.nextUrl.searchParams.forEach((value, key) => {
