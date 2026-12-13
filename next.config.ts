@@ -32,6 +32,21 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: "standalone",
+  /**
+   * Retired sections. Anime titles now live in Movies/Shows and the Kids
+   * section is gone, so both paths permanently redirect instead of 404ing on
+   * old links, search results and bookmarks.
+   */
+  async redirects() {
+    return [
+      // 301 (not Next's default 308) so every retired URL reports a permanent
+      // move to crawlers and to the SEO smoke test.
+      { source: "/anime", destination: "/shows", statusCode: 301 },
+      { source: "/anime/:path*", destination: "/shows", statusCode: 301 },
+      { source: "/kids", destination: "/", statusCode: 301 },
+      { source: "/kids/:path*", destination: "/", statusCode: 301 },
+    ];
+  },
   outputFileTracingIncludes: {
     '/movies': ['./src/data/provider-index/movie.txt'],
     '/shows': ['./src/data/provider-index/tv.txt'],

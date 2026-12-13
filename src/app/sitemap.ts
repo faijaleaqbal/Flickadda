@@ -111,11 +111,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     latestMtime(['src/app/contact/page.tsx', 'src/lib/siteConfig.ts'], todayDate)
   );
 
-  const categorySpecs: Array<{ route: string; category: 'movie' | 'tv' | 'anime' | 'kids' }> = [
+  const categorySpecs: Array<{ route: string; category: 'movie' | 'tv' }> = [
     { route: 'movies', category: 'movie' },
     { route: 'shows', category: 'tv' },
-    { route: 'anime', category: 'anime' },
-    { route: 'kids', category: 'kids' },
   ];
 
   for (const { route, category } of categorySpecs) {

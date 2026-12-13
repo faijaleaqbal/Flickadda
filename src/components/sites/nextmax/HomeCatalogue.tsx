@@ -10,6 +10,7 @@ import {
   type HomeHeroSlide,
 } from '@/components/sites/nextmax';
 import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
+import { HomeSearchBox } from '@/components/sites/nextmax/HomeSearchBox';
 import type { MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
@@ -33,32 +34,14 @@ export function HomeCatalogue({ slides, latestItems, shelves }: HomeCataloguePro
 
         <section className="home-discovery" aria-labelledby="find-title">
           <p className="eyebrow">FLICKADDA</p>
-          <h2 id="find-title">Explore movies, TV shows and anime</h2>
-          <form action="/search" className="home-search">
-            <label htmlFor="home-title-search">Search by title</label>
-            <div className="home-search-row">
-              <input
-                id="home-title-search"
-                name="q"
-                type="search"
-                placeholder="Movie or series name"
-                maxLength={100}
-                required
-              />
-              <button type="submit" className="btn btn-primary">
-                Search
-              </button>
-            </div>
-          </form>
+          <h2 id="find-title">Explore movies and web series</h2>
+          <HomeSearchBox />
           <div className="home-discovery-links">
             <Link href="/movies" className="home-discovery-link">
               Browse latest movies
             </Link>
-            <Link href="/anime" className="home-discovery-link">
-              Browse anime
-            </Link>
-            <Link href="/kids" className="home-discovery-link">
-              Kids
+            <Link href="/shows" className="home-discovery-link">
+              Browse latest shows
             </Link>
             <Link href="/calendar" className="home-discovery-link">
               Release calendar

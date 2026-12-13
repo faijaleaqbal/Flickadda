@@ -353,11 +353,9 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
       countryCountMap.set(country, (countryCountMap.get(country) ?? 0) + 1);
     }
   }
-  if (published.length > 0) {
-    decades.add('1940');
-    decades.add('1930');
-    decades.add('1920');
-  }
+  // The historical ladder is always offered, even when a decade has no titles
+  // yet: an empty decade is honest, a missing option looks like a broken filter.
+  for (const decade of CATALOGUE_DECADES) decades.add(decade);
 
   const countryOptions: CountryOption[] = [...countryCountMap.entries()]
     .map(([code, count]) => ({ code, label: countryLabel(code), count }))

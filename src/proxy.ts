@@ -165,6 +165,8 @@ function safeRedirectOrigin(request: NextRequest): string {
   return appOrigin(request);
 }
 
+const LISTING_SORTS = new Set(['latest', 'library', 'popular', 'trending', 'top']);
+
 function sanitizeNextTarget(raw: string): string {
   if (!raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
   if ([...raw].some((ch) => ch.charCodeAt(0) <= 32 || ch.charCodeAt(0) === 127)) return '/';
@@ -329,6 +331,20 @@ export function proxy(request: NextRequest) {
       );
     }
     return applySecurityHeaders(request, NextResponse.next(), path);
+  }
+
+  // An unrecognised ?sort= value is normalised with a real redirect, so the URL
+  // always matches the heading the page renders (a render-time redirect would
+  // only reach the browser after the shell had already streamed).
+  if ((path === '/movies' || path === '/shows') && request.nextUrl.searchParams.has('sort')) {
+    const sort = request.nextUrl.searchParams.get('sort') ?? '';
+    if (!LISTING_SORTS.has(sort)) {
+      const target = new URL(path, request.url);
+      request.nextUrl.searchParams.forEach((value, key) => {
+        if (key !== 'sort') target.searchParams.append(key, value);
+      });
+      return applySecurityHeaders(request, NextResponse.redirect(target, 302), path);
+    }
   }
 
   if (!requiresAuth(path)) {

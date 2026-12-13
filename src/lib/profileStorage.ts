@@ -12,10 +12,12 @@ export const PROFILES_STORAGE_KEY = 'flickadda:profiles:v1';
 export const ACTIVE_PROFILE_KEY = 'flickadda:active-profile:v1';
 export const WATCHLISTS_STORAGE_PREFIX = 'flickadda:watchlists:v1:';
 export const PROGRESS_STORAGE_PREFIX = 'flickadda:progress:v1:';
+export const LIKES_STORAGE_PREFIX = 'flickadda:likes:v1:';
 export const PROFILE_SKIP_KEY = 'flickadda:profile-skip:v1';
 export const LOCALE_COOKIE = 'flickadda_locale';
 export const GUEST_WATCHLISTS_KEY = 'flickadda:guest:watchlists:v1';
 export const GUEST_PROGRESS_KEY = 'flickadda:guest:progress:v1';
+export const GUEST_LIKES_KEY = 'flickadda:guest:likes:v1';
 export const GUEST_LIBRARY_TTL_MS = 24 * 60 * 60 * 1000;
 export const GUEST_PROFILE_ID = 'guest';
 
@@ -87,6 +89,7 @@ function clearGuestStorage(): void {
   try {
     window.localStorage.removeItem(GUEST_WATCHLISTS_KEY);
     window.localStorage.removeItem(GUEST_PROGRESS_KEY);
+    window.localStorage.removeItem(GUEST_LIKES_KEY);
   } catch {
     // Storage disabled
   }
@@ -101,6 +104,10 @@ function safeReadLocal(key: string): string | null {
     }
     if (key.startsWith(PROGRESS_STORAGE_PREFIX)) {
       const data = readGuestStorage<Record<string, WatchProgress>>(GUEST_PROGRESS_KEY);
+      return data ? JSON.stringify(data) : null;
+    }
+    if (key.startsWith(LIKES_STORAGE_PREFIX)) {
+      const data = readGuestStorage<string[]>(GUEST_LIKES_KEY);
       return data ? JSON.stringify(data) : null;
     }
     return null;
@@ -119,6 +126,8 @@ function safeWriteLocal(key: string, value: string) {
           GUEST_PROGRESS_KEY,
           JSON.parse(value) as Record<string, WatchProgress>
         );
+      } else if (key.startsWith(LIKES_STORAGE_PREFIX)) {
+        writeGuestStorage<string[]>(GUEST_LIKES_KEY, JSON.parse(value) as string[]);
       }
     } catch {
       // Ignore malformed payloads
@@ -396,6 +405,48 @@ export function togglePrimaryWatchlistItem(
   const primary = current[0];
   if (!primary) return current;
   return toggleItemInWatchlist(primary.id, item, profileId);
+}
+
+function titleKeyOf(item: Pick<WatchlistItem, 'id' | 'type'>): string {
+  return `${item.type}:${item.id}`;
+}
+
+/**
+ * Likes are their own store. Liking a title and adding it to a watchlist are
+ * two independent decisions, so neither one may flip the other.
+ */
+export function getLikedKeys(profileId = getActiveProfileId()): string[] {
+  const raw = safeReadLocal(`${LIKES_STORAGE_PREFIX}${profileId}`);
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is string => typeof entry === 'string');
+  } catch {
+    return [];
+  }
+}
+
+export function saveLikedKeys(keys: string[], profileId = getActiveProfileId()): string[] {
+  const unique = [...new Set(keys)];
+  safeWriteLocal(`${LIKES_STORAGE_PREFIX}${profileId}`, JSON.stringify(unique));
+  return unique;
+}
+
+export function isTitleLiked(likes: readonly string[], id: number, type: MediaType): boolean {
+  return likes.includes(`${type}:${id}`);
+}
+
+export function toggleLikedTitle(
+  item: Pick<WatchlistItem, 'id' | 'type'>,
+  profileId = getActiveProfileId()
+): string[] {
+  const key = titleKeyOf(item);
+  const current = getLikedKeys(profileId);
+  const next = current.includes(key)
+    ? current.filter((entry) => entry !== key)
+    : [...current, key];
+  return saveLikedKeys(next, profileId);
 }
 
 export function buildProgressKey(

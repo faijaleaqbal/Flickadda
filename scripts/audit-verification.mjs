@@ -101,7 +101,7 @@ async function checkViewport(page, viewport, route, screenshotName) {
 try {
   const { context, page } = await newPage({ width: 1280, height: 800 });
 
-  for (const route of ['/', '/movies', '/shows', '/anime', '/kids', '/search?q=Inception&type=movie', '/movie/27205-inception', '/tv/1396-breaking-bad']) {
+  for (const route of ['/', '/movies', '/shows', '/search?q=Inception&type=movie', '/movie/27205-inception', '/tv/1396-breaking-bad']) {
     await goto(page, route);
     assert.equal(await page.getByText("Who's watching?", { exact: true }).count(), 0, `${route} forced the profile gate`);
   }
@@ -125,22 +125,23 @@ try {
   await checkViewport(page, { width: 1280, height: 800 }, '/', 'home-desktop-1280x800.png');
   await checkViewport(page, { width: 1280, height: 800 }, '/movies?sort=popular&page=2', 'movies-desktop-1280x800.png');
 
-  await goto(page, '/kids');
-  const kidsText = await page.locator('main').innerText();
-  for (const blocked of ['WWE Raw', 'Coronation Street', 'EastEnders', 'Jeopardy!', 'Naruto Shippūden']) {
-    assert.ok(!kidsText.includes(blocked), `${blocked} appeared on Kids`);
+  for (const [from, to] of [['/anime', '/shows'], ['/kids', '/']]) {
+    const response = await context.request.get(`${BASE}${from}`, { maxRedirects: 0 });
+    assert.equal(response.status(), 301, `${from} must 301`);
+    assert.equal(new URL(response.headers().location, BASE).pathname, to, `${from} must land on ${to}`);
   }
-  passed('Kids page excludes every blocked fixture');
+  passed('Retired /anime and /kids 301 to /shows and /');
 
   for (const [query, title] of [['Inception', 'Inception'], ['Dangal', 'Dangal']]) {
     await goto(page, `/search?q=${query}&type=movie`);
     assert.ok(await page.locator('.poster-title', { hasText: title }).count() > 0, `${query} missing from search`);
   }
-  await goto(page, '/search?q=Doraemon&type=anime');
+  await goto(page, '/search?q=Doraemon&type=tv');
   assert.ok(await page.locator('.poster-title', { hasText: 'Doraemon' }).count() > 0);
-  await goto(page, '/search?q=WWE%20Raw&type=kids');
-  assert.equal(await page.locator('.poster-title').count(), 0);
-  passed('Inception, Dangal, Anime and blocked Kids search');
+  const searchTabs = await page.locator('.search-tabs').innerText();
+  assert.ok(!/anime/i.test(searchTabs), 'Anime tab still rendered');
+  assert.ok(!/kids/i.test(searchTabs), 'Kids tab still rendered');
+  passed('Inception and Dangal search, with no Anime or Kids tabs');
 
   await goto(page, '/tv/1396-breaking-bad');
   const breakingBadText = await page.locator('main').innerText();
@@ -166,8 +167,14 @@ try {
   const robots = await (await context.request.get(`${BASE}/robots.txt`)).text();
   assert.ok(robots.includes('Sitemap: https://flickadda.duckdns.org/sitemap.xml'));
   const sitemap = await (await context.request.get(`${BASE}/sitemap.xml`)).text();
-  for (const entry of ['/anime', '/kids', '/movie/27205-inception', '/tv/1396-breaking-bad', '/contact']) {
+  for (const entry of ['/movie/27205-inception', '/tv/1396-breaking-bad', '/contact']) {
     assert.ok(sitemap.includes(`https://flickadda.duckdns.org${entry}<`), `Sitemap missing ${entry}`);
+  }
+  for (const retired of ['/anime', '/kids']) {
+    assert.ok(
+      !sitemap.includes(`https://flickadda.duckdns.org${retired}<`),
+      `Sitemap still lists retired route ${retired}`
+    );
   }
   passed('robots.txt and sitemap.xml include static and detail routes');
 
@@ -252,7 +259,7 @@ try {
   const mobile = await newPage({ width: 360, height: 800 });
   await mobile.page.route('**/assets/media/logos/**', (route) => route.abort());
   await checkViewport(mobile.page, { width: 360, height: 800 }, '/', 'home-mobile-360.png');
-  await checkViewport(mobile.page, { width: 360, height: 800 }, '/kids', 'kids-mobile-360.png');
+  await checkViewport(mobile.page, { width: 360, height: 800 }, '/shows', 'shows-mobile-360.png');
   await checkViewport(mobile.page, { width: 360, height: 800 }, '/search?q=Dangal&type=movie', 'search-mobile-360.png');
   passed('360px layout, logo-failure H1, poster fallbacks and bottom navigation');
   await mobile.context.close();

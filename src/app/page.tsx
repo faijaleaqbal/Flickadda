@@ -15,8 +15,8 @@ import {
 
 export const metadata = publicMetadata(
   '/',
-  'FlickAdda | Movies, TV Shows & Anime Catalogue',
-  'Explore movies, TV shows and anime on FlickAdda. Browse featured titles, discover series and save favourites to your watchlist.'
+  'FlickAdda | Movies & Web Series Catalogue',
+  'Explore movies and web series on FlickAdda. Browse featured titles, discover series and save favourites to your watchlist.'
 );
 
 export default async function HomePage() {

@@ -27,7 +27,9 @@ import {
   getStoredProfiles,
   getWatchlists,
   getProfileChoice,
+  getLikedKeys,
   isItemInWatchlist,
+  isTitleLiked,
   removeWatchProgress,
   saveStoredProfiles,
   saveWatchProgress,
@@ -35,6 +37,7 @@ import {
   setStoredLocale,
   syncProfileCookies,
   toggleItemInWatchlist,
+  toggleLikedTitle,
   togglePrimaryWatchlistItem,
 } from '@/lib/profileStorage';
 import type {
@@ -58,6 +61,7 @@ interface StoreSnapshot {
   activeProfileId: string;
   locale: string;
   watchlists: Watchlist[];
+  likes: string[];
   watchProgress: Record<string, WatchProgress>;
   profileChoice: ProfileChoice;
 }
@@ -68,6 +72,7 @@ const SERVER_SNAPSHOT: StoreSnapshot = {
   activeProfileId: DEFAULT_PROFILE.id,
   locale: 'en-US',
   watchlists: [],
+  likes: [],
   watchProgress: {},
   profileChoice: 'none',
 };
@@ -100,6 +105,7 @@ function readClientSnapshot(): StoreSnapshot {
     activeProfileId: active.id,
     locale: getStoredLocale(),
     watchlists: getWatchlists(active.id),
+    likes: getLikedKeys(active.id),
     watchProgress: getAllWatchProgress(active.id),
     profileChoice: getProfileChoice(),
   };
@@ -323,9 +329,8 @@ export function ProfileProvider({
   );
 
   const isLiked = useCallback(
-    (id: number, type: MediaType) =>
-      isItemInWatchlist(snapshot.watchlists, id, type),
-    [snapshot.watchlists]
+    (id: number, type: MediaType) => isTitleLiked(snapshot.likes, id, type),
+    [snapshot.likes]
   );
 
   const getTitleListCount = useCallback(
@@ -337,7 +342,7 @@ export function ProfileProvider({
   const toggleLike = useCallback(
     (item: Omit<WatchlistItem, 'addedAt'>) => {
       if (authState === 'signed-out') return;
-      togglePrimaryWatchlistItem(item, activeProfile.id);
+      toggleLikedTitle(item, activeProfile.id);
       emitStoreChange();
     },
     [activeProfile.id, authState]

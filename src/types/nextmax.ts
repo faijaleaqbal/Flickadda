@@ -8,8 +8,7 @@ export type ShelfId =
   | 'trending-shows'
   | 'popular-shows'
   | 'top-rated-shows'
-  | 'on-the-air'
-  | 'anime';
+  | 'on-the-air';
 
 export type CatalogueSort = 'latest' | 'popular' | 'trending' | 'top';
 

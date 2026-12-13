@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
 import { getCardDateLabel } from '@/lib/titleAvailability';
-import { isAnimeItem } from '@/lib/classification';
 import { weightedRating } from '@/lib/ranking';
 import {
   TV_RUNTIME_BUCKETS,
@@ -22,7 +21,7 @@ import { Pagination } from './Pagination';
 import { TitleCardLink } from './TitleCardLink';
 import { formatRatingLabel } from './ratingLabel';
 
-export type CatalogueCategory = 'movie' | 'tv' | 'anime' | 'kids';
+export type CatalogueCategory = 'movie' | 'tv';
 
 export type ListingSort = CatalogueSort | 'library';
 
@@ -59,25 +58,12 @@ const CATEGORY_META: Record<
     basePath: '/shows',
     badge: 'SERIES',
   },
-  anime: {
-    heading: 'Anime',
-    intro: 'Japanese animated films and series, classified consistently across FlickAdda.',
-    basePath: '/anime',
-    badge: 'ANIME',
-  },
-  kids: {
-    heading: 'Kids',
-    intro: 'A curated allowlist with certification and family-safe genre checks. Unknown and unrated titles are excluded.',
-    basePath: '/kids',
-    badge: 'KIDS',
-  },
 };
 
 const PAGE_SIZE = 20;
 
 function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
   if (forcedBadge) return forcedBadge;
-  if (isAnimeItem(item)) return 'ANIME';
   if (item.type === 'tv' && item.id === 111110) return 'LIVE ACTION';
   return item.type === 'tv' ? 'SERIES' : 'FILM';
 }
@@ -252,17 +238,19 @@ export function CatalogueGridClient({
         </section>
       )}
 
-      {!providerView && (
-        <FilterBar
-          basePath={meta.basePath}
-          filters={filters}
-          options={options}
-          resultCount={paged.totalItems ?? paged.items.length}
-          scopeLabel="Curated catalogue (use Full Library for all titles)"
-          runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
-          preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
-        />
-      )}
+      <FilterBar
+        basePath={meta.basePath}
+        filters={filters}
+        options={options}
+        resultCount={paged.totalItems ?? paged.items.length}
+        scopeLabel={
+          providerView
+            ? 'Full Library pages come from the provider feed. Choosing a filter (or Popular / Trending / Top Rated) searches the curated catalogue.'
+            : 'Curated catalogue (use Full Library for all titles)'
+        }
+        runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
+        preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
+      />
 
       {paged.items.length === 0 ? (
         <EmptyState

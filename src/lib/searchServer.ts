@@ -8,6 +8,7 @@ import {
   type FilterOptions,
 } from '@/lib/catalogueFilters';
 import { searchCatalogue, type SearchResult } from '@/lib/search';
+import { splitQueryYear } from '@/lib/searchQuery';
 import type { MediaItem } from '@/types/nextmax';
 
 const PUBLIC_LOCAL_ITEMS = ALL_MEDIA_ITEMS.filter(isCataloguePublished);
@@ -36,15 +37,16 @@ export async function executeSearch(
     return { query: '', total: 0, items: [], suggestions: [], didYouMean: null, page: 1, totalPages: 1 };
   }
 
-  const types = type === 'anime' || type === 'all'
+  const types = type === 'all'
     ? (['movie', 'tv'] as const)
     : type === 'movie' || type === 'tv'
       ? ([type] as const)
       : [];
+  const { text: providerQuery } = splitQueryYear(trimmed);
   const live =
-    trimmed.length < 2
+    providerQuery.length < 2
       ? []
-      : (await Promise.all(types.map((kind) => searchProviderTitles(kind, trimmed)))).flat();
+      : (await Promise.all(types.map((kind) => searchProviderTitles(kind, providerQuery)))).flat();
 
   const searchOptions = {
     type,
@@ -62,12 +64,15 @@ export async function executeSearch(
   const mergedLive = new Map<string, MediaItem>();
   for (const item of live) {
     const key = `${item.type}:${item.id}`;
-    if (isCataloguePublished(item) && !mergedLive.has(key)) mergedLive.set(key, item);
+    if (!mergedLive.has(key)) mergedLive.set(key, item);
   }
 
   const pool = [
     ...mergedLive.values(),
     ...PUBLIC_LOCAL_ITEMS.filter((item) => !mergedLive.has(`${item.type}:${item.id}`)),
   ];
-  return searchCatalogue(pool, trimmed, searchOptions);
+  return searchCatalogue(pool, trimmed, {
+    ...searchOptions,
+    publishedOverrides: new Set(mergedLive.keys()),
+  });
 }

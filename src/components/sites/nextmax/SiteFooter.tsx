@@ -30,12 +30,6 @@ export function SiteFooter() {
                   <Link href="/shows">Shows</Link>
                 </li>
                 <li>
-                  <Link href="/anime">Anime</Link>
-                </li>
-                <li>
-                  <Link href="/kids">Kids</Link>
-                </li>
-                <li>
                   <Link href="/my-list">My List</Link>
                 </li>
                 <li>

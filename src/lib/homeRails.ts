@@ -1,7 +1,6 @@
 import type { MediaItem, ShelfId, ShelfSection } from '../types/nextmax';
 import { isCataloguePublished, latestMetadataGaps } from './catalogueFilters';
 import { compareTopRated, rankTopRated } from './ranking';
-import { isAnimeItem } from './classification';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 export interface DedupeOptions {
@@ -20,8 +19,6 @@ const SHOW_SHELVES: ReadonlySet<ShelfId> = new Set<ShelfId>([
 ]);
 
 function shelfMatches(shelfId: ShelfId, item: MediaItem): boolean {
-  if (shelfId === 'anime') return isAnimeItem(item);
-  if (isAnimeItem(item)) return false;
   return item.type === (SHOW_SHELVES.has(shelfId) ? 'tv' : 'movie');
 }
 

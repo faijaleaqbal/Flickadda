@@ -7,10 +7,20 @@ import {
   type CatalogueFilterState,
 } from './catalogueFilters';
 import { withCanonicalDisplayMetadata } from './titleAvailability';
+import { splitQueryYear } from './searchQuery';
 
 // The live-action Mexican series, not the animated adaptation or similarly named shows.
 const EXACT_TITLE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'tv:47': ['el chavo', 'el chavo del 8', 'el chavo del ocho', 'chavo del 8', 'chavo del ocho'],
+  // TMDB merged "Criminal Minds: Evolution" into Criminal Minds (2005), which is
+  // why seasons 16+ live under this single record. The exact name has to resolve
+  // to it, otherwise the title exists but cannot be found.
+  'tv:4057': [
+    'criminal minds',
+    'criminal minds evolution',
+    'criminal minds: evolution',
+    'evolution',
+  ],
 };
 
 export interface SearchOptions {
@@ -19,6 +29,12 @@ export interface SearchOptions {
   filters?: CatalogueFilterState;
   page?: number;
   pageSize?: number;
+  /**
+   * Provider-resolved cards already passed identity checks upstream. They stay
+   * searchable even when the provider ships no rating, instead of becoming
+   * titles that exist but cannot be found by their exact name.
+   */
+  publishedOverrides?: ReadonlySet<string>;
 }
 
 export interface SearchResult {
@@ -196,7 +212,8 @@ function filterItems(items: MediaItem[], options: SearchOptions): MediaItem[] {
   const type = options.type ?? 'all';
   return items.filter((item) => {
     if (!matchesCategory(item, type)) return false;
-    if (!isCataloguePublished(item)) return false;
+    const overridden = options.publishedOverrides?.has(`${item.type}:${item.id}`);
+    if (!overridden && !isCataloguePublished(item)) return false;
     if (options.filters && !matchesFilters(item, options.filters)) return false;
     return true;
   });
@@ -280,8 +297,15 @@ export function searchCatalogue(
     return { items: [], total: 0, query: trimmed, suggestions: [], didYouMean: null };
   }
 
-  const { pool, hits, strong } = rankedHits(items, trimmed, options);
-  const chosen = strong.length > 0 ? strong : hits;
+  // "Sketch 2024" searches the title "Sketch" and keeps the 2024 records first.
+  const { text: titleText, year } = splitQueryYear(trimmed);
+  const effectiveQuery = titleText || trimmed;
+
+  const { pool, hits, strong } = rankedHits(items, effectiveQuery, options);
+  const matched = strong.length > 0 ? strong : hits;
+  const yearMatches = year === null ? matched : matched.filter(({ item }) => item.year === year);
+  // A year that matches nothing must not turn a real title into "No matches".
+  const chosen = yearMatches.length > 0 ? yearMatches : matched;
   const total = chosen.length;
   const pageSize = Math.max(1, Math.floor(options.pageSize ?? options.limit ?? 60));
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -290,7 +314,7 @@ export function searchCatalogue(
     .slice((page - 1) * pageSize, page * pageSize)
     .map(({ item }) => withCanonicalDisplayMetadata(item));
   const hasStrong = strong.length > 0;
-  const suggestionSource = hasStrong ? strong : hits.filter(({ score }) => score >= 300);
+  const suggestionSource = hasStrong ? chosen : hits.filter(({ score }) => score >= 300);
   const suggestions = suggestionSource.slice(0, options.limit ?? 8).map(({ item }) => item.title);
 
   return {
@@ -298,7 +322,7 @@ export function searchCatalogue(
     total,
     query: trimmed,
     suggestions,
-    didYouMean: hasStrong ? null : closestTitle(pool, trimmed),
+    didYouMean: hasStrong ? null : closestTitle(pool, effectiveQuery),
     page,
     totalPages,
   };

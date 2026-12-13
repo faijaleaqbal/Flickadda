@@ -5,7 +5,6 @@ import {
   buildHomeShelves,
   getCataloguePage,
   getCataloguePool,
-  getKidsCatalogue,
   getLibrarySummary,
   getMediaItem,
   getTitleDetail,
@@ -14,9 +13,7 @@ import {
   searchCatalogue,
 } from '../src/data/catalog.ts';
 import {
-  isAnimeItem,
   isGeneralTv,
-  isKidsEligible,
   matchesCategory,
 } from '../src/lib/classification.ts';
 import {
@@ -55,55 +52,48 @@ import {
 } from '../src/lib/ranking.ts';
 import { parseTitleSegment, slugifyTitle, titlePath } from '../src/lib/slug.ts';
 
-test('every catalogue title has exactly one primary Movies, Shows or Anime category', () => {
+test('every catalogue title is exactly one Movie or Show — no anime or kids category', () => {
   const summary = getLibrarySummary();
-  assert.equal(summary.movies + summary.shows + summary.anime, summary.total);
+  assert.equal(summary.movies + summary.shows, summary.total);
   for (const item of ALL_MEDIA_ITEMS) {
-    const matches = ['movie', 'tv', 'anime'].filter((category) => matchesCategory(item, category));
+    const matches = ['movie', 'tv'].filter((category) => matchesCategory(item, category));
     assert.equal(matches.length, 1, `${item.title} matched ${matches.join(', ') || 'no primary category'}`);
-    if (isAnimeItem(item)) {
-      assert.equal(matches[0], 'anime', `${item.title} must be classified as Anime`);
-      assert.equal(matchesCategory(item, item.type), false, `${item.title} must not leak into general ${item.type}`);
-    } else {
-      assert.equal(matches[0], item.type, `${item.title} must match its media type`);
-    }
+    assert.equal(matches[0], item.type, `${item.title} must match its media type`);
+    // The retired sections must never match anything again.
+    assert.equal(matchesCategory(item, 'anime'), false, `${item.title} must not match anime`);
+    assert.equal(matchesCategory(item, 'kids'), false, `${item.title} must not match kids`);
   }
 });
 
-test('anime films and series use shared classification without general TV leakage', () => {
+test('animated Japanese titles are ordinary Movies and Shows, not a separate category', () => {
   const demonSlayer = getMediaItem('movie', 635302);
   assert.ok(demonSlayer);
-  assert.equal(matchesCategory(demonSlayer, 'anime'), true);
-  assert.equal(matchesCategory(demonSlayer, 'movie'), false);
-  assert.ok(getCataloguePool({ category: 'anime' }).some((item) => item.id === 635302));
+  assert.equal(matchesCategory(demonSlayer, 'movie'), true);
+  assert.ok(getCataloguePool({ category: 'movie' }).some((item) => item.id === 635302));
+  assert.equal(matchesCategory(demonSlayer, 'anime'), false);
 
   const frieren = getMediaItem('tv', 209867);
   assert.ok(frieren);
-  assert.equal(matchesCategory(frieren, 'anime'), true);
-  assert.equal(matchesCategory(frieren, 'tv'), false);
-  assert.ok(getCataloguePool({ category: 'anime' }).some((item) => item.id === 209867));
+  assert.equal(matchesCategory(frieren, 'tv'), true);
+  assert.ok(getCataloguePool({ category: 'tv' }).some((item) => item.id === 209867));
+  assert.equal(matchesCategory(frieren, 'anime'), false);
 
   const toyStory = getMediaItem('movie', 862);
   assert.ok(toyStory);
-  assert.equal(isAnimeItem(toyStory), false);
   assert.equal(matchesCategory(toyStory, 'movie'), true);
 
   const bluey = getMediaItem('tv', 82728);
   assert.ok(bluey);
-  assert.equal(isAnimeItem(bluey), false);
   assert.equal(matchesCategory(bluey, 'tv'), true);
 });
 
-test('library pagination reflects the full Movies, Shows and Anime counts', () => {
+test('library pagination reflects the full Movies and Shows counts', () => {
   const summary = getLibrarySummary();
   assert.ok(summary.movies > 60, `movies=${summary.movies}`);
   assert.ok(summary.shows > 120, `shows=${summary.shows}`);
-  assert.ok(summary.anime > 40, `anime=${summary.anime}`);
-  assert.ok(summary.kids > 0, `kids=${summary.kids}`);
 
   assert.ok(getCataloguePage({ category: 'movie' }).totalPages > 3);
   assert.ok(getCataloguePage({ category: 'tv' }).totalPages > 6);
-  assert.ok(getCataloguePage({ category: 'anime' }).totalPages > 2);
 });
 
 test('search finds Inception and Dangal and reports totals', () => {
@@ -188,22 +178,25 @@ test('home rails dedupe by media type and ID and reserve hero titles', () => {
   }
 });
 
-test('home rails keep anime out of general TV and include anime films in the Anime rail', () => {
-  const animeShelf = HOME_SHELVES.find((section) => section.id === 'anime');
-  assert.ok(animeShelf, 'Home must include an Anime rail');
-  assert.ok(animeShelf.items.length > 0);
-  assert.ok(animeShelf.items.every(isAnimeItem));
-  assert.ok(animeShelf.items.some((item) => item.type === 'movie'), 'Anime rail must include films');
+test('home rails carry only Movies and Shows, with no anime rail', () => {
+  assert.equal(
+    HOME_SHELVES.some((section) => section.id === 'anime'),
+    false,
+    'Home must not include an Anime rail'
+  );
 
   for (const section of HOME_SHELVES) {
-    if (section.id === 'anime') continue;
-    assert.ok(section.items.every((item) => !isAnimeItem(item)), `${section.id} contains an anime title`);
     if (/shows|on-the-air/.test(section.id)) {
-      assert.ok(section.items.every(isGeneralTv), `${section.id} must contain only general TV`);
+      assert.ok(section.items.every(isGeneralTv), `${section.id} must contain only TV records`);
+    } else {
+      assert.ok(
+        section.items.every((item) => item.type === 'movie'),
+        `${section.id} must contain only movie records`
+      );
     }
   }
 
-  const demonSlayer = searchCatalogue('Demon Slayer', { type: 'anime' });
+  const demonSlayer = searchCatalogue('Demon Slayer', { type: 'movie' });
   assert.ok(demonSlayer.items.some((item) => item.id === 635302 && item.type === 'movie'));
 });
 
@@ -237,6 +230,22 @@ test('upcoming titles show no score while released titles keep real scores', () 
   assert.ok(released);
   assert.equal(isUpcomingItem(released), false);
   assert.equal(getDisplayRating(released), released.rating);
+});
+
+test('a trailing year in the search box is a year filter, not part of the title', () => {
+  const exact = searchCatalogue('Inception 2010');
+  assert.ok(exact.items.some((item) => item.title === 'Inception' && item.year === 2010));
+  assert.equal(exact.didYouMean, null);
+
+  // A year with no matching release must not turn a real title into "No matches".
+  const wrongYear = searchCatalogue('Inception 1999');
+  assert.ok(wrongYear.items.some((item) => item.title === 'Inception'));
+
+  const elChavo = searchCatalogue('El Chavo del 8 1973');
+  assert.ok(elChavo.items.some((item) => item.id === 47));
+
+  // A year-only query stays a normal text query.
+  assert.doesNotThrow(() => searchCatalogue('2010'));
 });
 
 test('search supports fuzzy matches, autocomplete and did-you-mean', () => {
@@ -482,11 +491,12 @@ test('unenriched shells are rejected from publication and 1920s/1940s decades fi
   assert.ok(filtered1940s.some((item) => item.title === '1940s Classic Fixture'));
 });
 
-test('family titles use the curated Kids allowlist while Japanese animation stays in Anime', () => {
+test('family and Japanese titles stay in Movies and Shows after the Kids/Anime removal', () => {
   for (const title of ['Bluey', 'Toy Story', 'Coco', 'Doraemon']) {
     const item = ALL_MEDIA_ITEMS.find((entry) => entry.title === title);
     assert.ok(item, `${title} must stay in the catalogue`);
-    assert.equal(isKidsEligible(item), true, `${title} must be allowlisted for Kids`);
+    assert.equal(matchesCategory(item, item.type), true, `${title} must stay in ${item.type}`);
+    assert.equal(matchesCategory(item, 'kids'), false, `${title} must not match a Kids category`);
   }
   const bluey = ALL_MEDIA_ITEMS.find((item) => item.title === 'Bluey');
   assert.equal(matchesCategory(bluey, 'tv'), true);
@@ -495,28 +505,19 @@ test('family titles use the curated Kids allowlist while Japanese animation stay
 
   const doraemon = ALL_MEDIA_ITEMS.find((item) => item.id === 65733);
   assert.ok(doraemon);
-  assert.equal(matchesCategory(doraemon, 'anime'), true);
-  assert.equal(matchesCategory(doraemon, 'tv'), false);
+  assert.equal(matchesCategory(doraemon, 'tv'), true);
+  assert.equal(matchesCategory(doraemon, 'anime'), false);
 });
 
-test('Kids default-denies blocked, unknown, unrated and non-allowlisted titles', () => {
-  const blocked = ['WWE Raw', 'Coronation Street', 'EastEnders', 'Jeopardy!', 'Naruto Shippūden'];
-  const kids = getKidsCatalogue();
-  const kidsKeys = new Set([...kids.movies, ...kids.shows].map((item) => `${item.type}:${item.id}`));
-  for (const title of blocked) {
-    const item = ALL_MEDIA_ITEMS.find((entry) => entry.title === title);
-    assert.ok(item, `${title} fixture must exist`);
-    assert.equal(isKidsEligible(item), false, `${title} must be blocked`);
-    assert.equal(matchesCategory(item, 'kids'), false, `${title} must not match Kids`);
-    assert.equal(kidsKeys.has(`${item.type}:${item.id}`), false, `${title} must not be listed in Kids`);
-    assert.equal(searchCatalogue(title, { type: 'kids' }).total, 0, `${title} must not appear in Kids search`);
-  }
+test('retired anime and kids search filters fall back to all titles', async () => {
+  // parseSearchType is what turns a stale ?type=anime link into a usable filter.
+  const { parseSearchType } = await import('../src/lib/searchQuery.ts');
+  assert.equal(parseSearchType('anime'), 'all');
+  assert.equal(parseSearchType('kids'), 'all');
+  assert.equal(parseSearchType('movie'), 'movie');
+  assert.equal(parseSearchType('tv'), 'tv');
 
-  const inception = getMediaItem('movie', 27205);
-  assert.ok(inception);
-  assert.equal(isKidsEligible({ ...inception, certification: 'PG', genres: ['Family'] }), false);
-  const toyStory = getMediaItem('movie', 862);
-  assert.ok(toyStory);
-  assert.equal(isKidsEligible({ ...toyStory, certification: '' }), false);
-  assert.equal(isKidsEligible({ ...toyStory, genres: ['Horror'] }), false);
+  // A stale Kids search must not silently return the whole catalogue.
+  assert.equal(searchCatalogue('WWE Raw', { type: 'kids' }).total, 0);
+  assert.equal(searchCatalogue('WWE Raw', { type: 'anime' }).total, 0);
 });
