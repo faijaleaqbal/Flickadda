@@ -383,11 +383,11 @@ test('SSR HTML and hydrated client state maintain rail type purity on cold first
     if (msg.type() === 'error') runtimeErrors.push(msg.text());
   });
 
-  await page.goto(baseUrl + '/', { waitUntil: 'networkidle' });
+  await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded' });
   await page.locator('section.watch-shelf').first().waitFor();
   await assertHydratedDomPurity(page, 'Hydrated cold first load');
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('section.watch-shelf').first().waitFor();
   await assertHydratedDomPurity(page, 'Hydrated subsequent reload');
 

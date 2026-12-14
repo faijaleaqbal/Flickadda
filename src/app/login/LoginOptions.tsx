@@ -1,11 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Eye, EyeOff, Mail, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import styles from './login.module.css';
-import { GoogleLogin } from './GoogleLogin';
+
+// Keep the Google Identity wrapper (and its ~10 KB chunk) out of the first load.
+const GoogleLogin = dynamic(() => import('./GoogleLogin').then((mod) => mod.GoogleLogin), {
+  ssr: false,
+  loading: () => <p role="status">Loading Google sign-in…</p>,
+});
 
 interface LoginOptionsProps {
   allowGuest: boolean;
@@ -35,6 +41,9 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
   const [error, setError] = useState('');
 
   const [visible, setVisible] = useState(false);
+  // The Google Identity script (~50 KB) and its iframe are only loaded when the
+  // visitor asks for Google sign-in, so the first paint stays light on 4G.
+  const [googleReady, setGoogleReady] = useState(false);
   const registering = mode === 'register';
 
   function switchMode(value: typeof mode) {
@@ -117,7 +126,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
             <div key={view} className={styles.caption} inert={view !== mode}>
               <h1>{view === 'login' ? 'Welcome back' : 'Join us today'}</h1>
               <p>{view === 'login' ? 'Sign in to FlickAdda' : 'Create your FlickAdda account'}</p>
-              <Link href="/terms">Terms &amp; Conditions <ArrowRight size={13} /></Link>
+              <Link href="/terms" prefetch={false}>Terms &amp; Conditions <ArrowRight size={13} /></Link>
             </div>
           ))}
         </div>
@@ -201,9 +210,22 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
         <span>or</span>
       </div>}
 
-      {clientId && <div className="login-google-wrap">
-        <GoogleLogin clientId={clientId} next={safeNext} />
-      </div>}
+      {clientId && (
+        <div className="login-google-wrap">
+          {googleReady ? (
+            <GoogleLogin clientId={clientId} next={safeNext} />
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost login-google-trigger"
+              onClick={() => setGoogleReady(true)}
+              disabled={busy !== null}
+            >
+              Continue with Google
+            </button>
+          )}
+        </div>
+      )}
       </div>
     </section>
   );
