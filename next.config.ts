@@ -41,7 +41,7 @@ const SECURITY_HEADERS = [
 ];
 
 const privateBuildFiles = [
-  './.account-data/**', './temp/**', './reports/**', './.env*', './.git/**',
+  './.account-data/**/*', './temp/**/*', './reports/**/*', './.env*', './.git/**/*',
   './docs/**', './scripts/**',
 ];
 
@@ -67,6 +67,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     '/*': privateBuildFiles,
     'next-server': privateBuildFiles,
+    '/middleware': privateBuildFiles,
   },
   outputFileTracingIncludes: {
     '/*': ['./src/data/library-*.json.gz', './src/data/ranked/*.json'],
