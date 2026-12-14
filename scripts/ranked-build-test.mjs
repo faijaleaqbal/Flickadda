@@ -105,3 +105,29 @@ test('historical provider cache gaps have typed library metadata and curated P0 
   assert.deepEqual(inception.genres, ['Action', 'Science Fiction', 'Crime']);
   assert.equal(inception.country, 'US');
 });
+
+test('production health rejects a missing or undersized ranked generation', async (t) => {
+  const { inspectRankedDirectory } = await import('../src/lib/rankedRelease.ts');
+  const { GET } = await import('../src/app/health/route.ts');
+  const dir = await mkdtemp(join(tmpdir(), 'flickadda-health-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const healthy = GET();
+  assert.equal(healthy.status, 200);
+  assert.equal((await healthy.json()).indexCounts['popular-movie'], 5000);
+  assert.equal(healthy.headers.get('cache-control'), 'no-store');
+  await writeFile(join(dir, 'popular-movie.json'), JSON.stringify({
+    version: 1, sort: 'popular', type: 'movie', total: 0, items: [],
+    facets: { genres: [], languages: [], countries: [], decades: [] }, generatedAt: new Date().toISOString(),
+  }));
+  assert.match(inspectRankedDirectory(dir).errors.join(' '), /popular-movie has 0 items.*trending-movie could not be read/);
+  const previous = process.env.RANKED_INDEX_DIR;
+  process.env.RANKED_INDEX_DIR = dir;
+  try {
+    const unhealthy = GET();
+    assert.equal(unhealthy.status, 503);
+    assert.equal((await unhealthy.json()).status, 'unavailable');
+  } finally {
+    if (previous === undefined) delete process.env.RANKED_INDEX_DIR;
+    else process.env.RANKED_INDEX_DIR = previous;
+  }
+});

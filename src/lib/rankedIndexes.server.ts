@@ -1,3 +1,4 @@
+import { rankedDirectory } from './rankedRelease';
 import { isUpcomingItem } from './titleAvailability';
 import { facetKey, tallyFacet } from './catalogueFilters';
 import { statSync, readFileSync } from 'node:fs';
@@ -33,13 +34,8 @@ interface CachedIndex {
 const cache = new Map<string, CachedIndex>();
 const inFlight = new Map<string, Promise<RankedIndex | null>>();
 
-function rankedDir(): string {
-  const override = process.env.RANKED_INDEX_DIR?.trim();
-  return override ? path.resolve(override) : path.join(process.cwd(), 'src', 'data', 'ranked');
-}
-
 function fileFor(type: MediaType, sort: RankedSort): string {
-  return path.join(rankedDir(), `${sort}-${type}.json`);
+  return path.join(rankedDirectory(), `${sort}-${type}.json`);
 }
 
 function isFacetList(value: unknown): value is RankedFacets['genres'] {

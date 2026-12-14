@@ -28,6 +28,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node --experimental-strip-types scripts/check-ranked-release.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
