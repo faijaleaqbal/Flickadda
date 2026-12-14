@@ -3,7 +3,6 @@ import type { HeroSlide } from '@/types/nextmax';
 export const HERO_SLIDES: (HeroSlide & {
   logoDimensions: { width: number; height: number };
   backdropWebpSrcSet?: string;
-  posterSrcSet?: string;
 })[] = [
   {
     id: 1003596,
@@ -18,7 +17,6 @@ export const HERO_SLIDES: (HeroSlide & {
     rating: null,
     mediaLabel: 'Film',
     posterPath: '/assets/media/posters/jzPwsojjFStf5lR5Nm07w2hH56G.jpg',
-    posterSrcSet: '/assets/media/posters/jzPwsojjFStf5lR5Nm07w2hH56G-185.webp 185w, /assets/media/posters/jzPwsojjFStf5lR5Nm07w2hH56G-342.webp 342w',
     backdropPath: '/assets/media/backdrops/rObL4of4eFA8yWaN9pRFo9aOVNi.jpg',
     backdropWebpSrcSet: '/assets/media/backdrops/rObL4of4eFA8yWaN9pRFo9aOVNi-480.webp 480w, /assets/media/backdrops/rObL4of4eFA8yWaN9pRFo9aOVNi-800.webp 800w, /assets/media/backdrops/rObL4of4eFA8yWaN9pRFo9aOVNi-1120.webp 1120w',
     logoPath: '/assets/media/logos/ggTGX5lMwzoSbm2WmlAFBK0EQdO.webp',

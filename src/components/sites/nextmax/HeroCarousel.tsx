@@ -18,7 +18,6 @@ export interface HomeHeroSlide {
   detailHref: string;
   logoDimensions?: { width: number; height: number };
   backdropWebpSrcSet?: string;
-  posterSrcSet?: string;
 }
 
 interface HeroCarouselProps {
@@ -218,7 +217,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   >
                     <MediaImage
                       src={loadArtwork ? poster.src : null}
-                      srcSet={slide.posterSrcSet ?? poster.srcSet}
+                      srcSet={poster.srcSet}
                       sizes="(max-width: 640px) 44vw, 210px"
                       alt={item.title}
                       label={item.title}
