@@ -53,3 +53,9 @@ export function recordOpening(profile: string, item: string, title: string) {
   enqueue({ key: 'history', profile, item, title });
 }
 export function pendingWrites() { return writes; }
+
+
+export async function accountWritesSucceeded(owner: string) {
+  await pendingWrites();
+  return account === owner && !guest && !failed;
+}

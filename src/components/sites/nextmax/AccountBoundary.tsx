@@ -19,11 +19,9 @@ export function AccountBoundary({
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     initializeAccount(account, initial, isGuest);
-    if (!isGuest) {
-      mergeGuestLibraryIntoAccount();
-    }
     const onFailure = () => setFailed(true);
     window.addEventListener('account-save-failed', onFailure);
+    if (!isGuest) void mergeGuestLibraryIntoAccount();
     return () => window.removeEventListener('account-save-failed', onFailure);
     // Initialize once per authenticated document. Navigation can refresh layout props.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,4 +1,4 @@
-import { accountRead, accountWrite, isGuestAccount, selectionKey } from './accountClient';
+import { accountRead, accountWrite, accountWritesSucceeded, currentAccount, isGuestAccount, selectionKey } from './accountClient';
 import type {
   MediaType,
   UserProfile,
@@ -560,8 +560,9 @@ function dedupeWatchlistItems(items: WatchlistItem[]): WatchlistItem[] {
  * Merges browser-stored guest watchlists and watch progress into the
  * signed-in account's active profile without duplicates, then clears guest data.
  */
-export function mergeGuestLibraryIntoAccount(): boolean {
-  if (!isBrowser() || isGuestAccount()) return false;
+export async function mergeGuestLibraryIntoAccount(): Promise<boolean> {
+  const owner = currentAccount();
+  if (!isBrowser() || !owner || isGuestAccount()) return false;
   const guestLists = readGuestStorage<Watchlist[]>(GUEST_WATCHLISTS_KEY);
   const guestProgress = readGuestStorage<Record<string, WatchProgress>>(GUEST_PROGRESS_KEY);
 
@@ -619,6 +620,7 @@ export function mergeGuestLibraryIntoAccount(): boolean {
     safeWriteLocal(`${PROGRESS_STORAGE_PREFIX}${targetProfileId}`, JSON.stringify(mergedProgress));
   }
 
+  if (!(await accountWritesSucceeded(owner))) return false;
   clearGuestStorage();
   return true;
 }

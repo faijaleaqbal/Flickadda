@@ -9,7 +9,8 @@ function withExtension(specifier, ext) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
-  const mapped = specifier.startsWith('@/') ? SRC_ROOT + specifier.slice(2) : specifier;
+  const mapped = specifier.startsWith('@/') ? SRC_ROOT + specifier.slice(2) :
+    specifier === 'next/server' ? 'next/server.js' : specifier;
   try {
     return await nextResolve(mapped, context);
   } catch (error) {
