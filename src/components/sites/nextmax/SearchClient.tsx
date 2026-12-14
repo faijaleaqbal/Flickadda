@@ -19,7 +19,7 @@ import {
 } from '@/lib/searchQuery';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
-import { PosterGridCard } from './CatalogueGridClient';
+import { EAGER_GRID_POSTERS, PosterGridCard } from './CatalogueGridClient';
 import { EmptyState } from './EmptyState';
 import { FilterBar } from './FilterBar';
 import { Pagination } from './Pagination';
@@ -361,7 +361,7 @@ export function SearchClient({
               <PosterGridCard
                 key={`${item.type}-${item.id}`}
                 item={item}
-                loading={index < 8 ? 'eager' : 'lazy'}
+                loading={index < EAGER_GRID_POSTERS ? 'eager' : 'lazy'}
               />
             ))}
           </div>

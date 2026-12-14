@@ -62,6 +62,8 @@ const CATEGORY_META: Record<
 };
 
 const PAGE_SIZE = 20;
+// Cover the first row of the full-width desktop grid as well as the mobile row.
+export const EAGER_GRID_POSTERS = 6;
 
 function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
   if (forcedBadge) return forcedBadge;
@@ -270,7 +272,7 @@ export function CatalogueGridClient({
               item={item}
               badgeLabel={meta.badge}
               showWeighted={activeSort === 'top' && !indexBacked}
-              loading={index < 6 ? 'eager' : 'lazy'}
+              loading={index < EAGER_GRID_POSTERS ? 'eager' : 'lazy'}
             />
           ))}
         </div>

@@ -58,22 +58,15 @@ function MediaFallback({
   label,
   decorative,
   ratio = 'poster',
-  placeholder = false,
-  backgroundColor,
-}: Pick<MediaImageProps, 'alt' | 'className' | 'label' | 'decorative' | 'ratio'> & {
-  placeholder?: boolean;
-  backgroundColor?: string;
-}) {
-  const hidden = decorative || placeholder;
+}: Pick<MediaImageProps, 'alt' | 'className' | 'label' | 'decorative' | 'ratio'>) {
+  const hidden = decorative;
   return (
     <span
       className={`media-fallback media-fallback-${ratio}${className ? ` ${className}` : ''}`}
       role={hidden ? undefined : 'img'}
       aria-label={hidden ? undefined : alt}
       aria-hidden={hidden || undefined}
-      data-fallback={placeholder ? undefined : 'true'}
-      data-placeholder={placeholder ? 'true' : undefined}
-      style={backgroundColor ? { background: backgroundColor } : undefined}
+      data-fallback="true"
     >
       {ratio === 'poster' && !decorative && (
         <svg
@@ -174,10 +167,7 @@ function MediaImageContent({
         });
   }
 
-  const preview = ratio === 'poster' && loading === 'eager' && /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+\/[a-zA-Z0-9_.-]+$/.test(src)
-    ? src.replace(/\/w\d+\//, '/w92/')
-    : null;
-  const color = (posterColors as Record<string, string>)[src.split('/').at(-1) ?? ''];
+  const color = ratio === 'poster' ? (posterColors as Record<string, string>)[src.split('/').at(-1) ?? ''] : undefined;
   const image = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -203,12 +193,6 @@ function MediaImageContent({
       style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
-      {ratio === 'poster' && (
-        <MediaFallback alt={alt} label={label} decorative={decorative} ratio={ratio} backgroundColor={color} placeholder />
-      )}
-      {preview && (
-        <span aria-hidden="true" className="poster-preview" style={{ backgroundImage: `url("${preview}")` }} />
-      )}
       {(!defer || nearViewport) && (webpSrcSet ? (
         <picture>
           <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />
