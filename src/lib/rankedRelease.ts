@@ -31,7 +31,7 @@ function validate(directory: string) {
         continue;
       }
       counts[key] = index.items.length;
-      const missing = index.items.slice(0, 100).filter((card) =>
+      const missing = index.items.slice(0, 100).filter((card: { posterPath?: unknown } | null) =>
         typeof card?.posterPath !== 'string' ||
         !/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)\/[a-z0-9_-]+\.(?:jpg|jpeg|webp|png)$/i.test(card.posterPath)
       ).length;
