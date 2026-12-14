@@ -1,3 +1,4 @@
+import { isUpcomingItem } from './titleAvailability';
 import { facetKey, tallyFacet } from './catalogueFilters';
 import { statSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -156,7 +157,7 @@ export function rankedCardToMediaItem(card: RankedCard): MediaItem {
     certification: '',
     runtime: card.runtime,
     genres: card.genres,
-    status: '',
+    status: card.status || '',
     originalLanguage: card.language,
     country: card.country,
     posterPath: card.posterPath,
@@ -182,6 +183,7 @@ export function resolveRankedCard(card: RankedCard): MediaItem {
     return {
       ...curated,
       releaseDate: card.releaseDate || curated.releaseDate,
+      status: card.status || curated.status,
       year: card.year || curated.year,
       originalLanguage: card.language,
       genres: card.genres,
@@ -241,7 +243,7 @@ export function matchesRankedFilters(card: RankedCard, filters: RankedFilters): 
   }
   if (filters.decade && decadeOf(card.year) !== filters.decade) return false;
   if (filters.rating) {
-    if (filters.release === 'upcoming' || !card.voteCount) return false;
+    if (isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' }) || !card.voteCount) return false;
     const minimum = Number(filters.rating);
     if (!Number.isFinite(minimum) || card.rating < minimum) return false;
   }
@@ -251,8 +253,7 @@ export function matchesRankedFilters(card: RankedCard, filters: RankedFilters): 
     if (card.runtime < bucket.min || card.runtime > bucket.max) return false;
   }
   if (filters.release) {
-    const today = new Date().toISOString().slice(0, 10);
-    const upcoming = Boolean(card.releaseDate) && card.releaseDate > today;
+    const upcoming = isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' });
     if (filters.release === 'upcoming' && !upcoming) return false;
     if (filters.release === 'released' && upcoming) return false;
   }
@@ -291,9 +292,9 @@ export function libraryIndex(type: MediaType): RankedIndex {
     for (const card of readIndex(type, sort)?.items ?? []) byId.set(card.id, card);
   }
   for (const item of ALL_MEDIA_ITEMS) {
-    if (item.type !== type || !item.posterPath || !item.releaseDate || byId.has(item.id)) continue;
+    if (item.type !== type || byId.has(item.id) || (!isUpcomingItem(item) && (!item.posterPath || !item.releaseDate))) continue;
     byId.set(item.id, {
-      id: item.id, type, title: item.title, year: item.year, releaseDate: item.releaseDate,
+      id: item.id, type, title: item.title, year: item.year, releaseDate: item.releaseDate, status: item.status,
       rating: item.voteCount ? item.rating ?? 0 : 0, voteCount: item.voteCount ?? 0, popularity: item.popularity ?? 0,
       posterPath: item.posterPath, genres: item.genres, language: item.originalLanguage || '',
       country: item.country || '', runtime: item.runtime, seasons: item.numberOfSeasons ?? 0, rankScore: 0,

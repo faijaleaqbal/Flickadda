@@ -11,6 +11,7 @@ export interface RankedCard {
   title: string;
   year: number;
   releaseDate: string;
+  status?: string;
   rating: number;
   voteCount: number;
   popularity: number;

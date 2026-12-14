@@ -19,6 +19,7 @@ import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { isUpcomingItem } from '../src/lib/titleAvailability.ts';
 import { isLowQualityShow } from '../src/lib/showGenres.ts';
 import { ALL_MEDIA_ITEMS } from '../src/data/catalog.ts';
 
@@ -431,7 +432,7 @@ function gateReasons(record) {
   if (!(record.rating > 0)) reasons.add('no-rating');
   if (!(record.voteCount >= 1)) reasons.add('no-votes');
   if (record.genres.length === 0) reasons.add('no-genres');
-  if (record.releaseDate && record.releaseDate > SNAPSHOT_DATE) reasons.add('upcoming');
+  if (isUpcomingItem(record, SNAPSHOT_DATE)) reasons.add('upcoming');
   return [...reasons];
 }
 
@@ -501,6 +502,7 @@ function toCard(record, rankScore) {
     title: record.title,
     year: record.year,
     releaseDate: record.releaseDate,
+    ...(record.status ? { status: record.status } : {}),
     rating: record.rating,
     voteCount: record.voteCount,
     popularity: record.popularity,

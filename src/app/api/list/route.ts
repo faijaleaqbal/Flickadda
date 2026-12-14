@@ -1,3 +1,4 @@
+import { isUpcomingItem } from '@/lib/titleAvailability';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { cachedJsonResponse } from '@/lib/httpCache';
@@ -78,14 +79,16 @@ export async function GET(request: NextRequest) {
   const paged = paginateRankedIndex(index, filters, page, PAGE_SIZE);
   const items = paged.items.map((card) => {
     const poster = rankedPosterSources(card.posterPath);
+    const upcoming = isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' });
     return {
       id: card.id,
       type: card.type,
       title: card.title,
       year: card.year,
       releaseDate: card.releaseDate,
-      rating: filters.release !== 'upcoming' && card.rating > 0 && card.voteCount > 0 ? card.rating : null,
-      voteCount: filters.release === 'upcoming' ? 0 : card.voteCount,
+      upcoming,
+      rating: !upcoming && card.rating > 0 && card.voteCount > 0 ? card.rating : null,
+      voteCount: upcoming ? 0 : card.voteCount,
       posterPath: poster.src,
       genres: card.genres,
       language: card.language,
