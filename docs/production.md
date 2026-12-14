@@ -123,3 +123,87 @@ curl -fsS https://flickadda.com/sitemap.xml
 ```
 
 Confirm redirects preserve path and query, and that Open Graph, canonical links, and sitemap use the new host. Submit the new sitemap and add the old-to-new redirect in Search Console. Signed-in libraries remain in the AWS database. Browser-local guests and cookies are scoped to the original domain. Tell guests to sign in on the old origin before switching if they need to keep their lists.
+
+## Deployment verification
+
+After deploying the merged main commit, compare the public /health commit and counts to the checkout and baseline table. Check the serving process, then run ordinary GETs for the public pages. The local integration tests generate 429 responses without sending traffic to the live site.
+
+```sh
+git -C /srv/flickadda/current rev-parse HEAD
+sudo systemctl status flickadda.service --no-pager
+curl -fsS https://flickadda.duckdns.org/health
+for type in movie tv; do
+  for sort in popular trending top-rated latest; do
+    curl -fsS "https://flickadda.duckdns.org/api/list?type=$type&sort=$sort" |
+      node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const j=JSON.parse(s);console.log(j.type,j.sort,j.total)})'
+  done
+done
+curl -fsS 'https://flickadda.duckdns.org/api/search?q=Inception'
+curl -fsS 'https://flickadda.duckdns.org/api/list?type=tv&sort=latest&release=upcoming'
+curl -fsSI https://flickadda.duckdns.org/anime
+curl -fsSI https://flickadda.duckdns.org/kids
+curl -fsSI https://flickadda.duckdns.org/
+curl -fsS https://flickadda.duckdns.org/sitemap.xml
+```
+
+In a browser at 360px and 390px, check the home rails, Movies and Shows, sort pills, the Hindi chip, search, a title detail, and guest My List. Confirm add, reload, and remove on My List, a single active sort or tab, no page-wide overflow, an Upcoming badge without votes, and Clayface at 7.7 / 991. Test signed-in My List persistence and Google sign-in with a separate owner-controlled test account. Use the same test mailbox to verify the contact link and replies. The local test suite covers password sign-in and logout, expiry, failed guest-library save recovery, and a guest-to-signed-in merge using a temporary database. No production account was used.
+
+## Data integrity evidence
+
+Run the read-only report with the same inherited response cache for comparable counts.
+
+```sh
+node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs   scripts/validate-integrity.mjs --out reports/production-integrity
+```
+
+The fresh before and after runs found 9 → 0 stored P0s and 173 → 174 stored P1s. Across the full sampled audit, P0s fell 14 → 5 and P1s changed 178 → 179. The five remaining P0s belong to raw provider latest-feed sample rows. The prior report's 12 curated P0s were not reproduced as the same set. Current checks found eight mismatched curated IDs and the Evolution catalogue ID being mistakenly treated as a TMDB series ID. Removed all eight curated records, verified the TMDB season behind Evolution, and kept the real It's Florida, Man. provider title available under its own identity. There were no stored poster cross-title P0s in the rerun.
+
+All 156 historical cache-gap IDs were present in the library snapshots and matched an official typed TMDB record. Missing metadata was filled where the source supplied it. One row remains undated, eight still have no genre, and three still have no documented language in the backfill. A test verifies coverage for the original 156 IDs. Five newly verified movies and two newly verified shows replace the invalid curated additions and preserve the Full Library totals. Inception now uses Action, Science Fiction, and Crime with United States in the search facets and on detail. The catalogue regression checks preserve Top Rated floors, twelve-language discovery data, ranked uniqueness, and the eight ranked pool sizes.
+
+## Security evidence and owner checks
+
+Local Proxy tests exhausted these one-minute budgets and checked HTTP 429, a positive Retry-After, CSP frame protection, X-Frame-Options, nosniff, and Referrer-Policy. Tests ran entirely locally.
+
+| Route | Per trusted IP | Shared fallback |
+|---|---:|---:|
+| Search page and search API, separate budgets | 60 | 180 |
+| Ranked, latest, and health, separate budgets | 60 | 180 |
+| Title API | 120 | 300 |
+| Password and Google at the proxy | 20 | 120 |
+| Guest sign-in at the proxy | 25 | 120 |
+
+The password handler adds a 15 per-minute email budget and a 15 per trusted IP budget, or 120 when no trusted IP is configured. Account APIs have separate authorization and per-session or guest budgets. Rate limits are in-process and assume the documented single app instance and correct Caddy forwarding.
+
+Live pre-deploy HTTP returned 308 to HTTPS. Live HTTPS returned CSP with frame-ancestors none, nosniff, no-referrer, and X-Frame-Options SAMEORIGIN. The local application sends DENY and strict-origin-when-cross-origin. Review the Caddy response-header overrides and set X-Frame-Options to DENY or leave the app's value intact. Keep the stricter no-referrer policy if it is intentional. Verify the final response with curl -fsSI and do not load-test the live service.
+
+The all-ref Git history scan used Gitleaks 8.30.1 with full redaction and a TMDB-specific rule. It found zero matching literals, and npm audit reported zero high or critical advisories. A scan cannot establish that a key never appeared in external logs, messages, or unfetched history. Treat the previously exposed TMDB key as revoked. The owner must confirm revocation and rotation and update TMDB_API_KEY in /etc/flickadda/ranked.env. Keep secrets out of Git and the backup archive.
+
+## Mobile and transfer evidence
+
+Chrome, device pixel ratio 1, cold browser contexts. Initial transfer is the sum of Chrome DevTools Network encoded response bytes through 1.2 seconds after DOMContentLoaded. Scrolled transfer is cumulative after a stepped home scroll through the rails and a settle interval. Decimals use 1 KB = 1,000 bytes. The baseline was the live site and the candidate was the local standalone build. Network timing and proxy compression can change these samples.
+
+| Page and viewport | Live baseline initial | Live baseline scrolled | Candidate initial | Candidate scrolled |
+|---|---:|---:|---:|---:|
+| Home, 360px | 273 KB | 656 KB | 402 KB | 698 KB |
+| Home, 390px | 1,139 KB | 1,375 KB | 406 KB | 698 KB |
+| Home, 1366px | 557 KB | — | 482 KB | — |
+| Movies Full Library, 1366px | 1,295 KB | — | 629 KB | — |
+
+The two mobile widths had no page-wide horizontal overflow across homepage, Movies, Shows, search, title detail, and My List. The inspected sort pills, release buttons, filters, pagination and hero controls were at least 44px. Bottom nav items were 53px high. A guest added Inception, reloaded My List, and removed it at each width. TMDB posters selected w185 and the two featured local catalogue posters have equivalent 185w and 342w WebP candidates. Offscreen posters retain their aspect-ratio placeholders. Hero rotation advanced on a normal connection and paused with Data Saver, simulated 3G, and reduced motion.
+
+The standalone sitemap returned 390 unique public canonicals. Nine routes had Git-derived or verified lastmod timestamps. Individual title dates were omitted where no per-title change record exists. A fixture address rendered a mailto on Contact, DMCA, Privacy, and Terms without submitting a message. Live deployment and real inbox delivery were outside this implementation run.
+
+## Production checklist
+
+| Item | Status | Evidence | Owner action |
+|---|---|---|---|
+| 0. State and merge | Live baseline verified | Polish PR #18 merged into main at c345062. All ten counts matched the table. | Merge the production-readiness PR and deploy from main. |
+| 1. Mobile | Implemented and locally verified | Chrome at 360px and 390px showed no page overflow, 44px inspected controls, 53px bottom navigation, responsive images and a working guest list. | Repeat the mobile smoke checks after deploy. |
+| 2. Auth | Automated and local browser checks pass | Isolated SQLite and HTTP handler tests cover password login, logout, expiry, guest migration, failed-write retention and persisted watchlists. Chrome verified guest add, persist and remove. | Verify actual Google sign-in and signed-in cross-device persistence with a throwaway account. |
+| 3. Data integrity | Curated P0s resolved | Stored P0 9 → 0, P1 173 → 174. Five raw upstream feed P0s remain. All 156 earlier cache gaps matched typed TMDB records. Full Library totals unchanged. | Confirm Inception facets and details live. Keep auditing upstream feeds. |
+| 4. Deploy safety | Implemented and locally verified | Standalone /health returned 200 with commit, eight counts and generation date. Missing or undersized indexes returned 503 and failed validation. Live /health was still 404 before deploy. | Follow deploy.md and verify the merged commit and all counts over HTTPS. |
+| 5. Ranked automation | Unit files and installer ready | Publisher rejected a simulated malformed generation and left the previous one selected. No authenticated daily run was attempted locally. | Set TMDB_API_KEY, install and run the timer and verify the first successful funnel and /health. |
+| 6. Backup and monitoring | Backup and restore tested locally | Archive checksum passed. Extracted all eight indexes and verified counts and an empty-value env template. | Schedule off-host backups, configure external uptime and CloudWatch alarms, and confirm alert delivery. |
+| 7. Security and limits | Local enforcement and live header baseline verified | Local 429 and Retry-After, live HTTP 308 and security headers, zero Gitleaks matches and no high or critical npm advisories. | Confirm TMDB revocation and rotation, verify Caddy trusted headers and align frame policy if required. |
+| 8. SEO and trust | Implemented and locally verified | 390 unique sitemap URLs, scoped robots, meta and OG, mailto-only fixture on all four pages. | Set CONTACT_EMAIL and confirm inbox delivery. Optionally buy and switch the domain using the DNS and Caddy steps above. |
+| 9. Performance | Local budgets met | Desktop home 482 KB, catalogue 629 KB. Mobile home 402 KB at 360px and 406 KB at 390px. Rotation pauses passed. | Remeasure on the public site after deployment using the same viewport and cold-cache procedure. |
