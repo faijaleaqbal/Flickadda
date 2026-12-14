@@ -30,6 +30,7 @@
     "dev": "next dev",
     "prebuild": "node --experimental-strip-types scripts/check-ranked-release.mjs",
     "build": "next build",
+    "postbuild": "node scripts/check-standalone.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",

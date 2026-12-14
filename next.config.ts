@@ -40,6 +40,11 @@ const SECURITY_HEADERS = [
   { key: "X-DNS-Prefetch-Control", value: "off" },
 ];
 
+const privateBuildFiles = [
+  './.account-data/**', './temp/**', './reports/**', './.env*', './.git/**',
+  './docs/**', './scripts/**',
+];
+
 const nextConfig: NextConfig = {
   env: { FLICKADDA_BUILD_COMMIT: buildCommit() },
   poweredByHeader: false,
@@ -58,6 +63,10 @@ const nextConfig: NextConfig = {
       { source: "/kids", destination: "/", statusCode: 301 },
       { source: "/kids/:path*", destination: "/", statusCode: 301 },
     ];
+  },
+  outputFileTracingExcludes: {
+    '/*': privateBuildFiles,
+    'next-server': privateBuildFiles,
   },
   outputFileTracingIncludes: {
     '/*': ['./src/data/library-*.json.gz', './src/data/ranked/*.json'],
