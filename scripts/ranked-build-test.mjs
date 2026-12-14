@@ -139,3 +139,16 @@ test('production health rejects a missing or undersized ranked generation', asyn
     else process.env.RANKED_INDEX_DIR = previous;
   }
 });
+
+test('show language facet counts match the filtered catalogue', async () => {
+  const { libraryIndex, loadRankedIndex, paginateRankedIndex, EMPTY_RANKED_FILTERS } = await import('../src/lib/rankedIndexes.server.ts');
+  for (const index of [libraryIndex('tv'), await loadRankedIndex('tv', 'popular')]) {
+    for (const filters of [EMPTY_RANKED_FILTERS, { ...EMPTY_RANKED_FILTERS, country: 'IN' }]) {
+      const { facets } = paginateRankedIndex(index, filters, 1);
+      for (const code of ['hi', 'ta', 'te']) {
+        const count = facets.languages.find(({ value }) => value === code)?.count ?? 0;
+        assert.equal(paginateRankedIndex(index, { ...filters, language: code }, 1).totalItems, count);
+      }
+    }
+  }
+});

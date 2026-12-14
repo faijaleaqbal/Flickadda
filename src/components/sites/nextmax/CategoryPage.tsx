@@ -230,11 +230,9 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
       totalItems: view.totalItems,
     };
     options = rankedFilterOptions(view.facets);
-    if (kind === 'movie') {
-      chipFacets = filters.language
-        ? paginateRankedIndex(activeIndex, { ...filters, language: '' }, 1).facets
-        : view.facets;
-    }
+    chipFacets = filters.language
+      ? paginateRankedIndex(activeIndex, { ...filters, language: '' }, 1).facets
+      : view.facets;
     indexBacked = true;
     rankedBasis = activeIndex.basis;
   } else {
@@ -266,23 +264,19 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   }
 
   let languageDiscovery;
-  if (kind === 'movie') {
-    if (chipFacets) {
-      languageDiscovery = indianLanguageDiscovery(chipFacets);
-    } else if (!providerView && !activeIndex) {
-      const publishedMoviePool = filterItems(
-        getCataloguePool({ category: 'movie', sort: catalogueSort }),
-        { ...filters, language: '' }
-      );
-      const counts = new Map<string, number>();
-      for (const item of publishedMoviePool) {
-        const code = (item.originalLanguage || '').toLowerCase();
-        counts.set(code, (counts.get(code) ?? 0) + 1);
-      }
-      languageDiscovery = indianLanguageDiscovery(null, counts);
+  if (chipFacets) {
+    languageDiscovery = indianLanguageDiscovery(chipFacets);
+  } else if (!providerView && !activeIndex) {
+    const publishedPool = filterItems(
+      getCataloguePool({ category: kind, sort: catalogueSort }),
+      { ...filters, language: '' }
+    );
+    const counts = new Map<string, number>();
+    for (const item of publishedPool) {
+      const code = (item.originalLanguage || '').toLowerCase();
+      counts.set(code, (counts.get(code) ?? 0) + 1);
     }
-    // A provider-backed full-library page has no per-language totals for the
-    // whole feed, so it shows no chip counts rather than curated ones.
+    languageDiscovery = indianLanguageDiscovery(null, counts);
   }
 
   return (
@@ -299,7 +293,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
           paged={paged}
           options={options}
           filters={filters}
-          languageDiscovery={kind === 'movie' ? languageDiscovery : undefined}
+          languageDiscovery={languageDiscovery}
           indexBacked={indexBacked}
           rankedBasis={rankedBasis}
         />

@@ -224,7 +224,7 @@ export function CatalogueGridClient({
       {languageDiscovery && languageDiscovery.length > 0 && (
         <section className="language-discovery" aria-labelledby="indian-cinema-title">
           <div className="language-discovery-head">
-            <h2 id="indian-cinema-title">Indian cinema</h2>
+            <h2 id="indian-cinema-title">{category === 'tv' ? 'Indian languages' : 'Indian cinema'}</h2>
             <span>Browse by original language</span>
           </div>
           <div className="language-discovery-links">
@@ -234,7 +234,7 @@ export function CatalogueGridClient({
                 href={buildCatalogueHref(meta.basePath, { ...filters, language: entry.code }, 1, 1, { sort: activeSort })}
                 prefetch={false}
                 className="sort-pill"
-                aria-current={filters.language === entry.code ? 'true' : undefined}
+                aria-current={filters.language.toLowerCase() === entry.code ? 'true' : undefined}
               >
                 {entry.label} <span>{entry.count.toLocaleString('en-US')}</span>
               </Link>

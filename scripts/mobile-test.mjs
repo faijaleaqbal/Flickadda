@@ -154,6 +154,24 @@ try {
       return { hindi: expected };
     });
 
+    await check('shows-chips', async () => {
+      await open(page, '/shows?sort=library');
+      const chips = page.locator('.language-discovery-links');
+      const counts = {};
+      for (const [language, code] of [['Hindi', 'hi'], ['Tamil', 'ta'], ['Telugu', 'te']]) {
+        const chip = chips.getByRole('link', { name: new RegExp('^' + language) });
+        const expected = resultCount(await chip.innerText());
+        await chip.tap();
+        await page.waitForURL((url) => url.searchParams.get('sort') === 'library' && url.searchParams.get('language') === code);
+        await chip.and(page.locator('[aria-current="true"]')).waitFor();
+        assert.equal(resultCount(await page.locator('.filter-bar-result').innerText()), expected);
+        counts[language] = expected;
+      }
+      await layout(page, width, '.sort-pill,.filter-field select,.filter-segment');
+      await chips.scrollIntoViewIfNeeded();
+      return counts;
+    });
+
     await check('search', async () => {
       await open(page, '/search?q=Inception');
       assert.equal(await page.locator('.poster-title').first().innerText(), 'Inception');
