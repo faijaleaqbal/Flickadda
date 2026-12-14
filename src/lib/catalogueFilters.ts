@@ -416,9 +416,9 @@ export interface FilterOptions {
   hasCountryData: boolean;
 }
 
-export function collectFilterOptions(items: MediaItem[]): FilterOptions {
+export function collectFilterOptions(items: MediaItem[], publishedOnly = true): FilterOptions {
   const decades = new Set<string>();
-  const published = items.filter(isCataloguePublished);
+  const published = publishedOnly ? items.filter(isCataloguePublished) : items;
   for (const item of published) {
     if (hasCatalogueYear(item.year)) decades.add(String(Math.floor(item.year / 10) * 10));
   }

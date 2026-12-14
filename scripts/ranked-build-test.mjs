@@ -78,3 +78,12 @@ test('facets merge alternate codes, count each title once and use filtered resul
     assert.equal(new Set(values.map(({ value }) => facetKey(field, value))).size, values.length);
   }
 });
+
+test('result facets include metadata for provider-published cards without votes', async () => {
+  const { searchCatalogue } = await import('../src/lib/search.ts');
+  const { libraryCard, rankedCardToMediaItem } = await import('../src/lib/rankedIndexes.server.ts');
+  const card = { ...rankedCardToMediaItem(libraryCard('movie', 1032892)), rating: null, voteCount: 0 };
+  const result = searchCatalogue([card], card.title, { publishedOverrides: new Set(['movie:1032892']) });
+  assert.equal(result.total, 1);
+  assert.deepEqual(result.facets.languages, ['en']);
+});

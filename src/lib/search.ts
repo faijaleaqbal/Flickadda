@@ -312,7 +312,7 @@ export function searchCatalogue(
   const suggestions = suggestionSource.slice(0, options.limit ?? 8).map(({ item }) => item.title);
 
   return {
-    facets: collectFilterOptions(chosen.map(({ item }) => item)),
+    facets: collectFilterOptions(chosen.map(({ item }) => item), false),
     items: resultItems,
     total,
     query: trimmed,

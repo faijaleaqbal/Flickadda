@@ -1,3 +1,4 @@
+import { libraryCard } from './rankedIndexes.server';
 import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import { matchesCategory, type CatalogueFilter } from '@/lib/classification';
 import { searchProviderTitles } from '@/lib/movieCatalogue.server';
@@ -66,7 +67,19 @@ export async function executeSearch(
   const mergedLive = new Map<string, MediaItem>();
   for (const item of live) {
     const key = `${item.type}:${item.id}`;
-    if (!mergedLive.has(key)) mergedLive.set(key, item);
+    if (mergedLive.has(key)) continue;
+    const card = libraryCard(item.type, item.id);
+    mergedLive.set(key, card ? {
+      ...item,
+      originalLanguage: card.language || item.originalLanguage,
+      country: card.country || item.country,
+      genres: card.genres.length ? card.genres : item.genres,
+      year: card.year || item.year,
+      releaseDate: card.releaseDate || item.releaseDate,
+      status: card.status || item.status,
+      rating: card.rating || null,
+      voteCount: card.voteCount,
+    } : item);
   }
 
   const pool = [
