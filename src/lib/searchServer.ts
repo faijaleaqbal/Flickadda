@@ -74,7 +74,8 @@ export async function executeSearch(
       originalLanguage: card.language || item.originalLanguage,
       country: card.country || item.country,
       genres: card.genres.length ? card.genres : item.genres,
-      year: card.year || item.year,
+      // Preserve the provider's display year for exact title/year searches.
+      year: item.year || card.year,
       releaseDate: card.releaseDate || item.releaseDate,
       status: card.status || item.status,
       rating: card.rating || null,

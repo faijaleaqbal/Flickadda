@@ -5,7 +5,6 @@ import {
   buildCatalogueHref,
   CATALOGUE_DECADES,
   collectFilterOptions,
-  EMPTY_FILTERS,
   filterItems,
   facetKey,
   hasActiveFilters,
@@ -244,11 +243,11 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
     const sortedPool = providerView
       ? []
       : getCataloguePool({ category: kind, sort: catalogueSort });
-    const publishedPool = providerView ? [] : filterItems(sortedPool, EMPTY_FILTERS);
-    options = collectFilterOptions(publishedPool);
+    const filteredPool = providerView ? [] : filterItems(sortedPool, filters);
+    options = collectFilterOptions(filteredPool);
     paged = providerView
       ? live ?? { items: [], page, totalPages: 1, totalItems: null }
-      : paginate(filterItems(sortedPool, filters), page, PAGE_SIZE);
+      : paginate(filteredPool, page, PAGE_SIZE);
   }
 
   // An out-of-range page is clamped by the pagers, but the document title is
