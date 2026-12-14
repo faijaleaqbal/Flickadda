@@ -3099,13 +3099,6 @@ main {
   background: var(--surface-2);
 }
 
-.poster-preview {
-  position: absolute;
-  inset: -8px;
-  background-size: cover;
-  filter: blur(8px);
-}
-
 .media-frame-poster {
   position: relative;
   aspect-ratio: 2 / 3;
@@ -3155,15 +3148,6 @@ main {
 .hero-backdrop .media-frame-img,
 .title-dialog-backdrop .media-frame-img {
   object-position: center 20%;
-}
-
-.media-fallback[data-placeholder="true"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
 }
 
 .media-fallback {
@@ -4608,11 +4592,13 @@ main {
   :is(.sort-pill, .filter-field select, .filter-segment, .filter-clear,
       .page-number, .page-step, .watch-shelf-more, .header-auth-btn,
       .dialog-pill, .profile-menu-trigger, .poster-mylist-btn,
-      .watch-progress-editor input, .search-suggestion-link, .site-brand) {
+      .watch-progress-editor input, .search-suggestion-link, .site-brand,
+      .my-list-remove, .my-list-delete, .watchlist-list-label, .watchlist-delete,
+      .watchlist-create-btn, .search-page-form button) {
     min-height: 44px;
   }
 
-  :is(.page-number, .page-step) {
+  :is(.page-number, .page-step, .my-list-remove, .watchlist-delete, .watchlist-list-label) {
     min-width: 44px;
   }
 

@@ -12,6 +12,7 @@ import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { countryForItem, countryLabel } from '@/lib/countries';
 import { languageLabel } from '@/lib/catalogueFilters';
+import { rankedPosterSources } from '@/lib/rankedPoster';
 import { titlePath, watchPath } from '@/lib/slug';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
@@ -58,7 +59,8 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
           className="rec-card"
         >
           <MediaImage
-            src={rec.posterPath}
+            {...rankedPosterSources(rec.posterPath)}
+            sizes="118px"
             loading={index < 6 ? 'eager' : 'lazy'}
             alt={rec.title}
             label={rec.title}
@@ -105,6 +107,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   }, [detail.ambientColor, setAmbientColor]);
 
   const heroBg = detail.backdropPath || detail.posterPath;
+  const detailPoster = rankedPosterSources(detail.posterPath);
   const upcoming = isUpcomingItem(detail);
   const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
   const unreleased = upcoming || inProduction;
@@ -379,7 +382,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
           <aside className="title-detail-aside" aria-label="Poster and key facts">
             <div className="detail-poster">
               <MediaImage
-                src={detail.posterPath ?? detail.backdropPath}
+                src={detailPoster.src ?? detail.backdropPath}
+                srcSet={detailPoster.srcSet}
+                sizes="(max-width: 640px) 150px, (max-width: 980px) 170px, 280px"
                 alt={detail.title}
                 label={detail.title}
                 width={320}

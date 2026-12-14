@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { cloneElement, useCallback, useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
 import posterColors from '@/data/posterColors.json';
 
@@ -13,6 +13,7 @@ type MediaImageProps = {
   loading?: 'lazy' | 'eager';
   fetchPriority?: 'high' | 'low' | 'auto';
   webpSrcSet?: string;
+  lazyStrategy?: 'near-viewport' | 'observer';
   /** Responsive candidates for the <img> itself (JPEG/PNG posters). */
   srcSet?: string;
   sizes?: string;
@@ -22,6 +23,8 @@ type MediaImageProps = {
   decorative?: boolean;
   ratio?: 'poster' | 'backdrop' | 'square' | 'wide';
 };
+
+const TRANSPARENT_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const DEFAULT_DIMENSIONS: Record<NonNullable<MediaImageProps['ratio']>, { width: number; height: number }> = {
   poster: { width: 200, height: 300 },
@@ -57,22 +60,15 @@ function MediaFallback({
   label,
   decorative,
   ratio = 'poster',
-  placeholder = false,
-  backgroundColor,
-}: Pick<MediaImageProps, 'alt' | 'className' | 'label' | 'decorative' | 'ratio'> & {
-  placeholder?: boolean;
-  backgroundColor?: string;
-}) {
-  const hidden = decorative || placeholder;
+}: Pick<MediaImageProps, 'alt' | 'className' | 'label' | 'decorative' | 'ratio'>) {
+  const hidden = decorative;
   return (
     <span
       className={`media-fallback media-fallback-${ratio}${className ? ` ${className}` : ''}`}
       role={hidden ? undefined : 'img'}
       aria-label={hidden ? undefined : alt}
       aria-hidden={hidden || undefined}
-      data-fallback={placeholder ? undefined : 'true'}
-      data-placeholder={placeholder ? 'true' : undefined}
-      style={backgroundColor ? { background: backgroundColor } : undefined}
+      data-fallback="true"
     >
       {ratio === 'poster' && !decorative && (
         <svg
@@ -114,6 +110,7 @@ function MediaImageContent({
   loading = 'lazy',
   fetchPriority = loading === 'eager' ? 'high' : undefined,
   webpSrcSet,
+  lazyStrategy = 'observer',
   srcSet,
   sizes,
   label,
@@ -172,10 +169,7 @@ function MediaImageContent({
         });
   }
 
-  const preview = ratio === 'poster' && loading === 'eager' && /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+\/[a-zA-Z0-9_.-]+$/.test(src)
-    ? src.replace(/\/w\d+\//, '/w92/')
-    : null;
-  const color = (posterColors as Record<string, string>)[src.split('/').at(-1) ?? ''];
+  const color = ratio === 'poster' ? (posterColors as Record<string, string>)[src.split('/').at(-1) ?? ''] : undefined;
   const image = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -201,12 +195,14 @@ function MediaImageContent({
       style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
-      {ratio === 'poster' && (
-        <MediaFallback alt={alt} label={label} decorative={decorative} ratio={ratio} backgroundColor={color} placeholder />
-      )}
-      {preview && (
-        <span aria-hidden="true" className="poster-preview" style={{ backgroundImage: `url("${preview}")` }} />
-      )}
+      {defer && !nearViewport && lazyStrategy === 'near-viewport' && cloneElement(image, {
+        // Keep the poster element and its fallback URL in the HTML without triggering
+        // Chromium's long native lazy-loading lookahead.
+        srcSet: TRANSPARENT_POSTER,
+        sizes: undefined,
+        alt: '',
+        style: { position: 'absolute', inset: 0 },
+      })}
       {(!defer || nearViewport) && (webpSrcSet ? (
         <picture>
           <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />

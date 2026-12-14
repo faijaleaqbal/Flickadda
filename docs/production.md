@@ -207,3 +207,79 @@ The standalone sitemap returned 390 unique public canonicals. Nine routes had Gi
 | 7. Security and limits | Local enforcement and live header baseline verified | Local 429 and Retry-After, live HTTP 308 and security headers, zero Gitleaks matches and no high or critical npm advisories. | Confirm TMDB revocation and rotation, verify Caddy trusted headers and align frame policy if required. |
 | 8. SEO and trust | Implemented and locally verified | 390 unique sitemap URLs, scoped robots, meta and OG, mailto-only fixture on all four pages. | Set CONTACT_EMAIL and confirm inbox delivery. Optionally buy and switch the domain using the DNS and Caddy steps above. |
 | 9. Performance | Local budgets met | Desktop home 482 KB, catalogue 629 KB. Mobile home 402 KB at 360px and 406 KB at 390px. Rotation pauses passed. | Remeasure on the public site after deployment using the same viewport and cold-cache procedure. |
+
+## Final production gaps checklist
+
+### Step 0. Live baseline before edits
+
+The prior checkout was feat/production-readiness at ec2d5ab. Started fix/final-production-gaps from origin/main at c39b972, the PR #19 merge. The live /health returned HTTP 200 with status ok at c39b97244a1ab30e407d9af533e5f8f96ba9c4ba. Ranked totals matched the two live library pages and the eight indexes.
+
+| Type | Popular | Trending | Top Rated | Latest | Full Library |
+|---|---:|---:|---:|---:|---:|
+| Movies | 5,000 | 5,000 | 1,050 | 1,126 | 96,986 |
+| Shows | 5,000 | 5,000 | 488 | 549 | 21,049 |
+
+### Contact configuration
+
+CONTACT_EMAIL is the existing server-side setting. Production startup logs an error identifying the setting and the service environment file when the value is missing or invalid. A local standalone run verified the warning without a configured value. A second run supplied a reserved test fixture and verified a mailto in Contact, DMCA, Privacy, and Terms. No email was sent.
+
+Merge the final gaps PR, then run the [main-only deploy sequence](deploy.md#deploy). Before its service restart, set CONTACT_EMAIL to the monitored inbox in /etc/flickadda/app.env. If the release is already running, restart after saving the file.
+
+```sh
+sudoedit /etc/flickadda/app.env
+sudo systemctl restart flickadda.service
+curl -fsS https://flickadda.duckdns.org/health
+for path in contact dmca privacy terms; do
+  curl -fsS "https://flickadda.duckdns.org/$path" | grep -q 'href="mailto:' && printf '%s mailto OK\n' "$path"
+done
+```
+
+Compare the live /health commit with git -C /srv/flickadda/current rev-parse HEAD. Test inbox delivery and replies separately using the owner's mailbox.
+
+### Ranked poster evidence
+
+Chrome initially saw only the six eager image elements on each ranked page before the observer ran. The twelve reported show titles were among the offscreen cards. All 160 live top-20 posters decoded after scrolling, with zero image errors. The snapshots already had valid TMDB URLs and curated precedence preserved those URLs. The client had withheld the image element until intersection.
+
+Catalogue and search now keep image elements in the initial markup. The six priority images have responsive preloads, eager loading, and high fetch priority. A fixed 2:3 colour surface replaces letter overlays for known artwork during loading. Below the priority group, a near-viewport observer activates the responsive source. Initials are reserved for missing or failed artwork. The local production recheck found 20 image elements at DOMContentLoaded and 20 real image decodes after scrolling in every ranked view, with zero errors. Desktop initial transfer measured 474 KB for home and 520 KB for Movies Full Library.
+
+| Ranked list | Missing or invalid top-100 paths before | Missing or invalid top-100 paths after | Final top 20 decoded |
+|---|---:|---:|---:|
+| Movies Popular | 0 | 0 | 20/20 |
+| Movies Trending | 0 | 0 | 20/20 |
+| Movies Top Rated | 0 | 0 | 20/20 |
+| Movies Latest | 0 | 0 | 20/20 |
+| Shows Popular | 0 | 0 | 20/20 |
+| Shows Trending | 0 | 0 | 20/20 |
+| Shows Top Rated | 0 | 0 | 20/20 |
+| Shows Latest | 0 | 0 | 20/20 |
+
+No snapshot regeneration was needed. The build validator now reports the missing or invalid count for every ranked top 100 and fails when any count is non-zero.
+
+### Mobile and chip evidence
+
+The Playwright suite runs against a loopback production server, uses fresh guest contexts, and writes screenshots and results.json to reports/mobile by default. Set MOBILE_BASE_URL if the server uses another loopback port, or MOBILE_EVIDENCE_DIR to choose an output folder. Use npx playwright install chromium before npm run test:mobile. Set MOBILE_BROWSER_CHANNEL=chrome to use an installed Chrome. Reported results used Chrome at device pixel ratio 1.
+
+The checks cover page overflow, overlaps in the inspected control groups, 44px targets, bottom navigation, responsive 185-class posters, screenshot geometry and poster slot stability with delayed images. The saved My List card remained visible after reload. Screenshots use the width and view in their filenames.
+
+| View | 360px | 390px |
+|---|---|---|
+| Homepage rails | Pass | Pass |
+| Shows catalogue | Pass | Pass |
+| Movies filters and chips | Pass | Pass |
+| Shows filters and chips | Pass | Pass |
+| Search | Pass | Pass |
+| Title detail | Pass | Pass |
+| Guest My List | Pass | Pass |
+
+Shows Full Library chips returned **153 Hindi**, **11 Tamil**, and **5 Telugu** at both widths, exactly matching the displayed counts. The selected chip was highlighted. Shows Popular has 41 Hindi and 1 Tamil result. Chips with no matches are omitted, so Telugu is available in Full Library and does not appear in Popular. The Movies Popular Hindi chip still returned 19.
+
+| Step | Status | Evidence | Owner action |
+|---|---|---|---|
+| 0. Release state | Live baseline verified | The initial main commit and /health both identify c39b972. All ten totals matched. | Deploy the merged main commit for this pass. |
+| 1. Contact and DMCA | Local verification passed | Missing CONTACT_EMAIL produced the startup error. All four pages rendered a fixture mailto when configured. | Set CONTACT_EMAIL in /etc/flickadda/app.env, restart, and test inbox delivery. |
+| 2. Shows artwork | Local verification passed | Root cause reproduced live. Final eight top-100 checks are zero and all eight top 20s decoded their real artwork. | Repeat a normal browser scroll through Shows on the new release. |
+| 3. Poster first paint | Local verification passed | Eager high-priority responsive preload, 2:3 geometry, stable sizes after delayed decode, and lazy loading below the priority group. | Recheck first paint and scrolling on the deployed site. |
+| 4. Mobile | 14 checks passed | Screenshots and results.json cover both widths and all seven views above. | Run a mobile smoke check after deployment. |
+| 5. Shows language chips | Local verification passed | Each Full Library chip count matched the returned total at both widths, and Movies Hindi still matched. | Verify chips and highlights on the deployed site. |
+
+Node.js 24, npm run check, and 176 automated tests passed. The local smoke test also verified health, both Full Library totals, exact-first search including Sketch 2024, Inception facets and detail, Upcoming score suppression, Anime/Kids redirects, the Top Rated alias, styled 404, sitemap, and robots.

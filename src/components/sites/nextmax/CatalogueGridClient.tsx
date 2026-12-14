@@ -62,6 +62,8 @@ const CATEGORY_META: Record<
 };
 
 const PAGE_SIZE = 20;
+// Cover the first row of the full-width desktop grid as well as the mobile row.
+export const EAGER_GRID_POSTERS = 6;
 
 function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
   if (forcedBadge) return forcedBadge;
@@ -74,11 +76,13 @@ export function PosterGridCard({
   badgeLabel,
   showWeighted = false,
   loading = 'lazy',
+  lazyStrategy = 'near-viewport',
 }: {
   item: MediaItem;
   badgeLabel?: string;
   showWeighted?: boolean;
   loading?: 'lazy' | 'eager';
+  lazyStrategy?: 'near-viewport' | 'observer';
 }) {
   const badge = getBadgeLabel(item, badgeLabel);
   const ratingLabel = formatRatingLabel(item);
@@ -108,6 +112,7 @@ export function PosterGridCard({
           height={300}
           ratio="poster"
           loading={loading}
+          lazyStrategy={lazyStrategy}
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
@@ -219,7 +224,7 @@ export function CatalogueGridClient({
       {languageDiscovery && languageDiscovery.length > 0 && (
         <section className="language-discovery" aria-labelledby="indian-cinema-title">
           <div className="language-discovery-head">
-            <h2 id="indian-cinema-title">Indian cinema</h2>
+            <h2 id="indian-cinema-title">{category === 'tv' ? 'Indian languages' : 'Indian cinema'}</h2>
             <span>Browse by original language</span>
           </div>
           <div className="language-discovery-links">
@@ -229,7 +234,7 @@ export function CatalogueGridClient({
                 href={buildCatalogueHref(meta.basePath, { ...filters, language: entry.code }, 1, 1, { sort: activeSort })}
                 prefetch={false}
                 className="sort-pill"
-                aria-current={filters.language === entry.code ? 'true' : undefined}
+                aria-current={filters.language.toLowerCase() === entry.code ? 'true' : undefined}
               >
                 {entry.label} <span>{entry.count.toLocaleString('en-US')}</span>
               </Link>
@@ -267,7 +272,7 @@ export function CatalogueGridClient({
               item={item}
               badgeLabel={meta.badge}
               showWeighted={activeSort === 'top' && !indexBacked}
-              loading={index < 6 ? 'eager' : 'lazy'}
+              loading={index < EAGER_GRID_POSTERS ? 'eager' : 'lazy'}
             />
           ))}
         </div>

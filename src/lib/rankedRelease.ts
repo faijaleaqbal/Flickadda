@@ -15,6 +15,7 @@ let cached: { fingerprint: string; report: ReturnType<typeof validate> } | undef
 
 function validate(directory: string) {
   const counts: Record<string, number> = {};
+  const missingTop100Posters: Record<string, number> = {};
   const errors: string[] = [];
   const dates: string[] = [];
   for (const [key, minimum] of Object.entries(RANKED_MINIMUM)) {
@@ -30,6 +31,12 @@ function validate(directory: string) {
         continue;
       }
       counts[key] = index.items.length;
+      const missing = index.items.slice(0, 100).filter((card: { posterPath?: unknown } | null) =>
+        typeof card?.posterPath !== 'string' ||
+        !/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)\/[a-z0-9_-]+\.(?:jpg|jpeg|webp|png)$/i.test(card.posterPath)
+      ).length;
+      missingTop100Posters[key] = missing;
+      if (missing) errors.push(key + ' has ' + missing + ' missing or invalid TMDB posters in its top 100');
       if (index.total !== counts[key] || counts[key] < minimum) errors.push(key + ' has ' + counts[key] + ' items (minimum ' + minimum + ')');
       const ids = new Set();
       for (const card of index.items) {
@@ -51,7 +58,7 @@ function validate(directory: string) {
       errors.push(key + ' could not be read or parsed');
     }
   }
-  return { counts, generatedAt: dates.sort()[0] ?? null, errors };
+  return { counts, missingTop100Posters, generatedAt: dates.sort()[0] ?? null, errors };
 }
 
 export function inspectRankedDirectory(directory = rankedDirectory()) {

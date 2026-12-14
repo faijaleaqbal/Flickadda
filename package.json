@@ -39,7 +39,8 @@
     "validate:metadata:bulk": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs scripts/validate-bulk-catalogue.mjs",
     "ranked:build": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs scripts/build-ranked-indexes.mjs",
     "ranked:build:full": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve-loader.mjs scripts/build-ranked-indexes.mjs --full-scan",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "test:mobile": "node scripts/mobile-test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
@@ -62,8 +63,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "eslint-plugin-security": "^4.2.1",
+    "playwright": "1.66.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
 }
-

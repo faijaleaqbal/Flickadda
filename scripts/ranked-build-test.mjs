@@ -115,11 +115,19 @@ test('production health rejects a missing or undersized ranked generation', asyn
   assert.equal(healthy.status, 200);
   assert.equal((await healthy.json()).indexCounts['popular-movie'], 5000);
   assert.equal(healthy.headers.get('cache-control'), 'no-store');
+  const posterCounts = inspectRankedDirectory().missingTop100Posters;
+  assert.equal(Object.keys(posterCounts).length, 8);
+  assert.ok(Object.values(posterCounts).every((count) => count === 0));
   await writeFile(join(dir, 'popular-movie.json'), JSON.stringify({
     version: 1, sort: 'popular', type: 'movie', total: 0, items: [],
     facets: { genres: [], languages: [], countries: [], decades: [] }, generatedAt: new Date().toISOString(),
   }));
   assert.match(inspectRankedDirectory(dir).errors.join(' '), /popular-movie has 0 items.*trending-movie could not be read/);
+  const broken = JSON.parse(await readFile(join(dir, 'popular-movie.json'), 'utf8'));
+  broken.total = 1;
+  broken.items = [{ posterPath: 'https://image.tmdb.org/t/p/w342/' }];
+  await writeFile(join(dir, 'popular-movie.json'), JSON.stringify(broken));
+  assert.match(inspectRankedDirectory(dir).errors.join(' '), /popular-movie has 1 missing or invalid TMDB posters/);
   const previous = process.env.RANKED_INDEX_DIR;
   process.env.RANKED_INDEX_DIR = dir;
   try {
@@ -129,5 +137,18 @@ test('production health rejects a missing or undersized ranked generation', asyn
   } finally {
     if (previous === undefined) delete process.env.RANKED_INDEX_DIR;
     else process.env.RANKED_INDEX_DIR = previous;
+  }
+});
+
+test('show language facet counts match the filtered catalogue', async () => {
+  const { libraryIndex, loadRankedIndex, paginateRankedIndex, EMPTY_RANKED_FILTERS } = await import('../src/lib/rankedIndexes.server.ts');
+  for (const index of [libraryIndex('tv'), await loadRankedIndex('tv', 'popular')]) {
+    for (const filters of [EMPTY_RANKED_FILTERS, { ...EMPTY_RANKED_FILTERS, country: 'IN' }]) {
+      const { facets } = paginateRankedIndex(index, filters, 1);
+      for (const code of ['hi', 'ta', 'te']) {
+        const count = facets.languages.find(({ value }) => value === code)?.count ?? 0;
+        assert.equal(paginateRankedIndex(index, { ...filters, language: code }, 1).totalItems, count);
+      }
+    }
   }
 });
