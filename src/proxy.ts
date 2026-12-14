@@ -282,8 +282,8 @@ export function proxy(request: NextRequest) {
     return applySecurityHeaders(request, NextResponse.next(), path);
   }
 
-  if (path === '/api/movies/latest') {
-    const check = rateLimitCheck(`movies-latest:${ipKey}`, isPerIp ? 60 : 180);
+  if (path === '/api/movies/latest' || path === '/api/list' || path === '/health') {
+    const check = rateLimitCheck(`public:${path}:${ipKey}`, isPerIp ? 60 : 180);
     if (check.limited) {
       return applySecurityHeaders(
         request,

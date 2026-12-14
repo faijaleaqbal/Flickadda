@@ -79,3 +79,25 @@ test('password session, guest migration, reload, logout and expiry use an isolat
   db().prepare('UPDATE sessions SET expires = 0 WHERE account = ?').run(account);
   assert.equal(history(request('/api/account', { headers: { cookie: `${SESSION}=${next}` } })).status, 401);
 });
+
+test('public search, ranked and auth routes return 429 with a retry window', async () => {
+  const { proxy } = await import('../src/proxy.ts');
+  process.env.FLICKADDA_TRUST_REAL_IP = '1';
+  for (const [route, limit, method] of [
+    ['/api/search', 60, 'GET'], ['/api/list', 60, 'GET'], ['/health', 60, 'GET'],
+    ['/api/auth/password', 20, 'POST'], ['/api/auth/guest', 25, 'POST'],
+  ]) {
+    const call = () => proxy(new NextRequest('https://flickadda.example.test' + route, {
+      method, headers: { 'x-real-ip': '192.0.2.2', Accept: 'application/json' },
+    }));
+    for (let n = 0; n < limit; n++) assert.equal(call().status, 200, route);
+    const blocked = call();
+    assert.equal(blocked.status, 429, route);
+    assert.ok(Number(blocked.headers.get('retry-after')) >= 1);
+    assert.equal(blocked.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(blocked.headers.get('x-frame-options'), 'DENY');
+    assert.equal(blocked.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.match(blocked.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  }
+  delete process.env.FLICKADDA_TRUST_REAL_IP;
+});
