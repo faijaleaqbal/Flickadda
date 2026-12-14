@@ -251,7 +251,9 @@ export function CatalogueGridClient({
           description={
             providerView
               ? 'Please try again shortly.'
-              : 'Try a different genre, year or language — or clear the filters to see the full catalogue.'
+              : activeSort === 'library' && category === 'movie' && filters.language === 'hi' && filters.decade === '1930'
+                ? 'The provider catalogue currently has no verified Hindi films from the 1930s.'
+                : 'Try a different genre, year or language, or clear the filters to see the full catalogue.'
           }
           action={providerView ? undefined : { href: meta.basePath, label: 'Clear filters' }}
         />
