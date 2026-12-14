@@ -56,3 +56,34 @@ curl -fsS https://flickadda.duckdns.org/health
 ```
 
 Use journalctl -u flickadda-ranked.service for rebuild logs. Configure journald retention under [Journal] in /etc/systemd/journald.conf.d/90-retention.conf, for example SystemMaxUse=500M and MaxRetentionSec=14day. Keep current, previous, and any externally backed-up generations. Review disk usage weekly and prune older unreferenced generations and failed staging directories under the rebuild lock. Rotate the growing detail cache under the same lock when needed. Keep trending-snapshots.json so Trending can compute deltas.
+
+## Catalogue backups and monitoring
+
+Run the backup from the active release. Use a directory readable only by the backup account. The archive contains the release commit, tracked catalogue data, current ranked JSON, and a template with environment variable names only. It contains no real environment files or account database.
+
+```sh
+sudo install -o flickadda -g flickadda -d -m 0700 /var/backups/flickadda
+cd /srv/flickadda/current
+sudo -u flickadda env RANKED_INDEX_DIR=/var/lib/flickadda/ranked/current \
+  bash scripts/backup-catalogue.sh /var/backups/flickadda
+```
+
+If the timer is not installed, omit RANKED_INDEX_DIR to back up the bundled indexes. Copy the archive and checksum to an owner-controlled private backup location. Back up the account SQLite database separately with the SQLite online backup API or during a stopped-service maintenance window. Never package it with a catalogue archive.
+
+Restore into a fresh staging directory. The checksum file should come from the same trusted backup location.
+
+```sh
+cd /var/backups/flickadda
+archive=flickadda-catalogue-REPLACE.tar.gz
+sha256sum -c "$archive.sha256"
+restore=$(mktemp -d /var/lib/flickadda/ranked/generations/restore.XXXXXXXX)
+tar -xzf "$archive" -C "$restore"
+node --experimental-strip-types /srv/flickadda/current/scripts/check-ranked-release.mjs "$restore/ranked-active"
+cat "$restore/COMMIT"
+```
+
+For catalogue recovery, restore the recorded commit from Git and use the release commands in [deploy.md](deploy.md). For ranked-only recovery, have flickadda own the restore generation. Run the ranked rollback commands above with the validated absolute path ending in /ranked-active in place of the previous pointer. Leave the current generation available until /health is confirmed. Recover real environment values separately from the owner's secret store.
+
+Configure an external HTTPS GET for /health every five minutes. Alert after two consecutive errors, timeouts, or non-200 responses. If the monitor supports response assertions, check for status ok. Send a test alert and confirm the recovery notification.
+
+Enable the CloudWatch Agent on the EC2 instance with the CloudWatchAgentServerPolicy instance role. Collect disk_used_percent for / and the data mount, and mem_used_percent for the host at 60-second intervals. Create SNS-backed alarms for disk at 80% for 15 minutes and 90% for five minutes, and memory at 85% for 15 minutes and 95% for five minutes. Use the published CWAgent dimensions for the instance and mounts, enable missing-metric alerts, confirm the SNS subscription, and test delivery. Review HTTP status, last successful index generation, disk and memory after the first timer run. [CloudWatch agent metrics](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-collected-by-CloudWatch-agent.html)
