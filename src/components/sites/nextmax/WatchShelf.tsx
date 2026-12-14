@@ -51,7 +51,7 @@ export function WatchShelf({ section, isFirst = false, note }: WatchShelfProps) 
           <h2 id={`shelf-${section.id}`}>{section.title}</h2>
           {note && <p className="watch-shelf-note">{note}</p>}
         </div>
-        <Link href={section.moreHref} className="watch-shelf-more">
+        <Link prefetch={false} href={section.moreHref} className="watch-shelf-more">
           {section.moreLabel}
         </Link>
       </div>

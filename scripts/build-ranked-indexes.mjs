@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { RANKED_MINIMUM } from '../src/lib/rankedRelease.ts';
+import { COUNTRY_OVERRIDES_BY_KEY } from '../src/lib/countries.ts';
 // Builds the ranked list indexes used by /movies, /shows, /api/list and the home
 // rails. See docs/ranked-scaling-plan.md for the gate and ranking rules.
 //
@@ -32,6 +34,7 @@ const argValue = (name, fallback) => {
     : fallback;
 };
 
+const SEED_INDEX = argValue('--seed-index', '').trim();
 const LATEST_ONLY = hasFlag('--latest-only');
 const FROM_INDEX = argValue('--from-index', '').trim();
 const API_KEY = (process.env.TMDB_API_KEY ?? '').trim();
@@ -149,7 +152,7 @@ function compactRecord(data, type) {
     ? data.genres.map((entry) => String(entry?.name ?? '').trim()).filter(Boolean).slice(0, 6)
     : [];
   const language = typeof data.original_language === 'string' ? data.original_language.toLowerCase() : '';
-  const country = firstCountry(data, type);
+  const country = COUNTRY_OVERRIDES_BY_KEY[recordKey(type, id)] ?? firstCountry(data, type);
   const runtime = type === 'movie'
     ? (Number.isFinite(Number(data.runtime)) && Number(data.runtime) > 0 ? Math.round(Number(data.runtime)) : null)
     : (Array.isArray(data.episode_run_time) && Number(data.episode_run_time[0]) > 0
@@ -347,6 +350,7 @@ async function tmdbListPages(pathname, pages, params = {}) {
 
 async function collectCandidates() {
   const list = [];
+  const previous = SEED_INDEX ? await loadCardsFromIndex(SEED_INDEX) : [];
   for (const type of ['movie', 'tv']) {
     const provider = new Set(await loadProviderIndex(type));
     const candidates = new Map();
@@ -364,6 +368,7 @@ async function collectCandidates() {
     if (FULL_SCAN) {
       add('provider', [...provider]);
     } else {
+      add('previous generation', previous.filter((record) => record.type === type).map((record) => record.id));
       add('provider latest', await latestFeedIds(type));
       const live = type === 'movie' ? ['now_playing', 'upcoming'] : ['airing_today', 'on_the_air'];
       for (const name of ['popular', 'top_rated', ...live]) {
@@ -758,13 +763,9 @@ async function main() {
     `Trending basis: ${previous ? `delta vs ${previous.date}` : 'trending-signal (TMDB daily/weekly trending order until a second snapshot exists)'}`
   );
 
-  const targets = {
-    movie: { popular: 5000, trending: 5000, 'top-rated': 1050, latest: 1000 },
-    tv: { popular: 5000, trending: 5000, 'top-rated': 488, latest: 400 },
-  };
   const misses = [];
   for (const [name, { total, sort, type }] of lists) {
-    const target = targets[type][sort];
+    const target = RANKED_MINIMUM[`${sort}-${type}`];
     if (total < target) misses.push(`${name} ${total}/${target}`);
   }
   if (misses.length) {

@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
+import { publicMetadata } from '@/lib/seo';
+import { ContactAddress } from '@/components/sites/nextmax/ContactAddress';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
-import { getContactEmail } from '@/lib/siteConfig';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,15 +26,9 @@ const PRIVACY_SECTIONS = [
   ...page.sections.filter((section) => section.heading !== 'Account and Session Storage'),
 ];
 
-export const metadata: Metadata = {
-  title: 'Privacy',
-  description: 'How FlickAdda handles account sync, 24-hour guest browser storage, cookies, and third-party player embeds.',
-  alternates: { canonical: '/privacy' },
-};
+export const metadata = publicMetadata('/privacy', 'Privacy | FlickAdda', page.lead);
 
 export default function PrivacyPage() {
-  const contactEmail = getContactEmail();
-
   return (
     <>
       <SiteHeader />
@@ -63,17 +56,7 @@ export default function PrivacyPage() {
 
           <section className="legal-section">
             <h2>Contact for privacy requests</h2>
-            <p>
-              Use the{' '}
-              <Link href="/contact?category=privacy" className="underline underline-offset-4 text-white">
-                contact page
-              </Link>{' '}
-              for data or privacy requests, or email{' '}
-              <a href={`mailto:${contactEmail}`} className="underline underline-offset-4 text-white">
-                {contactEmail}
-              </a>
-              .
-            </p>
+            <p><ContactAddress /></p>
           </section>
         </div>
       </main>

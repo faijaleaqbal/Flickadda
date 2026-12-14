@@ -207,7 +207,7 @@ test('Top Rated uses weighted votes, excludes upcoming titles and has stable tie
   assert.ok(rankTopRated(movies, movies.length).some((item) => item.id === 27205), 'Inception should appear in Top Rated');
   assert.ok(top.every((item) => item.voteCount >= 3000 && item.rating >= 7));
 
-  const obscure = getMediaItem('movie', 1384402);
+  const obscure = { ...getMediaItem('movie', 278), rating: 9.9, voteCount: 5 };
   assert.ok(obscure);
   const shawshank = getMediaItem('movie', 278);
   assert.ok(shawshank);
@@ -420,7 +420,7 @@ test('exact title and exact alias matches always rank above fuzzy and popularity
 
   // Even when a substring/fuzzy item has higher popularity, exact title wins.
   const synthetic = [
-    { ...getMediaItem('movie', 1408812), id: 9001, title: 'Facing El Chapo', popularity: 999999 },
+    { ...getMediaItem('movie', 27205), id: 9001, title: 'Facing El Chapo', popularity: 999999 },
     { ...getMediaItem('tv', 47), id: 47, title: 'El Chavo del 8', popularity: 1 },
     { ...getMediaItem('movie', 27205), id: 9002, title: 'Inception Revisited', popularity: 999999 },
     { ...getMediaItem('movie', 27205), id: 27205, title: 'Inception', popularity: 1 },

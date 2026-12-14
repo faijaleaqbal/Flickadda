@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
 import posterColors from '@/data/posterColors.json';
 
@@ -121,6 +121,17 @@ function MediaImageContent({
   ratio = 'poster',
 }: MediaImageProps & { src: string }) {
   const [failed, setFailed] = useState(false);
+  const frame = useRef<HTMLSpanElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+  const defer = ratio === 'poster' && loading === 'lazy';
+  useEffect(() => {
+    if (!defer || nearViewport || !frame.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setNearViewport(true);
+    }, { rootMargin: '32px 80px' });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [defer, nearViewport]);
   // Hydration may attach after the browser has already reported a broken image.
   const checkFailure = useCallback((img: HTMLImageElement | null) => {
     if (img?.complete && img.naturalWidth === 0) setFailed(true);
@@ -186,6 +197,7 @@ function MediaImageContent({
 
   return (
     <span
+      ref={frame}
       style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
@@ -195,12 +207,13 @@ function MediaImageContent({
       {preview && (
         <span aria-hidden="true" className="poster-preview" style={{ backgroundImage: `url("${preview}")` }} />
       )}
-      {webpSrcSet ? (
+      {(!defer || nearViewport) && (webpSrcSet ? (
         <picture>
           <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />
           {image}
         </picture>
-      ) : image}
+      ) : image)}
+      {defer && <noscript>{image}</noscript>}
     </span>
   );
 }

@@ -19,7 +19,7 @@ test('a short pool leaves the previous ranked indexes intact', async (t) => {
   ], { encoding: 'utf8' });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /movie: 2 unique, 1 after provider intersection/);
-  assert.match(result.stderr, /popular-movie 1\/5000.*top-rated-movie 1\/1050.*latest-tv 0\/400/);
+  assert.match(result.stderr, /popular-movie 1\/5000.*top-rated-movie 1\/1050.*latest-tv 0\/549/);
   assert.equal(await readFile(file, 'utf8'), before);
 });
 
@@ -86,4 +86,48 @@ test('result facets include metadata for provider-published cards without votes'
   const result = searchCatalogue([card], card.title, { publishedOverrides: new Set(['movie:1032892']) });
   assert.equal(result.total, 1);
   assert.deepEqual(result.facets.languages, ['en']);
+});
+
+test('historical provider cache gaps have typed library metadata and curated P0 identities are absent', async () => {
+  const { libraryCard, libraryIndex } = await import('../src/lib/rankedIndexes.server.ts');
+  const { getMediaItem } = await import('../src/data/catalog.ts');
+  const ids = (await readFile('scripts/fixtures/legacy-metadata-gaps.txt', 'utf8')).trim().split(/\s+/);
+  assert.equal(ids.length, 156);
+  for (const key of ids) {
+    const [type, id] = key.split(':');
+    assert.ok(libraryCard(type, Number(id))?.title, key);
+  }
+  assert.equal(libraryIndex('movie').total, 96986);
+  assert.equal(libraryIndex('tv').total, 21049);
+  for (const id of [1388741, 1325011, 1351908, 1384402, 1408812]) assert.equal(getMediaItem('movie', id), undefined);
+  for (const id of [277102, 274201, 273801]) assert.equal(getMediaItem('tv', id), undefined);
+  const inception = libraryCard('movie', 27205);
+  assert.deepEqual(inception.genres, ['Action', 'Science Fiction', 'Crime']);
+  assert.equal(inception.country, 'US');
+});
+
+test('production health rejects a missing or undersized ranked generation', async (t) => {
+  const { inspectRankedDirectory } = await import('../src/lib/rankedRelease.ts');
+  const { GET } = await import('../src/app/health/route.ts');
+  const dir = await mkdtemp(join(tmpdir(), 'flickadda-health-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const healthy = GET();
+  assert.equal(healthy.status, 200);
+  assert.equal((await healthy.json()).indexCounts['popular-movie'], 5000);
+  assert.equal(healthy.headers.get('cache-control'), 'no-store');
+  await writeFile(join(dir, 'popular-movie.json'), JSON.stringify({
+    version: 1, sort: 'popular', type: 'movie', total: 0, items: [],
+    facets: { genres: [], languages: [], countries: [], decades: [] }, generatedAt: new Date().toISOString(),
+  }));
+  assert.match(inspectRankedDirectory(dir).errors.join(' '), /popular-movie has 0 items.*trending-movie could not be read/);
+  const previous = process.env.RANKED_INDEX_DIR;
+  process.env.RANKED_INDEX_DIR = dir;
+  try {
+    const unhealthy = GET();
+    assert.equal(unhealthy.status, 503);
+    assert.equal((await unhealthy.json()).status, 'unavailable');
+  } finally {
+    if (previous === undefined) delete process.env.RANKED_INDEX_DIR;
+    else process.env.RANKED_INDEX_DIR = previous;
+  }
 });

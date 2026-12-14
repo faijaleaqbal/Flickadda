@@ -16,7 +16,7 @@ type Props = Omit<ComponentProps<'a'>, 'href'> & {
 export function TitleCardLink({ item, children, ...props }: Props) {
   const title = item.title ?? '';
   return (
-    <Link href={titlePath(item.type, item.id, title)} {...props}>
+    <Link href={titlePath(item.type, item.id, title)} prefetch={false} {...props}>
       {children}
     </Link>
   );

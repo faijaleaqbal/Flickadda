@@ -1,4 +1,15 @@
+import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
+
+function buildCommit() {
+  const provided = process.env.FLICKADDA_BUILD_COMMIT;
+  if (provided && /^[a-f0-9]{40}$/.test(provided)) return provided;
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "unknown";
+  }
+}
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -29,7 +40,13 @@ const SECURITY_HEADERS = [
   { key: "X-DNS-Prefetch-Control", value: "off" },
 ];
 
+const privateBuildFiles = [
+  './.account-data/**/*', './temp/**/*', './reports/**/*', './.env*', './.git/**/*',
+  './docs/**', './scripts/**',
+];
+
 const nextConfig: NextConfig = {
+  env: { FLICKADDA_BUILD_COMMIT: buildCommit() },
   poweredByHeader: false,
   output: "standalone",
   /**
@@ -47,12 +64,15 @@ const nextConfig: NextConfig = {
       { source: "/kids/:path*", destination: "/", statusCode: 301 },
     ];
   },
+  outputFileTracingExcludes: {
+    '/*': privateBuildFiles,
+    'next-server': privateBuildFiles,
+    '/middleware': privateBuildFiles,
+  },
   outputFileTracingIncludes: {
-    '/*': ['./src/data/library-*.json.gz'],
-    '/': ['./src/data/ranked/*.json'],
-    '/movies': ['./src/data/provider-index/movie.txt', './src/data/ranked/*.json'],
-    '/shows': ['./src/data/provider-index/tv.txt', './src/data/ranked/*.json'],
-    '/api/list': ['./src/data/ranked/*.json'],
+    '/*': ['./src/data/library-*.json.gz', './src/data/ranked/*.json'],
+    '/movies': ['./src/data/provider-index/movie.txt'],
+    '/shows': ['./src/data/provider-index/tv.txt'],
   },
   async headers() {
     return [

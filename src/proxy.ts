@@ -232,23 +232,6 @@ export function proxy(request: NextRequest) {
   const ipKey = requestBudgetKey(request);
   const isPerIp = ipKey !== 'shared';
 
-  if (path === '/api/contact' && request.method === 'POST') {
-    const check = rateLimitCheck(`contact:${ipKey}`, isPerIp ? 10 : 30);
-    if (check.limited) {
-      return applySecurityHeaders(
-        request,
-        rateLimitResponse(
-          request,
-          check.retryAfter,
-          'Too many contact submissions. Please wait a moment and try again.',
-          '/contact'
-        ),
-        path
-      );
-    }
-    return applySecurityHeaders(request, NextResponse.next(), path);
-  }
-
   if (path === '/api/search') {
     const check = rateLimitCheck(`search-api:${ipKey}`, isPerIp ? 60 : 180);
     if (check.limited) {
@@ -282,8 +265,8 @@ export function proxy(request: NextRequest) {
     return applySecurityHeaders(request, NextResponse.next(), path);
   }
 
-  if (path === '/api/movies/latest') {
-    const check = rateLimitCheck(`movies-latest:${ipKey}`, isPerIp ? 60 : 180);
+  if (path === '/api/movies/latest' || path === '/api/list' || path === '/health') {
+    const check = rateLimitCheck(`public:${path}:${ipKey}`, isPerIp ? 60 : 180);
     if (check.limited) {
       return applySecurityHeaders(
         request,

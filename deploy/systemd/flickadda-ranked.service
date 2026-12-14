@@ -1,0 +1,19 @@
+[Unit]
+Description=Build and publish FlickAdda ranked indexes
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/flickadda/ranked.env
+
+[Service]
+Type=oneshot
+User=flickadda
+Group=flickadda
+WorkingDirectory=/srv/flickadda/current
+EnvironmentFile=/etc/flickadda/ranked.env
+ExecStart=/usr/bin/bash /srv/flickadda/current/scripts/publish-ranked.sh
+UMask=0027
+TimeoutStartSec=2h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/flickadda/ranked

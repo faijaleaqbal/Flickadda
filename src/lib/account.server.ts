@@ -9,8 +9,9 @@ let connection: DatabaseSync | undefined;
 export function db() {
   if (connection) return connection;
   const dir = process.env.FLICKADDA_DATA_DIR || '.account-data';
-  mkdirSync(dir, { recursive: true });
-  const database = new DatabaseSync(join(dir, 'accounts.sqlite'));
+  // Account state belongs to the host, never the application build.
+  mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
+  const database = new DatabaseSync(/*turbopackIgnore: true*/ join(dir, 'accounts.sqlite'));
   database.exec(`
     PRAGMA busy_timeout=5000;
     PRAGMA journal_mode=WAL;

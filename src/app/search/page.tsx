@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import { publicMetadata } from '@/lib/seo';
 import { Suspense } from 'react';
 import { SiteFooter, SiteHeader } from '@/components/sites/nextmax';
 import { SearchClient, type InitialSearchPayload } from '@/components/sites/nextmax/SearchClient';
@@ -12,9 +12,9 @@ import {
   searchQueryKey,
 } from '@/lib/searchQuery';
 
-export const metadata: Metadata = {
+export const metadata = {
+  ...publicMetadata('/search', 'Search FlickAdda', 'Search the FlickAdda movie and TV catalogue.'),
   robots: { index: false, follow: true },
-  title: 'Search',
 };
 
 type SearchParamValue = string | string[] | undefined;

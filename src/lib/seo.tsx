@@ -1,7 +1,15 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
-export const SITE_ORIGIN = 'https://flickadda.duckdns.org';
+function siteOrigin() {
+  try {
+    const url = new URL(process.env.FLICKADDA_ORIGIN || '');
+    if (url.protocol === 'https:' && !url.username && !url.password && url.href === url.origin + '/') return url.origin;
+  } catch { /* Local development and existing deployments use the default canonical host. */ }
+  return 'https://flickadda.duckdns.org';
+}
+
+export const SITE_ORIGIN = siteOrigin();
 
 interface PublicMetadataOptions {
   openGraphType?: 'website' | 'video.movie' | 'video.tv_show';

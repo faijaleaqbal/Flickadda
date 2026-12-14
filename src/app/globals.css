@@ -4603,3 +4603,52 @@ main {
     flex: 1 1 150px;
   }
 }
+
+@media (max-width: 780px) {
+  :is(.sort-pill, .filter-field select, .filter-segment, .filter-clear,
+      .page-number, .page-step, .watch-shelf-more, .header-auth-btn,
+      .dialog-pill, .profile-menu-trigger, .poster-mylist-btn,
+      .watch-progress-editor input, .search-suggestion-link, .site-brand) {
+    min-height: 44px;
+  }
+
+  :is(.page-number, .page-step) {
+    min-width: 44px;
+  }
+
+  .watch-shelf-more {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .filter-field select,
+  .search-page-form input[type="search"] {
+    font-size: 16px;
+  }
+
+  .hero-dots {
+    gap: 0;
+  }
+
+  .hero-dot,
+  .hero-dot[aria-selected="true"] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: transparent;
+  }
+
+  .hero-dot::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.38);
+  }
+
+  .hero-dot[aria-selected="true"]::after {
+    width: 18px;
+    background: rgba(255, 255, 255, 0.92);
+  }
+}

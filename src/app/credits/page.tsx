@@ -1,15 +1,11 @@
-import type { Metadata } from 'next';
+import { publicMetadata } from '@/lib/seo';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
 
 const page = LEGAL_PAGES.credits;
 
-export const metadata: Metadata = {
-  title: 'Credits',
-  description: page.lead,
-  alternates: { canonical: '/credits' },
-};
+export const metadata = publicMetadata('/credits', 'Credits | FlickAdda', page.lead);
 
 export default function CreditsPage() {
   return (

@@ -1,15 +1,14 @@
-import type { Metadata } from 'next';
+import { publicMetadata } from '@/lib/seo';
+import { ContactAddress } from '@/components/sites/nextmax/ContactAddress';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
 
+export const dynamic = 'force-dynamic';
+
 const page = LEGAL_PAGES.terms;
 
-export const metadata: Metadata = {
-  title: 'Terms of Use',
-  description: page.lead,
-  alternates: { canonical: '/terms' },
-};
+export const metadata = publicMetadata('/terms', 'Terms of Use | FlickAdda', page.lead);
 
 export default function TermsPage() {
   return (
@@ -34,6 +33,10 @@ export default function TermsPage() {
               ))}
             </section>
           ))}
+          <section className="legal-section">
+            <h2>Contact about these terms</h2>
+            <p><ContactAddress /></p>
+          </section>
         </div>
       </main>
 
