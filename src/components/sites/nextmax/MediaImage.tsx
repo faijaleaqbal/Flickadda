@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { cloneElement, useCallback, useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
 import posterColors from '@/data/posterColors.json';
 
@@ -13,7 +13,7 @@ type MediaImageProps = {
   loading?: 'lazy' | 'eager';
   fetchPriority?: 'high' | 'low' | 'auto';
   webpSrcSet?: string;
-  lazyStrategy?: 'native' | 'observer';
+  lazyStrategy?: 'near-viewport' | 'observer';
   /** Responsive candidates for the <img> itself (JPEG/PNG posters). */
   srcSet?: string;
   sizes?: string;
@@ -23,6 +23,8 @@ type MediaImageProps = {
   decorative?: boolean;
   ratio?: 'poster' | 'backdrop' | 'square' | 'wide';
 };
+
+const TRANSPARENT_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const DEFAULT_DIMENSIONS: Record<NonNullable<MediaImageProps['ratio']>, { width: number; height: number }> = {
   poster: { width: 200, height: 300 },
@@ -118,7 +120,7 @@ function MediaImageContent({
   const [failed, setFailed] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
-  const defer = lazyStrategy === 'observer' && ratio === 'poster' && loading === 'lazy';
+  const defer = ratio === 'poster' && loading === 'lazy';
   useEffect(() => {
     if (!defer || nearViewport || !frame.current) return;
     const observer = new IntersectionObserver(([entry]) => {
@@ -193,6 +195,14 @@ function MediaImageContent({
       style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
+      {defer && !nearViewport && lazyStrategy === 'near-viewport' && cloneElement(image, {
+        // Keep the poster element and its fallback URL in the HTML without triggering
+        // Chromium's long native lazy-loading lookahead.
+        srcSet: TRANSPARENT_POSTER,
+        sizes: undefined,
+        alt: '',
+        style: { position: 'absolute', inset: 0 },
+      })}
       {(!defer || nearViewport) && (webpSrcSet ? (
         <picture>
           <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />

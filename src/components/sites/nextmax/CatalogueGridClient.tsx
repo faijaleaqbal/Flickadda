@@ -76,13 +76,13 @@ export function PosterGridCard({
   badgeLabel,
   showWeighted = false,
   loading = 'lazy',
-  lazyStrategy = 'native',
+  lazyStrategy = 'near-viewport',
 }: {
   item: MediaItem;
   badgeLabel?: string;
   showWeighted?: boolean;
   loading?: 'lazy' | 'eager';
-  lazyStrategy?: 'native' | 'observer';
+  lazyStrategy?: 'near-viewport' | 'observer';
 }) {
   const badge = getBadgeLabel(item, badgeLabel);
   const ratingLabel = formatRatingLabel(item);

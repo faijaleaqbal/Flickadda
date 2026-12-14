@@ -59,8 +59,15 @@ async function open(page, path) {
 }
 
 async function mobilePoster(page, poster) {
-  await poster.scrollIntoViewIfNeeded();
-  await page.waitForFunction((img) => img.complete && img.naturalWidth > 0, await poster.elementHandle());
+  await poster.evaluate((img) => img.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.waitForFunction((img) => img.complete && img.naturalWidth > 0 && !img.currentSrc.startsWith('data:'), await poster.elementHandle());
+  const uncovered = await poster.evaluate((img) => {
+    const frame = img.getBoundingClientRect();
+    const header = document.querySelector('.site-header').getBoundingClientRect();
+    const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+    return frame.top >= header.bottom - 1 && frame.bottom <= nav.top + 1;
+  });
+  assert.ok(uncovered, 'the focused poster fits between the header and bottom navigation');
   assert.match(await poster.evaluate((image) => image.currentSrc), /(?:\/w185\/|-185\.webp$)/);
 }
 
@@ -132,7 +139,7 @@ try {
         await layout(page, width, '.sorts .sort-pill,.filter-field select,.filter-segment,.page-step,.page-number');
         assert.equal(await page.locator('.grid .poster:visible img').count(), 20);
         const decoded = await firstRow(page);
-        await page.locator('.grid:visible').scrollIntoViewIfNeeded();
+        await mobilePoster(page, page.locator('.grid .poster:visible img').first());
         return { rankedPosterElements: 20, decoded };
       } finally {
         await page.unrouteAll({ behavior: 'wait' });
