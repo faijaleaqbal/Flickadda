@@ -1,11 +1,11 @@
 import type { MediaItem, MediaType, ShelfId, ShelfSection } from '@/types/nextmax';
 import type { RankedSort } from '@/types/ranked';
+import { enforceRailTypePurity, expectedShelfMediaType } from './homeRails';
 import { isLowQualityShow } from './showGenres';
 import { loadRankedIndex, resolveRankedCard } from './rankedIndexes.server';
 import { withCanonicalDisplayMetadata } from './titleAvailability';
 
 const PER_RAIL = 20;
-const PER_RAIL_SCAN = 120;
 
 interface RailDefinition {
   id: ShelfId;
@@ -79,13 +79,16 @@ export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
 
   RAILS.forEach((rail, railIndex) => {
     const index = indexes[railIndex];
-    if (!index) return;
+    const expectedType = expectedShelfMediaType(rail.id);
+    if (!index || index.type !== expectedType || rail.type !== expectedType) return;
 
     const items: MediaItem[] = [];
-    for (const card of index.items.slice(0, PER_RAIL_SCAN)) {
+    for (const card of index.items) {
       if (items.length >= PER_RAIL) break;
+      if (card.type !== expectedType) continue;
       if (isLowQualityShow(card) || (card.language === 'ja' && card.genres.includes('Animation'))) continue;
       const item = withCanonicalDisplayMetadata(resolveRankedCard(card));
+      if (item.type !== expectedType) continue;
       if (isLowQualityShow(item) || (item.originalLanguage === 'ja' && item.genres.includes('Animation'))) continue;
       items.push(item);
     }
@@ -116,5 +119,5 @@ export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
     }
   });
 
-  return { shelves, notes };
+  return { shelves: enforceRailTypePurity(shelves), notes };
 }
