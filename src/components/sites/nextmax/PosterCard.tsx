@@ -6,7 +6,7 @@ import { getCardDateLabel, isUpcomingItem } from '@/lib/titleAvailability';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { AddIcon, CheckIcon } from './icons';
 import { MediaImage } from './MediaImage';
-import { formatRatingLabel } from './ratingLabel';
+import { cardRatingLabel } from './ratingLabel';
 import { TitleCardLink } from './TitleCardLink';
 import { useProfile } from './ProfileProvider';
 
@@ -39,7 +39,7 @@ export function PosterCard({ item, rank, contextLabel, loading = 'lazy' }: Poste
     kindLabel,
     !isUpcomingItem(item) && item.certification,
     getCardDateLabel(item),
-    formatRatingLabel(item),
+    cardRatingLabel(item),
   ].filter(Boolean);
 
   const poster = rankedPosterSources(item.posterPath);

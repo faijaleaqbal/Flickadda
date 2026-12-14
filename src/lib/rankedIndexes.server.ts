@@ -1,3 +1,5 @@
+import { isUpcomingItem } from './titleAvailability';
+import { facetKey, tallyFacet } from './catalogueFilters';
 import { statSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
@@ -83,9 +85,11 @@ function parseIndex(raw: string): RankedIndex | null {
     ) {
       return null;
     }
+    const items = (index.items as unknown[]).filter(isRankedCard);
     return {
       ...(index as RankedIndex),
-      items: (index.items as unknown[]).filter(isRankedCard),
+      items,
+      facets: buildFacets(items),
     };
   } catch {
     return null;
@@ -153,7 +157,7 @@ export function rankedCardToMediaItem(card: RankedCard): MediaItem {
     certification: '',
     runtime: card.runtime,
     genres: card.genres,
-    status: '',
+    status: card.status || '',
     originalLanguage: card.language,
     country: card.country,
     posterPath: card.posterPath,
@@ -179,6 +183,7 @@ export function resolveRankedCard(card: RankedCard): MediaItem {
     return {
       ...curated,
       releaseDate: card.releaseDate || curated.releaseDate,
+      status: card.status || curated.status,
       year: card.year || curated.year,
       originalLanguage: card.language,
       genres: card.genres,
@@ -227,18 +232,18 @@ function decadeOf(year: number): string {
 
 export function matchesRankedFilters(card: RankedCard, filters: RankedFilters): boolean {
   if (filters.genre) {
-    const genre = filters.genre.toLowerCase();
-    if (!card.genres.some((entry) => entry.toLowerCase() === genre)) return false;
+    const genre = facetKey('genre', filters.genre);
+    if (!card.genres.some((entry) => facetKey('genre', entry) === genre)) return false;
   }
-  if (filters.language && card.language.toLowerCase() !== filters.language.toLowerCase()) {
+  if (filters.language && facetKey('language', card.language) !== facetKey('language', filters.language)) {
     return false;
   }
-  if (filters.country && card.country.toUpperCase() !== filters.country.toUpperCase()) {
+  if (filters.country && facetKey('country', card.country) !== facetKey('country', filters.country)) {
     return false;
   }
   if (filters.decade && decadeOf(card.year) !== filters.decade) return false;
   if (filters.rating) {
-    if (filters.release === 'upcoming' || !card.voteCount) return false;
+    if (isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' }) || !card.voteCount) return false;
     const minimum = Number(filters.rating);
     if (!Number.isFinite(minimum) || card.rating < minimum) return false;
   }
@@ -248,8 +253,7 @@ export function matchesRankedFilters(card: RankedCard, filters: RankedFilters): 
     if (card.runtime < bucket.min || card.runtime > bucket.max) return false;
   }
   if (filters.release) {
-    const today = new Date().toISOString().slice(0, 10);
-    const upcoming = Boolean(card.releaseDate) && card.releaseDate > today;
+    const upcoming = isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' });
     if (filters.release === 'upcoming' && !upcoming) return false;
     if (filters.release === 'released' && upcoming) return false;
   }
@@ -288,33 +292,39 @@ export function libraryIndex(type: MediaType): RankedIndex {
     for (const card of readIndex(type, sort)?.items ?? []) byId.set(card.id, card);
   }
   for (const item of ALL_MEDIA_ITEMS) {
-    if (item.type !== type || !item.posterPath || !item.releaseDate || byId.has(item.id)) continue;
+    if (item.type !== type || byId.has(item.id) || (!isUpcomingItem(item) && (!item.posterPath || !item.releaseDate))) continue;
     byId.set(item.id, {
-      id: item.id, type, title: item.title, year: item.year, releaseDate: item.releaseDate,
+      id: item.id, type, title: item.title, year: item.year, releaseDate: item.releaseDate, status: item.status,
       rating: item.voteCount ? item.rating ?? 0 : 0, voteCount: item.voteCount ?? 0, popularity: item.popularity ?? 0,
       posterPath: item.posterPath, genres: item.genres, language: item.originalLanguage || '',
       country: item.country || '', runtime: item.runtime, seasons: item.numberOfSeasons ?? 0, rankScore: 0,
     });
   }
   const cards = [...byId.values()].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.id - b.id);
-  const tally = (values: string[]) => {
-    const counts = new Map<string, number>();
-    for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
-    return Array.from(counts, ([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
-  };
   const index: RankedIndex = {
     version: 1, type, sort: 'latest', basis: null, previousSnapshotDate: null,
     generatedAt: statSync(file).mtime.toISOString(), snapshotDate: '', total: cards.length, items: cards,
-    facets: {
-      genres: tally(cards.flatMap((card) => card.genres)),
-      languages: tally(cards.map((card) => card.language)),
-      countries: tally(cards.map((card) => card.country)),
-      decades: tally(cards.map((card) => card.year ? decadeOf(card.year) : '')),
-    },
+    facets: buildFacets(cards),
   };
   libraryCards.set(type, byId);
   libraries.set(type, index);
   return index;
+}
+
+function buildFacets(cards: RankedCard[]): RankedFacets {
+  const decades = new Map<string, number>();
+  for (const { year } of cards) {
+    if (year) {
+      const decade = decadeOf(year);
+      decades.set(decade, (decades.get(decade) ?? 0) + 1);
+    }
+  }
+  return {
+    genres: tallyFacet(cards, 'genre', (card) => card.genres),
+    languages: tallyFacet(cards, 'language', (card) => [card.language]),
+    countries: tallyFacet(cards, 'country', (card) => [card.country]),
+    decades: [...decades].map(([value, count]) => ({ value, count })),
+  };
 }
 
 export function paginateRankedIndex(
@@ -340,7 +350,7 @@ export function paginateRankedIndex(
     totalPages,
     totalItems,
     pageSize,
-    facets: source.facets,
+    facets: filtered.length === source.items.length ? source.facets : buildFacets(filtered),
     basis: index.basis,
     generatedAt: index.generatedAt,
     snapshotDate: index.snapshotDate,

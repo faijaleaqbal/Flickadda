@@ -58,8 +58,10 @@ function MediaFallback({
   decorative,
   ratio = 'poster',
   placeholder = false,
+  backgroundColor,
 }: Pick<MediaImageProps, 'alt' | 'className' | 'label' | 'decorative' | 'ratio'> & {
   placeholder?: boolean;
+  backgroundColor?: string;
 }) {
   const hidden = decorative || placeholder;
   return (
@@ -70,6 +72,7 @@ function MediaFallback({
       aria-hidden={hidden || undefined}
       data-fallback={placeholder ? undefined : 'true'}
       data-placeholder={placeholder ? 'true' : undefined}
+      style={backgroundColor ? { background: backgroundColor } : undefined}
     >
       {ratio === 'poster' && !decorative && (
         <svg
@@ -186,6 +189,9 @@ function MediaImageContent({
       style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
+      {ratio === 'poster' && (
+        <MediaFallback alt={alt} label={label} decorative={decorative} ratio={ratio} backgroundColor={color} placeholder />
+      )}
       {preview && (
         <span aria-hidden="true" className="poster-preview" style={{ backgroundImage: `url("${preview}")` }} />
       )}

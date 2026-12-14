@@ -9,6 +9,7 @@ import {
   RELEASE_OPTIONS,
   RUNTIME_BUCKETS,
   activeFilterCount,
+  facetKey,
   decadeLabel,
   hasActiveFilters,
   languageLabel,
@@ -133,23 +134,33 @@ export function FilterBar({
       </div>
 
       <div className="filter-controls">
-        {selects.map((select) => (
-          <label key={select.key} className="filter-field">
-            <span>{select.label}</span>
-            <select
-              value={select.value}
-              disabled={disabled}
-              onChange={(event) => update(select.key, event.target.value)}
-            >
-              <option value="">All {select.label.toLowerCase()}</option>
-              {select.choices.map((choice) => (
-                <option key={choice.value} value={choice.value}>
-                  {choice.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
+        {selects.map((select) => {
+          const { key, value, choices } = select;
+          const facet = key === 'genre' || key === 'language' || key === 'country' ? key : null;
+          const selected = choices.find((choice) => facet
+            ? facetKey(facet, choice.value) === facetKey(facet, value)
+            : choice.value === value)?.value ?? value;
+          return (
+            <label key={select.key} className="filter-field">
+              <span>{select.label}</span>
+              <select
+                value={selected}
+                disabled={disabled}
+                onChange={(event) => update(select.key, event.target.value)}
+              >
+                <option value="">All {select.label.toLowerCase()}</option>
+                {selected && !choices.some((choice) => choice.value === selected) && (
+                  <option value={selected}>{key === 'language' ? languageLabel(selected) : key === 'country' ? formatCountryOptionLabel(selected) : selected}</option>
+                )}
+                {choices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
 
         <div className="filter-field filter-release">
           <span id="filter-release-label">Released</span>

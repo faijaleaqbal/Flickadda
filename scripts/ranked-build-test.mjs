@@ -19,7 +19,7 @@ test('a short pool leaves the previous ranked indexes intact', async (t) => {
   ], { encoding: 'utf8' });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /movie: 2 unique, 1 after provider intersection/);
-  assert.match(result.stderr, /popular-movie 1\/5000.*top-rated-movie 1\/1050.*latest-tv 0\/514/);
+  assert.match(result.stderr, /popular-movie 1\/5000.*top-rated-movie 1\/1050.*latest-tv 0\/400/);
   assert.equal(await readFile(file, 'utf8'), before);
 });
 
@@ -54,6 +54,7 @@ test('ranked pools stay unique, vote-qualified and in rail order', async () => {
         if (sort === 'popular' || sort === 'trending') {
           assert.ok(card.voteCount >= 25 && card.rating > 0 && !isLowQualityShow(card));
         }
+        if (sort === 'latest') assert.ok(card.voteCount >= (type === 'movie' ? 150 : 75));
         if (sort === 'top-rated') {
           assert.ok(card.rating >= 7 && card.voteCount >= (type === 'movie' ? 3000 : 1000));
         }
@@ -63,4 +64,26 @@ test('ranked pools stay unique, vote-qualified and in rail order', async () => {
       if (sort !== 'latest') assert.deepEqual(shelf.items.map((x) => x.id), items.filter((x) => !isLowQualityShow(x)).slice(0, 20).map((x) => x.id));
     }
   }
+});
+
+test('facets merge alternate codes, count each title once and use filtered results', async () => {
+  const { facetKey, tallyFacet } = await import('../src/lib/catalogueFilters.ts');
+  const { loadRankedIndex, paginateRankedIndex, EMPTY_RANKED_FILTERS } = await import('../src/lib/rankedIndexes.server.ts');
+  assert.deepEqual(tallyFacet([['Drama', 'drama'], [' Drama ']], 'genre', (values) => values), [{ value: 'Drama', count: 2 }]);
+  assert.equal(tallyFacet(['GB', 'UK', 'GB'], 'country', (value) => [value])[0].count, 3);
+  const view = paginateRankedIndex(await loadRankedIndex('movie', 'popular'), { ...EMPTY_RANKED_FILTERS, language: 'hi' }, 1);
+  assert.equal(view.facets.languages.length, 1);
+  assert.equal(view.facets.languages[0].count, view.totalItems);
+  for (const [field, values] of [['genre', view.facets.genres], ['language', view.facets.languages], ['country', view.facets.countries]]) {
+    assert.equal(new Set(values.map(({ value }) => facetKey(field, value))).size, values.length);
+  }
+});
+
+test('result facets include metadata for provider-published cards without votes', async () => {
+  const { searchCatalogue } = await import('../src/lib/search.ts');
+  const { libraryCard, rankedCardToMediaItem } = await import('../src/lib/rankedIndexes.server.ts');
+  const card = { ...rankedCardToMediaItem(libraryCard('movie', 1032892)), rating: null, voteCount: 0 };
+  const result = searchCatalogue([card], card.title, { publishedOverrides: new Set(['movie:1032892']) });
+  assert.equal(result.total, 1);
+  assert.deepEqual(result.facets.languages, ['en']);
 });

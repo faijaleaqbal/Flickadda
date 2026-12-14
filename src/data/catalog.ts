@@ -1295,7 +1295,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     certification: 'TV-MA',
     runtime: null,
     genres: ['Crime', 'Drama', 'Mystery'],
-    poster: 'criminal-minds-2005.jpg',
+    poster: 'https://image.tmdb.org/t/p/w500/4R3NdjNPfA2RTIrFnvFmoP4KGZQ.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/jU3IUOjgn2MwW7AduFYm5fU5UBO.jpg',
     shelves: [],
   },
   {
@@ -1311,7 +1312,8 @@ export const BASE_CATALOG: RawSeedItem[] = [
     certification: 'TV-14',
     runtime: 42,
     genres: ['Crime', 'Drama', 'Mystery'],
-    poster: 'criminal-minds-2005.jpg',
+    poster: 'https://image.tmdb.org/t/p/w500/w7KYo8SDpI2joKEzxhzJMbluyeS.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/ap6KTZgsg94pdBLrwBJloVmrlLa.jpg',
     shelves: ['popular-shows'],
     popularity: 900,
     numberOfSeasons: 19,
@@ -3406,6 +3408,11 @@ export function getMediaItem(type: MediaType, id: number): MediaItem | undefined
   return ITEM_BY_KEY.get(`${type}:${id}`);
 }
 
+function recommendationCard(rec: MediaItem): RecommendationItem {
+  const { id, type, title, overview, posterPath, backdropPath, year, rating, voteCount, releaseDate, status, originalLanguage } = rec;
+  return { id, type, title, overview, posterPath, backdropPath, year, rating, voteCount, releaseDate, status, originalLanguage };
+}
+
 function buildRecommendations(item: MediaItem): RecommendationItem[] {
   const key = `${item.type}:${item.id}`;
   const explicit = RECOMMENDATIONS_BY_TITLE_KEY[key];
@@ -3489,17 +3496,7 @@ function buildRecommendations(item: MediaItem): RecommendationItem[] {
         .slice(0, 12)
         .map(({ candidate }) => candidate);
 
-  return candidates.map((rec) => ({
-    id: rec.id,
-    type: rec.type,
-    title: rec.title,
-    overview: rec.overview,
-    posterPath: rec.posterPath,
-    backdropPath: rec.backdropPath,
-    year: rec.year,
-    rating: rec.rating,
-    originalLanguage: rec.originalLanguage,
-  }));
+  return candidates.map(recommendationCard);
 }
 
 function buildCast(item: MediaItem): CastMember[] {
@@ -3521,17 +3518,7 @@ function buildCast(item: MediaItem): CastMember[] {
 function buildCollection(item: MediaItem): TitleDetail['collection'] {
   const entry = COLLECTION_BY_TITLE_KEY[`${item.type}:${item.id}`];
   if (!entry) return null;
-  const items = pickByIds(entry.items).map((rec) => ({
-    id: rec.id,
-    type: rec.type,
-    title: rec.title,
-    overview: rec.overview,
-    posterPath: rec.posterPath,
-    backdropPath: rec.backdropPath,
-    year: rec.year,
-    rating: rec.rating,
-    originalLanguage: rec.originalLanguage,
-  }));
+  const items = pickByIds(entry.items).map(recommendationCard);
   return items.length > 0 ? { id: entry.id, name: entry.name, overview: '', items } : null;
 }
 

@@ -5,8 +5,8 @@ import {
   buildCatalogueHref,
   CATALOGUE_DECADES,
   collectFilterOptions,
-  EMPTY_FILTERS,
   filterItems,
+  facetKey,
   hasActiveFilters,
   languageLabel,
   paginate,
@@ -95,7 +95,7 @@ function indianLanguageDiscovery(
     code,
     label: languageLabel(code),
     count: source
-      ? source.languages.find((facet) => facet.value === code)?.count ?? 0
+      ? source.languages.find((facet) => facetKey('language', facet.value) === facetKey('language', code))?.count ?? 0
       : counts?.get(code) ?? 0,
   })).filter((entry) => entry.count > 0);
   return entries.length > 0 ? entries : undefined;
@@ -217,6 +217,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   };
   let options: FilterOptions;
   let indexBacked = false;
+  let chipFacets: RankedFacets | null = null;
   let rankedBasis: RankedIndex['basis'] = null;
   const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
 
@@ -229,6 +230,11 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
       totalItems: view.totalItems,
     };
     options = rankedFilterOptions(view.facets);
+    if (kind === 'movie') {
+      chipFacets = filters.language
+        ? paginateRankedIndex(activeIndex, { ...filters, language: '' }, 1).facets
+        : view.facets;
+    }
     indexBacked = true;
     rankedBasis = activeIndex.basis;
   } else {
@@ -237,11 +243,11 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
     const sortedPool = providerView
       ? []
       : getCataloguePool({ category: kind, sort: catalogueSort });
-    const publishedPool = providerView ? [] : filterItems(sortedPool, EMPTY_FILTERS);
-    options = collectFilterOptions(publishedPool);
+    const filteredPool = providerView ? [] : filterItems(sortedPool, filters);
+    options = collectFilterOptions(filteredPool);
     paged = providerView
       ? live ?? { items: [], page, totalPages: 1, totalItems: null }
-      : paginate(filterItems(sortedPool, filters), page, PAGE_SIZE);
+      : paginate(filteredPool, page, PAGE_SIZE);
   }
 
   // An out-of-range page is clamped by the pagers, but the document title is
@@ -261,13 +267,12 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
 
   let languageDiscovery;
   if (kind === 'movie') {
-    if (activeIndex && filters.release !== 'upcoming') {
-      // Counts come from the index the page is listing.
-      languageDiscovery = indianLanguageDiscovery(activeIndex.facets);
+    if (chipFacets) {
+      languageDiscovery = indianLanguageDiscovery(chipFacets);
     } else if (!providerView && !activeIndex) {
       const publishedMoviePool = filterItems(
         getCataloguePool({ category: 'movie', sort: catalogueSort }),
-        EMPTY_FILTERS
+        { ...filters, language: '' }
       );
       const counts = new Map<string, number>();
       for (const item of publishedMoviePool) {

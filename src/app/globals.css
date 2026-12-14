@@ -2226,7 +2226,8 @@ main {
   border-color: rgba(255, 255, 255, 0.36);
 }
 
-.sort-pill[aria-current="page"] {
+.sort-pill[aria-current="page"],
+.language-discovery-links [aria-current="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;

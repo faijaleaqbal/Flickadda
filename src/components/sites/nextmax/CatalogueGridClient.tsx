@@ -20,7 +20,7 @@ import { FilterBar } from './FilterBar';
 import { MediaImage } from './MediaImage';
 import { Pagination } from './Pagination';
 import { TitleCardLink } from './TitleCardLink';
-import { formatRatingLabel } from './ratingLabel';
+import { cardRatingLabel, formatRatingLabel } from './ratingLabel';
 
 export type CatalogueCategory = 'movie' | 'tv';
 
@@ -86,7 +86,7 @@ export function PosterGridCard({
   const subParts = [
     badge,
     getCardDateLabel(item),
-    ratingLabel,
+    cardRatingLabel(item),
     showWeighted && ratingLabel ? `Weighted ${weightedRating(item).toFixed(1)}` : null,
   ].filter(Boolean);
 
@@ -227,8 +227,9 @@ export function CatalogueGridClient({
                 key={entry.code}
                 href={buildCatalogueHref(meta.basePath, { ...filters, language: entry.code }, 1, 1, { sort: activeSort })}
                 className="sort-pill"
+                aria-current={filters.language === entry.code ? 'true' : undefined}
               >
-                {entry.label}
+                {entry.label} <span>{entry.count.toLocaleString('en-US')}</span>
               </Link>
             ))}
           </div>
@@ -250,7 +251,9 @@ export function CatalogueGridClient({
           description={
             providerView
               ? 'Please try again shortly.'
-              : 'Try a different genre, year or language — or clear the filters to see the full catalogue.'
+              : activeSort === 'library' && category === 'movie' && filters.language === 'hi' && filters.decade === '1930'
+                ? 'The provider catalogue currently has no verified Hindi films from the 1930s.'
+                : 'Try a different genre, year or language, or clear the filters to see the full catalogue.'
           }
           action={providerView ? undefined : { href: meta.basePath, label: 'Clear filters' }}
         />
