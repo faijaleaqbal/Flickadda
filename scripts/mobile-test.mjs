@@ -107,13 +107,14 @@ try {
     page.setDefaultTimeout(15_000);
 
     async function check(name, exercise) {
-      const screenshot = join(out, width + '-' + name + '.png');
+      const screenshot = width + '-' + name + '.png';
+      const screenshotPath = join(out, screenshot);
       try {
         const details = await exercise();
-        await page.screenshot({ path: screenshot, animations: 'disabled' });
+        await page.screenshot({ path: screenshotPath, animations: 'disabled' });
         evidence.push({ width, name, status: 'pass', details, screenshot });
       } catch (error) {
-        await page.screenshot({ path: screenshot, animations: 'disabled', timeout: 5000 }).catch(() => {});
+        await page.screenshot({ path: screenshotPath, animations: 'disabled', timeout: 5000 }).catch(() => {});
         evidence.push({ width, name, status: 'fail', error: String(error), screenshot });
       }
     }
