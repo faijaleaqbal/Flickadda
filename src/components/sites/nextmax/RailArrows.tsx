@@ -23,10 +23,11 @@ export function RailArrows({ title }: { title: string }) {
   useEffect(() => {
     const rail = getRail();
     if (!rail) return;
-    syncScrollState();
+    const initialSync = window.requestAnimationFrame(syncScrollState);
     rail.addEventListener('scroll', syncScrollState, { passive: true });
     window.addEventListener('resize', syncScrollState, { passive: true });
     return () => {
+      window.cancelAnimationFrame(initialSync);
       rail.removeEventListener('scroll', syncScrollState);
       window.removeEventListener('resize', syncScrollState);
     };
