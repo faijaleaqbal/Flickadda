@@ -537,6 +537,7 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     const series = await fetchInfo('tv', 4057);
     const original = normalizeLiveMovieDetail(series, 4057, 'tv');
     const seasons = original?.seasons.filter((season) => season.seasonNumber >= 16) ?? [];
+    // TMDB lists Evolution under Criminal Minds season 16 onward. It has no independent series score.
     return { ...local, seasons, sourceUnavailable: !seasons.length };
   }
   const result = await detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
