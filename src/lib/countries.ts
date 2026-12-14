@@ -83,6 +83,8 @@ const COUNTRY_BY_LANGUAGE: Record<string, string> = {
  * Australian English-language titles, Mexican Spanish-language titles).
  */
 export const COUNTRY_OVERRIDES_BY_KEY: Record<string, string> = {
+  // TMDB publishes both US and UK credits. Use the same primary market for Inception on every surface.
+  'movie:27205': 'US',
   // United Kingdom — Movies
   'movie:62': 'GB',
   'movie:348': 'GB',

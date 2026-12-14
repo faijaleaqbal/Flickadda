@@ -4,6 +4,7 @@ import { statSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 
+import { COUNTRY_OVERRIDES_BY_KEY } from './countries';
 import { ALL_MEDIA_ITEMS, getMediaItem } from '@/data/catalog';
 import { normalizeTitle } from './classification';
 import type { MediaItem, MediaType } from '@/types/nextmax';
@@ -85,7 +86,10 @@ function parseIndex(raw: string): RankedIndex | null {
     ) {
       return null;
     }
-    const items = (index.items as unknown[]).filter(isRankedCard);
+    const items = (index.items as unknown[]).filter(isRankedCard).map((card) => {
+      const country = COUNTRY_OVERRIDES_BY_KEY[`${card.type}:${card.id}`];
+      return country && country !== card.country ? { ...card, country } : card;
+    });
     return {
       ...(index as RankedIndex),
       items,
@@ -287,7 +291,10 @@ export function libraryIndex(type: MediaType): RankedIndex {
   if (cached) return cached;
   const file = path.join(process.cwd(), 'src', 'data', `library-${type}.json.gz`);
   const items: RankedCard[] = JSON.parse(gunzipSync(readFileSync(file)).toString());
-  const byId = new Map(items.map((card) => [card.id, card]));
+  const byId = new Map(items.map((card) => {
+    const country = COUNTRY_OVERRIDES_BY_KEY[`${card.type}:${card.id}`];
+    return [card.id, country ? { ...card, country } : card] as const;
+  }));
   for (const sort of RANKED_SORTS) {
     for (const card of readIndex(type, sort)?.items ?? []) byId.set(card.id, card);
   }

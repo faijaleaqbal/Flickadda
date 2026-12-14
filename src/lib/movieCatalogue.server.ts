@@ -1,3 +1,4 @@
+import { libraryCard } from './rankedIndexes.server';
 import { EVOLUTION_ID } from './slug';
 import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
@@ -568,8 +569,11 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
   });
   const fallback = result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
   if (!fallback) return null;
+  const catalogue = libraryCard(type, id);
   return withTmdbVotes({
     ...fallback,
+    genres: catalogue?.genres.length ? catalogue.genres : fallback.genres,
+    country: catalogue?.country || fallback.country,
     recommendations: await withTmdbVotesAll(fallback.recommendations),
     collection: fallback.collection
       ? { ...fallback.collection, items: await withTmdbVotesAll(fallback.collection.items) }

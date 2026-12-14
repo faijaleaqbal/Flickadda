@@ -87,3 +87,21 @@ test('result facets include metadata for provider-published cards without votes'
   assert.equal(result.total, 1);
   assert.deepEqual(result.facets.languages, ['en']);
 });
+
+test('historical provider cache gaps have typed library metadata and curated P0 identities are absent', async () => {
+  const { libraryCard, libraryIndex } = await import('../src/lib/rankedIndexes.server.ts');
+  const { getMediaItem } = await import('../src/data/catalog.ts');
+  const ids = (await readFile('scripts/fixtures/legacy-metadata-gaps.txt', 'utf8')).trim().split(/\s+/);
+  assert.equal(ids.length, 156);
+  for (const key of ids) {
+    const [type, id] = key.split(':');
+    assert.ok(libraryCard(type, Number(id))?.title, key);
+  }
+  assert.equal(libraryIndex('movie').total, 96986);
+  assert.equal(libraryIndex('tv').total, 21049);
+  for (const id of [1388741, 1325011, 1351908, 1384402, 1408812]) assert.equal(getMediaItem('movie', id), undefined);
+  for (const id of [277102, 274201, 273801]) assert.equal(getMediaItem('tv', id), undefined);
+  const inception = libraryCard('movie', 27205);
+  assert.deepEqual(inception.genres, ['Action', 'Science Fiction', 'Crime']);
+  assert.equal(inception.country, 'US');
+});

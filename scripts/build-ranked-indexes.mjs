@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { COUNTRY_OVERRIDES_BY_KEY } from '../src/lib/countries.ts';
 // Builds the ranked list indexes used by /movies, /shows, /api/list and the home
 // rails. See docs/ranked-scaling-plan.md for the gate and ranking rules.
 //
@@ -149,7 +150,7 @@ function compactRecord(data, type) {
     ? data.genres.map((entry) => String(entry?.name ?? '').trim()).filter(Boolean).slice(0, 6)
     : [];
   const language = typeof data.original_language === 'string' ? data.original_language.toLowerCase() : '';
-  const country = firstCountry(data, type);
+  const country = COUNTRY_OVERRIDES_BY_KEY[recordKey(type, id)] ?? firstCountry(data, type);
   const runtime = type === 'movie'
     ? (Number.isFinite(Number(data.runtime)) && Number(data.runtime) > 0 ? Math.round(Number(data.runtime)) : null)
     : (Array.isArray(data.episode_run_time) && Number(data.episode_run_time[0]) > 0
