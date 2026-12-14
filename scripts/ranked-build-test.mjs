@@ -19,7 +19,7 @@ test('a short pool leaves the previous ranked indexes intact', async (t) => {
   ], { encoding: 'utf8' });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /movie: 2 unique, 1 after provider intersection/);
-  assert.match(result.stderr, /popular-movie 1\/5000.*top-rated-movie 1\/1050.*latest-tv 0\/514/);
+  assert.match(result.stderr, /popular-movie 1\/5000.*top-rated-movie 1\/1050.*latest-tv 0\/400/);
   assert.equal(await readFile(file, 'utf8'), before);
 });
 
@@ -54,6 +54,7 @@ test('ranked pools stay unique, vote-qualified and in rail order', async () => {
         if (sort === 'popular' || sort === 'trending') {
           assert.ok(card.voteCount >= 25 && card.rating > 0 && !isLowQualityShow(card));
         }
+        if (sort === 'latest') assert.ok(card.voteCount >= (type === 'movie' ? 150 : 75));
         if (sort === 'top-rated') {
           assert.ok(card.rating >= 7 && card.voteCount >= (type === 'movie' ? 3000 : 1000));
         }

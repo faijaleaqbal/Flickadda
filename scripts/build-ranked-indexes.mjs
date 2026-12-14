@@ -31,6 +31,7 @@ const argValue = (name, fallback) => {
     : fallback;
 };
 
+const LATEST_ONLY = hasFlag('--latest-only');
 const FROM_INDEX = argValue('--from-index', '').trim();
 const API_KEY = (process.env.TMDB_API_KEY ?? '').trim();
 if (!API_KEY && !FROM_INDEX) {
@@ -64,8 +65,8 @@ const PRIOR_RATING = 7.0;
 const PRIOR_VOTES = { movie: 3000, tv: 1500 };
 const SNAPSHOT_DATE = new Date().toISOString().slice(0, 10);
 const DISCOVERY_LANGUAGES = ['hi', 'ta', 'te', 'ml', 'kn', 'bn', 'mr', 'pa', 'ko', 'ja', 'es', 'fr'];
-const LATEST_WINDOW_MONTHS = 24;
-const LATEST_MIN_VOTES = 20;
+const LATEST_WINDOW_MONTHS = { movie: 54, tv: 48 };
+const LATEST_MIN_VOTES = { movie: 150, tv: 75 };
 const LATEST_MIN_RATING = 5;
 
 
@@ -382,7 +383,7 @@ async function collectCandidates() {
       const date = type === 'movie' ? 'primary_release_date' : 'first_air_date';
       add('recent', await tmdbListPages(discover, 100, {
         sort_by: 'vote_count.desc', include_adult: false,
-        [`${date}.gte`]: monthsAgo(LATEST_WINDOW_MONTHS), [`${date}.lte`]: SNAPSHOT_DATE,
+        [`${date}.gte`]: monthsAgo(LATEST_WINDOW_MONTHS[type]), [`${date}.lte`]: SNAPSHOT_DATE,
       }));
     }
     const start = list.length;
@@ -464,8 +465,8 @@ function monthsAgo(months) {
 function latestEligible(record) {
   if (!record.releaseDate) return false;
   if (record.releaseDate > SNAPSHOT_DATE) return false;
-  if (record.releaseDate < monthsAgo(LATEST_WINDOW_MONTHS)) return false;
-  return record.voteCount >= LATEST_MIN_VOTES && record.rating >= LATEST_MIN_RATING;
+  if (record.releaseDate < monthsAgo(LATEST_WINDOW_MONTHS[record.type])) return false;
+  return record.voteCount >= LATEST_MIN_VOTES[record.type] && record.rating >= LATEST_MIN_RATING;
 }
 
 function decadeOf(year) {
@@ -535,12 +536,7 @@ function ranked(records, sort, snapshot) {
   } else if (sort === 'top-rated') {
     scored = eligible.map((record) => ({ record, score: weightedRating(record) }));
   } else if (sort === 'latest') {
-    scored = eligible.map((record) => ({
-      record,
-      // Penalize thin vote histories by up to four months.
-      score: Date.parse(record.releaseDate) - 120 * 86_400_000 *
-        Math.max(0, 1 - record.voteCount / (record.type === 'movie' ? 100 : 50)),
-    }));
+    scored = eligible.map((record) => ({ record, score: Date.parse(record.releaseDate) }));
   } else {
     const previous = snapshot.previous;
     basis = previous ? 'delta' : 'trending-signal';
@@ -722,9 +718,9 @@ async function main() {
   for (const type of ['movie', 'tv']) {
     const pool = byType[type].filter((record) => !isLowQualityShow(record));
     const votes = pool.filter((record) => record.voteCount >= TOP_RATED_MIN_VOTES[type]);
-    const recent = byType[type].filter((record) => record.releaseDate >= monthsAgo(LATEST_WINDOW_MONTHS));
+    const recent = byType[type].filter((record) => record.releaseDate >= monthsAgo(LATEST_WINDOW_MONTHS[type]));
     console.log(`${type}: ${byType[type].length} after gate, ${pool.length} after show exclusions, ${votes.length} meet Top Rated votes, ${recent.length} in Latest window`);
-    for (const sort of ['popular', 'top-rated', 'trending', 'latest']) {
+    for (const sort of LATEST_ONLY ? ['latest'] : ['popular', 'top-rated', 'trending', 'latest']) {
       const { items, basis } = ranked(byType[type], sort, snapshot);
       const duplicates = items.length - new Set(items.map((card) => recordKey(card.type, card.id))).size;
       console.log(`${sort}-${type} duplicates: ${duplicates}`);
@@ -761,8 +757,8 @@ async function main() {
   );
 
   const targets = {
-    movie: { popular: 5000, trending: 5000, 'top-rated': 1050, latest: 1319 },
-    tv: { popular: 4563, trending: 4563, 'top-rated': 487, latest: 514 },
+    movie: { popular: 5000, trending: 5000, 'top-rated': 1050, latest: 1000 },
+    tv: { popular: 5000, trending: 5000, 'top-rated': 488, latest: 400 },
   };
   const misses = [];
   for (const [name, { total, sort, type }] of lists) {
@@ -820,6 +816,7 @@ async function main() {
     console.log('TMDB metrics left unchanged (no fresh TMDB responses in this run).');
   }
 
+  if (LATEST_ONLY) return;
   const topRatedMovies = lists.get('top-rated-movie').items;
   const topRatedShows = lists.get('top-rated-tv').items;
   for (const [label, items] of [['movies', topRatedMovies], ['shows', topRatedShows]]) {
