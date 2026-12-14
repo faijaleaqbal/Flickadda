@@ -1,168 +1,34 @@
-import { statSync } from 'node:fs';
-import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import type { MetadataRoute } from 'next';
-import { ALL_MEDIA_ITEMS, getCataloguePage } from '@/data/catalog';
+import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import { LEGAL_PAGES } from '@/data/legal';
+import { isCataloguePublished } from '@/lib/catalogueFilters';
 import { SITE_ORIGIN } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
-import { parseLegalUpdatedAt } from '@/lib/titleAvailability';
+
+function lastContentCommit(...files: string[]) {
+  try {
+    const value = execFileSync('git', ['log', '-1', '--format=%cI', '--', ...files], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (Number.isFinite(Date.parse(value))) return new Date(value);
+  } catch { /* A build outside a Git checkout omits unverifiable dates. */ }
+}
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
-  const todayIso = now.toISOString().slice(0, 10);
-  const todayDate = new Date(`${todayIso}T00:00:00.000Z`);
-
-  const mtimeCache = new Map<string, Date | null>();
-  const getFileMtime = (relPath: string): Date | null => {
-    if (mtimeCache.has(relPath)) return mtimeCache.get(relPath) ?? null;
-    try {
-      const mtime = statSync(path.join(/*turbopackIgnore: true*/ process.cwd(), relPath)).mtime;
-      mtimeCache.set(relPath, mtime);
-      return mtime;
-    } catch {
-      mtimeCache.set(relPath, null);
-      return null;
-    }
-  };
-
-  const latestMtime = (relPaths: readonly string[], fallback: Date): Date => {
-    let latestMs = 0;
-    for (const relPath of relPaths) {
-      const mtime = getFileMtime(relPath);
-      if (mtime && mtime.getTime() > latestMs) {
-        latestMs = mtime.getTime();
-      }
-    }
-    return latestMs > 0 ? new Date(latestMs) : fallback;
-  };
-
-  const entries = new Map<string, MetadataRoute.Sitemap[number]>();
-
-  const addEntry = (
-    routePath: string,
-    lastModified: Date,
-    changeFrequency: 'daily' | 'weekly' = 'weekly',
-    priority = 0.7
-  ) => {
-    if (entries.has(routePath)) return;
-    entries.set(routePath, {
-      url: new URL(routePath, SITE_ORIGIN).href,
-      lastModified,
-      changeFrequency,
-      priority,
-    });
-  };
-
-  const catalogFiles = [
-    'src/data/catalog.ts',
-    'src/data/catalogExtra.generated.ts',
-  ] as const;
-
-  addEntry(
-    '/',
-    latestMtime(
-      [
-        'src/app/page.tsx',
-        'src/components/sites/nextmax/HomeCatalogue.tsx',
-        'src/lib/homeRails.ts',
-        ...catalogFiles,
-      ],
-      todayDate
-    ),
-    'daily',
-    1
-  );
-  addEntry(
-    '/calendar',
-    latestMtime(['src/app/calendar/page.tsx', ...catalogFiles], todayDate),
-    'daily',
-    0.7
-  );
-  addEntry(
-    '/credits',
-    latestMtime(
-      ['src/app/credits/page.tsx', 'src/data/legal.ts'],
-      parseLegalUpdatedAt(LEGAL_PAGES.credits.updatedAt, todayDate)
-    )
-  );
-  addEntry(
-    '/privacy',
-    latestMtime(
-      ['src/app/privacy/page.tsx', 'src/data/legal.ts'],
-      parseLegalUpdatedAt(LEGAL_PAGES.privacy.updatedAt, todayDate)
-    )
-  );
-  addEntry(
-    '/terms',
-    latestMtime(
-      ['src/app/terms/page.tsx', 'src/data/legal.ts'],
-      parseLegalUpdatedAt(LEGAL_PAGES.terms.updatedAt, todayDate)
-    )
-  );
-  addEntry(
-    '/dmca',
-    latestMtime(
-      ['src/app/dmca/page.tsx', 'src/data/legal.ts'],
-      parseLegalUpdatedAt(LEGAL_PAGES.dmca.updatedAt, todayDate)
-    )
-  );
-  addEntry(
-    '/contact',
-    latestMtime(['src/app/contact/page.tsx', 'src/lib/siteConfig.ts'], todayDate)
-  );
-
-  const categorySpecs: Array<{ route: string; category: 'movie' | 'tv' }> = [
-    { route: 'movies', category: 'movie' },
-    { route: 'shows', category: 'tv' },
+  return [
+    { url: SITE_ORIGIN + '/', lastModified: lastContentCommit('src/app/page.tsx', 'src/data/ranked') },
+    ...['movies', 'shows', 'calendar', 'contact'].map((route) => ({
+      url: `${SITE_ORIGIN}/${route}`,
+      lastModified: lastContentCommit(`src/app/${route}/page.tsx`, ...(route === 'movies' || route === 'shows' ? ['src/data/ranked'] : [])),
+    })),
+    ...(['credits', 'privacy', 'terms', 'dmca'] as const).map((route) => ({
+      url: `${SITE_ORIGIN}/${route}`,
+      lastModified: lastContentCommit(`src/app/${route}/page.tsx`, 'src/data/legal.ts'),
+    })),
+    // The single catalogue file has no per-title change timestamps.
+    ...ALL_MEDIA_ITEMS.filter(isCataloguePublished).map((item) => ({
+      url: new URL(titlePath(item.type, item.id, item.title), SITE_ORIGIN).href,
+    })),
   ];
-
-  for (const { route, category } of categorySpecs) {
-    const first = getCataloguePage({ category, page: 1 });
-    const categoryModDate = latestMtime(
-      [
-        `src/app/${route}/page.tsx`,
-        'src/components/sites/nextmax/CategoryPage.tsx',
-        'src/components/sites/nextmax/CatalogueGridClient.tsx',
-        ...catalogFiles,
-      ],
-      todayDate
-    );
-    addEntry(`/${route}`, categoryModDate);
-    for (let page = 2; page <= first.totalPages; page++) {
-      addEntry(`/${route}?page=${page}`, categoryModDate);
-    }
-  }
-
-  const movieDetailModDate = latestMtime(
-    [
-      'src/app/movie/[slug]/page.tsx',
-      'src/components/sites/nextmax/TitleRoutePage.tsx',
-      'src/data/catalogDetails.ts',
-      ...catalogFiles,
-    ],
-    todayDate
-  );
-  const tvDetailModDate = latestMtime(
-    [
-      'src/app/tv/[slug]/page.tsx',
-      'src/components/sites/nextmax/TitleRoutePage.tsx',
-      'src/data/catalogDetails.ts',
-      ...catalogFiles,
-    ],
-    todayDate
-  );
-  const breakingBadModDate = latestMtime(
-    ['src/data/breakingBadEpisodes.generated.ts'],
-    tvDetailModDate
-  );
-
-  for (const item of ALL_MEDIA_ITEMS) {
-    let lastMod = item.type === 'movie' ? movieDetailModDate : tvDetailModDate;
-    if (item.type === 'tv' && item.id === 1396 && breakingBadModDate > lastMod) {
-      lastMod = breakingBadModDate;
-    }
-    addEntry(titlePath(item.type, item.id, item.title), lastMod);
-  }
-
-  return Array.from(entries.values());
 }

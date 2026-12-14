@@ -1,23 +1,16 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
+import { publicMetadata } from '@/lib/seo';
+import { ContactAddress } from '@/components/sites/nextmax/ContactAddress';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { LEGAL_PAGES } from '@/data/legal';
-import { getContactEmail } from '@/lib/siteConfig';
 
 export const dynamic = 'force-dynamic';
 
 const page = LEGAL_PAGES.dmca;
 
-export const metadata: Metadata = {
-  title: 'DMCA',
-  description: page.lead,
-  alternates: { canonical: '/dmca' },
-};
+export const metadata = publicMetadata('/dmca', 'DMCA | FlickAdda', page.lead);
 
 export default function DmcaPage() {
-  const contactEmail = getContactEmail();
-
   return (
     <>
       <SiteHeader />
@@ -43,17 +36,7 @@ export default function DmcaPage() {
 
           <section className="legal-section">
             <h2>Contact for notices</h2>
-            <p>
-              Submit notices through the{' '}
-              <Link href="/contact?category=dmca" className="underline underline-offset-4 text-white">
-                contact page
-              </Link>
-              , or email{' '}
-              <a href={`mailto:${contactEmail}`} className="underline underline-offset-4 text-white">
-                {contactEmail}
-              </a>
-              .
-            </p>
+            <p><ContactAddress /></p>
           </section>
         </div>
       </main>

@@ -87,3 +87,37 @@ For catalogue recovery, restore the recorded commit from Git and use the release
 Configure an external HTTPS GET for /health every five minutes. Alert after two consecutive errors, timeouts, or non-200 responses. If the monitor supports response assertions, check for status ok. Send a test alert and confirm the recovery notification.
 
 Enable the CloudWatch Agent on the EC2 instance with the CloudWatchAgentServerPolicy instance role. Collect disk_used_percent for / and the data mount, and mem_used_percent for the host at 60-second intervals. Create SNS-backed alarms for disk at 80% for 15 minutes and 90% for five minutes, and memory at 85% for 15 minutes and 95% for five minutes. Use the published CWAgent dimensions for the instance and mounts, enable missing-metric alerts, confirm the SNS subscription, and test delivery. Review HTTP status, last successful index generation, disk and memory after the first timer run. [CloudWatch agent metrics](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-collected-by-CloudWatch-agent.html)
+
+## Contact and custom domain
+
+Set CONTACT_EMAIL to a monitored mailbox in /etc/flickadda/app.env and restart flickadda.service. Contact, DMCA, privacy, and terms use mailto. The former contact form and POST handler are retired. Open each page, check the address, then send an owner-run test email and confirm inbox delivery and replies.
+
+Purchase of flickadda.com or flickadda.in is optional and remains with the owner. After purchasing one or both domains, choose one apex as the sole canonical host. The examples use flickadda.com. For flickadda.in, substitute that domain everywhere. Include only domains you control.
+
+1. Associate a durable public IPv4 address, such as an EC2 Elastic IP. At the DNS provider, point each purchased apex A record to that IP. Add www as a CNAME to its apex. Add an AAAA record only when the host has working public IPv6 on ports 80 and 443. Start with a 300-second TTL.
+2. Confirm DNS with dig +short A flickadda.com and dig +short CNAME www.flickadda.com. Allow inbound 80 and 443 to Caddy and keep the Node port private.
+3. Set FLICKADDA_ORIGIN to the canonical HTTPS origin in /etc/flickadda/app.env. Use the same value for the build command in deploy.md and rebuild main to update sitemap, robots and metadata. Add that HTTPS origin to the authorized JavaScript origins of the Google OAuth client if Google sign-in is enabled.
+4. Update /etc/caddy/Caddyfile. Keep the old origin serving during the transition until the new certificate, configuration and app health are verified. Then use a permanent redirect on the old host and aliases. Caddy obtains certificates and redirects HTTP automatically. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+
+```caddyfile
+flickadda.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+}
+
+www.flickadda.com, flickadda.duckdns.org {
+    redir https://flickadda.com{uri} 308
+}
+```
+
+```sh
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+curl -fsSI http://flickadda.com
+curl -fsS https://flickadda.com/health
+curl -fsSI 'https://flickadda.duckdns.org/movies?sort=top'
+curl -fsS https://flickadda.com/robots.txt
+curl -fsS https://flickadda.com/sitemap.xml
+```
+
+Confirm redirects preserve path and query, and that Open Graph, canonical links, and sitemap use the new host. Submit the new sitemap and add the old-to-new redirect in Search Console. Signed-in libraries remain in the AWS database. Browser-local guests and cookies are scoped to the original domain. Tell guests to sign in on the old origin before switching if they need to keep their lists.
