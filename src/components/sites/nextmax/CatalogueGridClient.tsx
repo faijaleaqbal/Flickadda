@@ -200,6 +200,7 @@ export function CatalogueGridClient({
               <Link
                 key={opt.value}
                 href={buildSortHref(opt.value)}
+                prefetch={false}
                 className="sort-pill"
                 aria-current={isActive ? 'page' : undefined}
               >
@@ -226,6 +227,7 @@ export function CatalogueGridClient({
               <Link
                 key={entry.code}
                 href={buildCatalogueHref(meta.basePath, { ...filters, language: entry.code }, 1, 1, { sort: activeSort })}
+                prefetch={false}
                 className="sort-pill"
                 aria-current={filters.language === entry.code ? 'true' : undefined}
               >
@@ -265,7 +267,7 @@ export function CatalogueGridClient({
               item={item}
               badgeLabel={meta.badge}
               showWeighted={activeSort === 'top' && !indexBacked}
-              loading={index < 12 ? 'eager' : 'lazy'}
+              loading={index < 6 ? 'eager' : 'lazy'}
             />
           ))}
         </div>

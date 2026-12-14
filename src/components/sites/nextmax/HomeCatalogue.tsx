@@ -44,13 +44,13 @@ export function HomeCatalogue({
           <h2 id="find-title">Explore movies and web series</h2>
           <HomeSearchBox />
           <div className="home-discovery-links">
-            <Link href="/movies" className="home-discovery-link">
+            <Link prefetch={false} href="/movies" className="home-discovery-link">
               Browse latest movies
             </Link>
-            <Link href="/shows" className="home-discovery-link">
+            <Link prefetch={false} href="/shows" className="home-discovery-link">
               Browse latest shows
             </Link>
-            <Link href="/calendar" className="home-discovery-link">
+            <Link prefetch={false} href="/calendar" className="home-discovery-link">
               Release calendar
             </Link>
           </div>
@@ -64,7 +64,7 @@ export function HomeCatalogue({
               <div>
                 <h2 id="home-latest-title">Latest additions</h2>
               </div>
-              <Link href="/movies" className="sort-pill">
+              <Link prefetch={false} href="/movies" className="sort-pill">
                 View all latest movies
               </Link>
             </div>

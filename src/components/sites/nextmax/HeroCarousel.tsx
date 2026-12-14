@@ -6,6 +6,7 @@ import type { MediaItem } from '@/types/nextmax';
 import { FavoriteIcon, InfoIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
+import { rankedPosterSources } from '@/lib/rankedPoster';
 import { formatRatingLabel } from './ratingLabel';
 
 export interface HomeHeroSlide {
@@ -118,11 +119,15 @@ function HeroTitle({
 
 export function HeroCarousel({ slides }: HeroCarouselProps) {
   const { isGuestAccount, setAmbientColor, openTitleModal, isLiked, toggleLike } = useProfile();
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [carousel, setCarousel] = useState({ index: 0, loaded: new Set([0]) });
+  const activeIndex = carousel.index;
   const [paused, setPaused] = useState(false);
 
   const safeSlides = Array.isArray(slides) ? slides : [];
   const safeIndex = safeSlides.length > 0 ? Math.min(activeIndex, safeSlides.length - 1) : 0;
+  const selectSlide = (index: number) => {
+    setCarousel((state) => ({ index, loaded: new Set([...state.loaded, index]) }));
+  };
   const currentSlide = safeSlides[safeIndex];
 
   const ambientColor = currentSlide?.item.ambientColor;
@@ -138,15 +143,18 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
 
   useEffect(() => {
     if (safeSlides.length <= 1 || paused) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setActiveIndex((prev) => (prev + 1) % safeSlides.length);
-      }
+      const connection = (navigator as Navigator & { connection?: {
+        saveData?: boolean; effectiveType?: string; downlink?: number;
+      } }).connection;
+      if (document.visibilityState !== 'visible' || motion.matches || connection?.saveData ||
+        /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '') ||
+        (typeof connection?.downlink === 'number' && connection.downlink < 1)) return;
+      setCarousel(({ index, loaded }) => {
+        const next = (index + 1) % safeSlides.length;
+        return { index: next, loaded: new Set([...loaded, next]) };
+      });
     }, 6000);
 
     return () => window.clearInterval(timer);
@@ -173,6 +181,8 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             const { item, upcoming, dateLabel, ratingLabel, detailHref, watchHref } = slide;
             const isHidden = index !== safeIndex;
             const eager = index === 0 || !isHidden;
+            const loadArtwork = carousel.loaded.has(index) || !isHidden;
+            const poster = rankedPosterSources(item.posterPath);
             const runtimeLabel = upcoming ? null : formatRuntime(item.runtime);
             const effectiveRatingLabel = upcoming ? null : (ratingLabel ?? formatRatingLabel(item));
             const liked = isLiked(item.id, item.type);
@@ -186,7 +196,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 aria-hidden={isHidden}
                 data-active={isHidden ? 'false' : 'true'}
               >
-                <MediaImage
+                {loadArtwork && <MediaImage
                   src={item.backdropPath || item.posterPath}
                   alt=""
                   className="hero-backdrop"
@@ -196,7 +206,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   fetchPriority={index === 0 ? 'high' : isHidden ? 'low' : 'auto'}
                   webpSrcSet={slide.backdropWebpSrcSet}
                   sizes={slide.backdropWebpSrcSet ? '100vw' : undefined}
-                />
+                />}
 
                 <div className="home-hero-inner">
                   <Link
@@ -206,7 +216,9 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                     tabIndex={isHidden ? -1 : 0}
                   >
                     <MediaImage
-                      src={item.posterPath}
+                      src={loadArtwork ? poster.src : null}
+                      srcSet={poster.srcSet}
+                      sizes="(max-width: 640px) 44vw, 210px"
                       alt={item.title}
                       label={item.title}
                       width={320}
@@ -222,7 +234,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                     <HeroTitle
                       key={`${slideKey}:${item.logoPath ?? ''}`}
                       title={item.title}
-                      logoPath={item.logoPath}
+                      logoPath={loadArtwork ? item.logoPath : null}
                       logoDimensions={slide.logoDimensions}
                       detailHref={detailHref}
                       isActive={!isHidden}
@@ -304,7 +316,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 className="hero-dot"
                 aria-selected={index === safeIndex}
                 aria-label={`Slide ${index + 1}: ${item.title}`}
-                onClick={() => setActiveIndex(index)}
+                onClick={() => selectSlide(index)}
               />
             ))}
           </div>

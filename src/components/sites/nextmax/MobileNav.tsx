@@ -32,6 +32,7 @@ export function MobileNav() {
           <Link
             key={href}
             href={href}
+            prefetch={false}
             className="bottom-nav-item"
             aria-current={isActive ? 'page' : undefined}
           >
