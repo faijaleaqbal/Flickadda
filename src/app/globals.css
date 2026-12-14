@@ -4592,11 +4592,13 @@ main {
   :is(.sort-pill, .filter-field select, .filter-segment, .filter-clear,
       .page-number, .page-step, .watch-shelf-more, .header-auth-btn,
       .dialog-pill, .profile-menu-trigger, .poster-mylist-btn,
-      .watch-progress-editor input, .search-suggestion-link, .site-brand) {
+      .watch-progress-editor input, .search-suggestion-link, .site-brand,
+      .my-list-remove, .my-list-delete, .watchlist-list-label, .watchlist-delete,
+      .watchlist-create-btn, .search-page-form button) {
     min-height: 44px;
   }
 
-  :is(.page-number, .page-step) {
+  :is(.page-number, .page-step, .my-list-remove, .watchlist-delete, .watchlist-list-label) {
     min-width: 44px;
   }
 

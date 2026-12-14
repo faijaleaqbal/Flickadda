@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useSavedTitle } from './useSavedTitle';
+import { rankedPosterSources } from '@/lib/rankedPoster';
 import { titlePath } from '@/lib/slug';
 import { hasLegacyCatalogueId, legacyCatalogueId } from '@/lib/legacyCatalogue';
 import type { Watchlist, WatchlistItem } from '@/types/nextmax';
@@ -30,11 +31,14 @@ function WatchlistTile({
   const catalogueItem = useSavedTitle(unresolved ? undefined : item.type, id, Boolean(item.posterPath && savedTitle));
   const title = savedTitle || catalogueItem?.title || 'Unavailable title';
   const href = titlePath(item.type, id, savedTitle || catalogueItem?.title || '');
+  const poster = rankedPosterSources(catalogueItem?.posterPath ?? item.posterPath);
   const card = (
     <>
       <div className="poster-media">
         <MediaImage
-          src={catalogueItem?.posterPath ?? item.posterPath}
+          src={poster.src}
+          srcSet={poster.srcSet}
+          sizes="(max-width: 640px) 42vw, 200px"
           alt={title}
           label={title}
           width={200}

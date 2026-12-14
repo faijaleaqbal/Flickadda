@@ -1,6 +1,6 @@
 # Deploy FlickAdda from main
 
-The owner runs the following on the AWS host after merging the production PR. These commands assume Linux, systemd, Caddy, and Node.js 22.13 or later. The example checkout is /srv/flickadda/repo. Replace that path once throughout these instructions if the host uses a different directory. Run the Git and npm commands as the deployment user who owns /srv/flickadda.
+The owner runs the following on the AWS host after merging the production PR. These commands assume Linux, systemd, Caddy, and Node.js 24 or later. The example checkout is /srv/flickadda/repo. Replace that path once throughout these instructions if the host uses a different directory. Run the Git and npm commands as the deployment user who owns /srv/flickadda.
 
 ## Initial host setup
 
