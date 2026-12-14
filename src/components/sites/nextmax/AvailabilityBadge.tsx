@@ -17,7 +17,7 @@ export function AvailabilityBadge({
 }) {
   const upcoming = isUpcomingItem(item);
   const status = item.status?.trim() ?? '';
-  const label = STATUS_ONLY.test(status) ? status : upcoming ? getReleaseLabel(item) : '';
+  const label = upcoming ? getReleaseLabel(item) : STATUS_ONLY.test(status) ? status : '';
 
   if (!label) return null;
 

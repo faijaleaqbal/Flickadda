@@ -108,7 +108,6 @@ export function PosterGridCard({
           height={300}
           ratio="poster"
           loading={loading}
-          showPlaceholder={false}
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
@@ -125,22 +124,6 @@ const SORT_LABELS: Record<ListingSort, string> = {
   popular: 'Popular',
   trending: 'Trending',
   top: 'Top rated',
-};
-
-const SORT_INTROS: Record<ListingSort, string> = {
-  library: 'Browse the full title library, updated daily.',
-  latest: 'Recent additions to the catalogue.',
-  popular: 'Popular titles across the catalogue.',
-  trending: 'Trending titles across the catalogue.',
-  top: 'Top rated titles ranked by weighted rating and vote count.',
-};
-
-const INDEX_INTROS: Record<ListingSort, string> = {
-  library: '',
-  latest: '',
-  popular: 'Ranked titles: ordered by current popularity and vote count.',
-  trending: 'Ranked titles: ordered by the recent trending signal.',
-  top: 'Ranked titles: Bayesian weighted rating, with 3,000+ votes for movies and 1,000+ for shows.',
 };
 
 export function CatalogueGridClient({
@@ -218,7 +201,6 @@ export function CatalogueGridClient({
                 key={opt.value}
                 href={buildSortHref(opt.value)}
                 className="sort-pill"
-                data-active={isActive ? 'true' : undefined}
                 aria-current={isActive ? 'page' : undefined}
               >
                 {opt.label}
@@ -229,14 +211,8 @@ export function CatalogueGridClient({
       </div>
 
       <p className="page-intro">
-        <strong>{SORT_LABELS[activeSort]}</strong> —{' '}
-        {indexBacked && activeSort === 'trending' && rankedBasis === 'delta'
-          ? 'Ranked titles: ordered by the daily change in popularity.'
-          : indexBacked
-            ? INDEX_INTROS[activeSort]
-            : !providerView && (activeSort === 'library' || activeSort === 'latest')
-              ? meta.intro
-              : SORT_INTROS[activeSort]}
+        <strong>{filters.release === 'upcoming' ? 'Upcoming' : SORT_LABELS[activeSort]}</strong>
+        {activeSort === 'trending' && rankedBasis === 'delta' && ' · Daily change in popularity'}
       </p>
 
       {languageDiscovery && languageDiscovery.length > 0 && (
@@ -249,10 +225,10 @@ export function CatalogueGridClient({
             {languageDiscovery.map((entry) => (
               <Link
                 key={entry.code}
-                href={`/movies?sort=popular&language=${entry.code}`}
+                href={buildCatalogueHref(meta.basePath, { ...filters, language: entry.code }, 1, 1, { sort: activeSort })}
                 className="sort-pill"
               >
-                {entry.label} <span>{entry.count}</span>
+                {entry.label}
               </Link>
             ))}
           </div>
@@ -264,13 +240,6 @@ export function CatalogueGridClient({
         filters={filters}
         options={options}
         resultCount={paged.totalItems ?? paged.items.length}
-        scopeLabel={
-          indexBacked
-            ? `Ranked titles · ${(paged.totalItems ?? 0).toLocaleString('en-US')} ${
-                paged.totalItems === 1 ? 'title' : 'titles'
-              }`
-            : undefined
-        }
         runtimeBuckets={category === 'tv' ? TV_RUNTIME_BUCKETS : undefined}
         preserve={activeSort !== defaultSort ? { sort: activeSort } : {}}
       />

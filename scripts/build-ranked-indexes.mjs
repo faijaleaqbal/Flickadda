@@ -14,10 +14,12 @@
 // TMDB_API_KEY is read from the environment. It is never logged, written to the
 // cache or included in error messages.
 
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { isLowQualityShow } from '../src/lib/showGenres.ts';
 import { ALL_MEDIA_ITEMS } from '../src/data/catalog.ts';
 
 const args = process.argv.slice(2);
@@ -62,7 +64,7 @@ const PRIOR_RATING = 7.0;
 const PRIOR_VOTES = { movie: 3000, tv: 1500 };
 const SNAPSHOT_DATE = new Date().toISOString().slice(0, 10);
 const DISCOVERY_LANGUAGES = ['hi', 'ta', 'te', 'ml', 'kn', 'bn', 'mr', 'pa', 'ko', 'ja', 'es', 'fr'];
-const LATEST_WINDOW_MONTHS = 18;
+const LATEST_WINDOW_MONTHS = 24;
 const LATEST_MIN_VOTES = 20;
 const LATEST_MIN_RATING = 5;
 
@@ -211,6 +213,15 @@ async function loadCardsFromIndex(dir) {
           feedRank: 0,
         });
       });
+    }
+  }
+  if (hasFlag('--backfill-library')) {
+    for (const type of ['movie', 'tv']) {
+      const file = path.resolve('src/data', `library-${type}.json.gz`);
+      for (const card of JSON.parse(gunzipSync(await readFile(file)).toString())) {
+        const key = recordKey(type, card.id);
+        if (!byKey.has(key)) byKey.set(key, { ...card, backfill: true });
+      }
     }
   }
   return [...byKey.values()];
@@ -427,14 +438,9 @@ function popularityScore(record) {
   return record.popularity * Math.log10(10 + record.voteCount);
 }
 
-const EXCLUDED_SHOW_GENRES = new Set(['talk', 'news', 'soap']);
 const TOP_RATED_MIN_VOTES = { movie: 3000, tv: 1000 };
 // Hard floor on the rating so the 2.5-6.0 tail can never appear.
 const TOP_RATED_FLOOR = 7.0;
-
-function isLowQualityShow(record) {
-  return record.type === 'tv' && record.genres.some((genre) => EXCLUDED_SHOW_GENRES.has(genre.toLowerCase()));
-}
 
 function weightedRating(record) {
   const m = PRIOR_VOTES[record.type] ?? 500;
@@ -508,18 +514,18 @@ function toCard(record, rankScore) {
 }
 
 function ranked(records, sort, snapshot) {
-  // Talk, news and soap shows are excluded from every ranked show list, so the
-  // homepage rails and the Popular/Trending pages cannot be headed by daytime
-  // TV. They stay searchable and remain in the full library.
-  const pool = sort === 'latest' ? records : records.filter((record) => !isLowQualityShow(record));
+  const pool = sort === 'popular' || sort === 'trending'
+    ? records.filter((record) => !isLowQualityShow(record))
+    : records;
 
   let eligible;
   if (sort === 'top-rated') {
-    eligible = pool.filter(topRatedEligible);
+    eligible = pool.filter((record) => topRatedEligible(record) &&
+      !(record.type === 'tv' && record.genres.some((genre) => ['Talk', 'News', 'Soap'].includes(genre))));
   } else if (sort === 'latest') {
     eligible = pool.filter(latestEligible);
   } else {
-    eligible = pool;
+    eligible = pool.filter((record) => record.voteCount >= 25);
   }
 
   let scored;
@@ -531,7 +537,9 @@ function ranked(records, sort, snapshot) {
   } else if (sort === 'latest') {
     scored = eligible.map((record) => ({
       record,
-      score: record.releaseDate ? Date.parse(record.releaseDate) : Number.NEGATIVE_INFINITY,
+      // Penalize thin vote histories by up to four months.
+      score: Date.parse(record.releaseDate) - 120 * 86_400_000 *
+        Math.max(0, 1 - record.voteCount / (record.type === 'movie' ? 100 : 50)),
     }));
   } else {
     const previous = snapshot.previous;
@@ -555,6 +563,10 @@ function ranked(records, sort, snapshot) {
   }
 
   scored.sort((a, b) => {
+    // Historical exports only fill gaps after current discovery results.
+    if (sort !== 'top-rated' && sort !== 'latest' && Boolean(a.record.backfill) !== Boolean(b.record.backfill)) {
+      return a.record.backfill ? 1 : -1;
+    }
     if (b.score !== a.score) return b.score - a.score;
     if (sort === 'top-rated') {
       if (b.record.voteCount !== a.record.voteCount) return b.record.voteCount - a.record.voteCount;
@@ -608,12 +620,15 @@ async function main() {
   await mkdir(path.dirname(CACHE_PATH), { recursive: true });
   const stream = createWriteStream(CACHE_PATH, { flags: 'a' });
 
+  const curatedKeys = new Set(ALL_MEDIA_ITEMS.map((item) => recordKey(item.type, item.id)));
   const records = [];
+  const library = { movie: [], tv: [] };
   const metrics = new Map();
   const rejected = new Map();
   let fetched = 0;
   let cacheHits = 0;
   let failed = 0;
+  let missing = 0;
   let cursor = 0;
 
   const worker = async () => {
@@ -630,12 +645,12 @@ async function main() {
 
       let record = null;
       const cached = cache.get(key);
-      if (cached?.ok && cached.data && cached.ts >= Date.parse(SNAPSHOT_DATE)) {
+      if (cached?.ok && cached.data && cached.ts >= Date.parse(SNAPSHOT_DATE) && !curatedKeys.has(key)) {
         cacheHits += 1;
         record = cached.data;
       } else if (cached?.status === 404 && typeof cached.ts === 'number' && Date.now() - cached.ts < 7 * 86_400_000) {
         cacheHits += 1;
-        failed += 1;
+        missing += 1;
         continue;
       } else {
         const { status, data } = await tmdbFetch(`/${type}/${id}`);
@@ -649,12 +664,14 @@ async function main() {
           }
           stream.write(JSON.stringify({ k: key, ok: true, ts: Date.now(), data: record }) + '\n');
         } else {
-          failed += 1;
+          if (status === 404) missing += 1;
+          else failed += 1;
           stream.write(JSON.stringify({ k: key, ok: false, ts: Date.now(), status }) + '\n');
           continue;
         }
       }
 
+      if (FULL_SCAN && !record.adult && record.title) library[type].push(toCard(record, 0));
       metrics.set(key, { rating: record.rating, voteCount: record.voteCount });
       const reasons = gateReasons(record);
       if (reasons.length) {
@@ -709,6 +726,9 @@ async function main() {
     console.log(`${type}: ${byType[type].length} after gate, ${pool.length} after show exclusions, ${votes.length} meet Top Rated votes, ${recent.length} in Latest window`);
     for (const sort of ['popular', 'top-rated', 'trending', 'latest']) {
       const { items, basis } = ranked(byType[type], sort, snapshot);
+      const duplicates = items.length - new Set(items.map((card) => recordKey(card.type, card.id))).size;
+      console.log(`${sort}-${type} duplicates: ${duplicates}`);
+      if (duplicates) throw new Error('Duplicate ranked IDs. Indexes unchanged.');
       const payload = {
         version: 1,
         sort,
@@ -728,7 +748,7 @@ async function main() {
   }
 
   console.log(
-    `Fetched ${fetched} | cache hits ${cacheHits} | failed ${failed} | eligible ${records.length}`
+    `Fetched ${fetched} | cache hits ${cacheHits} | missing ${missing} | failed ${failed} | eligible ${records.length}`
   );
   console.log(
     `Rejected: ${[...rejected.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' | ') || 'none'}`
@@ -741,8 +761,8 @@ async function main() {
   );
 
   const targets = {
-    movie: { popular: 2000, trending: 2000, 'top-rated': 500, latest: 250 },
-    tv: { popular: 1000, trending: 1000, 'top-rated': 300, latest: 250 },
+    movie: { popular: 5000, trending: 5000, 'top-rated': 1050, latest: 1319 },
+    tv: { popular: 4563, trending: 4563, 'top-rated': 487, latest: 514 },
   };
   const misses = [];
   for (const [name, { total, sort, type }] of lists) {
@@ -756,6 +776,12 @@ async function main() {
     await writeJson(path.join(OUT_DIR, `${name}.json`), payload);
   }
 
+  if (FULL_SCAN && !LIMIT && !FROM_INDEX && !failed) {
+    for (const type of ['movie', 'tv']) {
+      await writeFile(path.join(OUT_DIR, '..', `library-${type}.json.gz`), gzipSync(JSON.stringify(library[type])));
+    }
+  }
+
   // Record today's popularity so the next run can emit a real delta.
   const snapshotDay = {};
   for (const type of ['movie', 'tv']) {
@@ -767,13 +793,12 @@ async function main() {
   snapshots.updatedAt = generatedAt;
   snapshots.days = Object.fromEntries(keep.map((day) => [day, snapshots.days[day]]));
   await mkdir(path.dirname(SNAPSHOT_PATH), { recursive: true });
-  await writeJson(SNAPSHOT_PATH, snapshots);
+  if (!FROM_INDEX) await writeJson(SNAPSHOT_PATH, snapshots);
 
   // Curated records are always candidates, so their TMDB metrics are on hand
   // even when the gate rejected the card. Persisting them lets detail pages and
   // search show the same vote count the ranked lists do.
   if (metrics.size > 0) {
-    const curatedKeys = new Set(ALL_MEDIA_ITEMS.map((item) => recordKey(item.type, item.id)));
     const curatedMetrics = {};
     for (const key of [...curatedKeys].sort()) {
       const value = metrics.get(key);

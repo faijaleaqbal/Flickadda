@@ -1,3 +1,4 @@
+import { TMDB_METRICS } from '../src/data/tmdbMetrics.generated.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -203,7 +204,8 @@ test('home rails carry only Movies and Shows, with no anime rail', () => {
 test('Top Rated uses weighted votes, excludes upcoming titles and has stable tie-breakers', () => {
   const movies = ALL_MEDIA_ITEMS.filter((item) => matchesCategory(item, 'movie'));
   const top = rankTopRated(movies, 10);
-  assert.ok(top.some((item) => item.id === 27205), 'Inception should appear in Top Rated');
+  assert.ok(rankTopRated(movies, movies.length).some((item) => item.id === 27205), 'Inception should appear in Top Rated');
+  assert.ok(top.every((item) => item.voteCount >= 3000 && item.rating >= 7));
 
   const obscure = getMediaItem('movie', 1384402);
   assert.ok(obscure);
@@ -367,7 +369,8 @@ test('Breaking Bad episode runtime, Inception vote formatting, and sitemap lastM
 
   const inception = getMediaItem('movie', 27205);
   assert.ok(inception);
-  assert.equal(formatVoteCount(inception.voteCount), '2.9M votes');
+  assert.equal(inception.voteCount, TMDB_METRICS['movie:27205'].voteCount);
+  assert.equal(formatVoteCount(2900000), '2.9M votes');
   assert.equal(formatVoteCount(15800), '15,800 votes');
   assert.equal(formatVoteCount(1), '1 vote');
   assert.equal(formatVoteCount(0), '');

@@ -23,10 +23,18 @@ export function slugForTitle(type: MediaType, id: number, title: string): string
   return `${id}${slug ? `-${slug}` : ''}`;
 }
 
+// Evolution has its own catalogue entry. The provider carries it as Criminal Minds seasons 16+.
+export const EVOLUTION_ID = 90004057;
+
 export function watchPath(
   item: { type: MediaType; id: number; title?: string; year?: number },
   episode?: { season: number | string; episode: number | string },
 ): string {
+  if (item.type === 'tv' && item.id === EVOLUTION_ID) {
+    return watchPath({ type: 'tv', id: 4057 }, {
+      season: Math.max(16, Number(episode?.season ?? 16)), episode: episode?.episode ?? 1,
+    });
+  }
   const params = new URLSearchParams();
   if (episode) {
     params.set('season', String(episode.season));

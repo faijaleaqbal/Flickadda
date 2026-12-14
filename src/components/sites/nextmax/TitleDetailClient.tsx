@@ -51,7 +51,7 @@ function resolveCastHeadshot(member: CastEntry): string | null {
 function RecommendationRail({ items }: { items: RecommendationItem[] }) {
   return (
     <div className="rec-rail">
-      {items.map((rec) => (
+      {items.map((rec, index) => (
         <Link
           key={`${rec.type}-${rec.id}`}
           href={titlePath(rec.type, rec.id, rec.title)}
@@ -59,6 +59,7 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
         >
           <MediaImage
             src={rec.posterPath}
+            loading={index < 6 ? 'eager' : 'lazy'}
             alt={rec.title}
             label={rec.title}
             width={118}
@@ -228,7 +229,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 {!unreleased && detail.certification && (
                   <b className="home-hero-cert">{detail.certification}</b>
                 )}
-                {detail.year > 0 && <span>{detail.year}</span>}
+                {upcoming && releaseDate ? <span>{releaseDate}</span> : detail.year > 0 && <span>{detail.year}</span>}
                 {runtimeLabel && <span>{runtimeLabel}</span>}
                 <span>{mediaKindLabel}</span>
                 {detail.originalLanguage && (

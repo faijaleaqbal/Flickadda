@@ -1,3 +1,5 @@
+import { libraryCard } from './rankedIndexes.server';
+import { EVOLUTION_ID } from './slug';
 import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -532,6 +534,12 @@ function applyCinemetaMetadata(
 export const resolveTitleDetail = cache(async (type: MediaType, id: number, includeSynopsis = true) => {
   if (!Number.isSafeInteger(id) || id < 1 || id > 100_000_000) return null;
   const local = getTitleDetail(type, id);
+  if (local && type === 'tv' && id === EVOLUTION_ID) {
+    const series = await fetchInfo('tv', 4057);
+    const original = normalizeLiveMovieDetail(series, 4057, 'tv');
+    const seasons = original?.seasons.filter((season) => season.seasonNumber >= 16) ?? [];
+    return { ...local, seasons, sourceUnavailable: !seasons.length };
+  }
   const result = await detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
     const row = await fetchInfo(type, id);
     const live = normalizeLiveMovieDetail(row, id, type);
@@ -559,7 +567,13 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     return withCanonicalDisplayMetadata(detail);
   });
   const fallback = result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
-  return fallback ? withTmdbVotes(fallback) : null;
+  if (!fallback) return null;
+  return withTmdbVotes({
+    ...fallback,
+    recommendations: fallback.recommendations.map((item) => ({
+      ...item, posterPath: libraryCard(item.type, item.id)?.posterPath || item.posterPath,
+    })),
+  });
 });
 
 export async function searchProviderTitles(type: MediaType, query: string): Promise<MediaItem[]> {

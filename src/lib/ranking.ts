@@ -39,12 +39,7 @@ export function isTopRatedEligible(
   if (isUpcomingItem(item, today)) return false;
   if (item.rating === null || item.rating <= 0) return false;
   const votes = item.voteCount ?? 0;
-  if (votes < minimumVotes(item)) {
-    // Older titles with a real rating but an unavailable vote count still belong
-    // in the ranking; they sort below vote-qualified titles.
-    const currentYear = Number((today ?? new Date().toISOString()).slice(0, 4));
-    if (!(votes === 0 && item.year > 0 && item.year < currentYear)) return false;
-  }
+  if (votes < minimumVotes(item)) return false;
   return weightedRating(item) >= TOP_RATED_FLOOR;
 }
 
@@ -78,6 +73,7 @@ export function compareTopRated(a: MediaItem, b: MediaItem): number {
 export function rankTopRated(items: MediaItem[], limit?: number, today?: string): MediaItem[] {
   const resolvedToday = today ?? new Date().toISOString().slice(0, 10);
   const ranked = items
+    .filter((item) => !(item.originalLanguage === 'ja' && item.genres.includes('Animation')))
     .filter((item) => isTopRatedEligible(item, resolvedToday))
     .sort(compareTopRated);
   return typeof limit === 'number' ? ranked.slice(0, limit) : ranked;

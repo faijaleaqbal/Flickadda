@@ -68,6 +68,7 @@ export function dedupeHomeShelves(
       isCataloguePublished(item) &&
       (isUpcomingItem(item) || latestMetadataGaps(item).length === 0) &&
       !isLowQualityShow(item) &&
+      !(item.originalLanguage === 'ja' && item.genres.includes('Animation')) &&
       shelfMatches(section.id, item);
 
     const items: MediaItem[] = [];

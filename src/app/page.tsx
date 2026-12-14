@@ -1,3 +1,4 @@
+import { withTmdbVotesAll } from '@/lib/tmdbVotes.server';
 import type { HomeHeroSlide } from '@/components/sites/nextmax/HeroCarousel';
 import { HomeCatalogue } from '@/components/sites/nextmax/HomeCatalogue';
 import { formatRatingLabel } from '@/components/sites/nextmax/ratingLabel';
@@ -27,7 +28,7 @@ function curatedLatest(heroKeys: ReadonlySet<string>, today: string): MediaItem[
   const seen = new Set(heroKeys);
   const items: MediaItem[] = [];
   for (const raw of getCataloguePool({ category: 'movie', sort: 'latest' })) {
-    if (!isCataloguePublished(raw)) continue;
+    if (!isCataloguePublished(raw) || (raw.originalLanguage === 'ja' && raw.genres.includes('Animation'))) continue;
     if (!isUpcomingItem(raw, today) && latestMetadataGaps(raw).length > 0) continue;
     const key = titleKey(raw);
     if (seen.has(key)) continue;
@@ -40,9 +41,12 @@ function curatedLatest(heroKeys: ReadonlySet<string>, today: string): MediaItem[
 
 export default async function HomePage() {
   const today = new Date().toISOString().slice(0, 10);
+  const heroes = await withTmdbVotesAll(HERO_SLIDES
+    .map((slide) => getMediaItem(slide.type, slide.id))
+    .filter((item): item is MediaItem => Boolean(item)));
   const slides = HERO_SLIDES.flatMap<HomeHeroSlide>((slide) => {
-    const raw = getMediaItem(slide.type, slide.id);
-    if (!raw) return [];
+    const raw = heroes.find((item) => item.type === slide.type && item.id === slide.id);
+    if (!raw || (raw.originalLanguage === 'ja' && raw.genres.includes('Animation'))) return [];
     const item = withCanonicalDisplayMetadata(raw, today);
     return [{
       item,
@@ -63,7 +67,7 @@ export default async function HomePage() {
   // the six titles shown here are the first six the page lists.
   const latestIndex = await loadRankedIndex('movie', 'latest');
   const latestFromIndex = (latestIndex?.items ?? [])
-    .filter((card) => !heroKeys.has(titleKey(card)))
+    .filter((card) => !(card.language === 'ja' && card.genres.includes('Animation')))
     .slice(0, 6)
     .map((card) => withCanonicalDisplayMetadata(resolveRankedCard(card), today));
   const latestItems: MediaItem[] =
@@ -74,7 +78,7 @@ export default async function HomePage() {
 
   // Ranked indexes back the rails. Before the first index build (or in a
   // deployment without them) the curated shelves remain the honest fallback.
-  const rankedHome = await buildRankedHomeRails(reservedKeys);
+  const rankedHome = await buildRankedHomeRails();
   const shelves = rankedHome.shelves.length > 0
     ? rankedHome.shelves
     : buildHomeShelves({ reservedKeys }).map((section) => ({

@@ -2,6 +2,7 @@ import type { MediaItem } from '../types/nextmax';
 import { TMDB_IDENTITIES } from '../data/tmdbIdentities.generated';
 import { matchesCategory, type CatalogueFilter } from './classification';
 import {
+  collectFilterOptions,
   isCataloguePublished,
   matchesFilters,
   type CatalogueFilterState,
@@ -12,15 +13,7 @@ import { splitQueryYear } from './searchQuery';
 // The live-action Mexican series, not the animated adaptation or similarly named shows.
 const EXACT_TITLE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'tv:47': ['el chavo', 'el chavo del 8', 'el chavo del ocho', 'chavo del 8', 'chavo del ocho'],
-  // TMDB merged "Criminal Minds: Evolution" into Criminal Minds (2005), which is
-  // why seasons 16+ live under this single record. The exact name has to resolve
-  // to it, otherwise the title exists but cannot be found. Bare "evolution" is
-  // deliberately not an alias: it outranked every other show called Evolution.
-  'tv:4057': [
-    'criminal minds',
-    'criminal minds evolution',
-    'criminal minds: evolution',
-  ],
+
 };
 
 export interface SearchOptions {
@@ -38,6 +31,7 @@ export interface SearchOptions {
 }
 
 export interface SearchResult {
+  facets?: ReturnType<typeof collectFilterOptions>;
   items: MediaItem[];
   total: number;
   query: string;
@@ -318,6 +312,7 @@ export function searchCatalogue(
   const suggestions = suggestionSource.slice(0, options.limit ?? 8).map(({ item }) => item.title);
 
   return {
+    facets: collectFilterOptions(chosen.map(({ item }) => item)),
     items: resultItems,
     total,
     query: trimmed,

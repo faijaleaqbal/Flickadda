@@ -15,6 +15,7 @@ import {
 } from '@/lib/catalogueFilters';
 import { countryLabel } from '@/lib/countries';
 import {
+  libraryIndex,
   loadRankedIndex,
   paginateRankedIndex,
   resolveRankedCard,
@@ -126,8 +127,7 @@ async function clampedListingPage(
   const sort = rawSort === 'top-rated' ? 'top' : rawSort;
   const activeSort = SORTS_BY_CATEGORY[kind].find((option) => option.value === sort)?.value ?? 'latest';
   const rankedSort = RANKED_SORT_BY_LISTING[activeSort];
-  if (!rankedSort) return page;
-  const index = await loadRankedIndex(kind, rankedSort);
+  const index = rankedSort ? await loadRankedIndex(kind, rankedSort) : libraryIndex(kind);
   if (!index) return page;
   const filters = parseFilters(query as Parameters<typeof parseFilters>[0]);
   return paginateRankedIndex(index, filters, page, PAGE_SIZE).page;
@@ -167,7 +167,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const activeSort = sorts.find(({ value }) => value === sort)?.value ?? defaultSort;
 
   const rankedSort = RANKED_SORT_BY_LISTING[activeSort] ?? null;
-  const activeIndex = rankedSort ? await loadRankedIndex(kind, rankedSort) : null;
+  const activeIndex = rankedSort ? await loadRankedIndex(kind, rankedSort) : libraryIndex(kind);
 
   const totalPages = getCataloguePage({ category: kind }).totalPages;
   const supportsProviderLibrary = kind === 'movie' || kind === 'tv';
@@ -228,7 +228,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
       totalPages: view.totalPages,
       totalItems: view.totalItems,
     };
-    options = rankedFilterOptions(activeIndex.facets);
+    options = rankedFilterOptions(view.facets);
     indexBacked = true;
     rankedBasis = activeIndex.basis;
   } else {
@@ -261,10 +261,10 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
 
   let languageDiscovery;
   if (kind === 'movie') {
-    if (activeIndex) {
+    if (activeIndex && filters.release !== 'upcoming') {
       // Counts come from the index the page is listing.
       languageDiscovery = indianLanguageDiscovery(activeIndex.facets);
-    } else if (!providerView) {
+    } else if (!providerView && !activeIndex) {
       const publishedMoviePool = filterItems(
         getCataloguePool({ category: 'movie', sort: catalogueSort }),
         EMPTY_FILTERS
