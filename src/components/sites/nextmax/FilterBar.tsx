@@ -141,25 +141,24 @@ export function FilterBar({
             ? facetKey(facet, choice.value) === facetKey(facet, value)
             : choice.value === value)?.value ?? value;
           return (
-          <label key={select.key} className="filter-field">
-            <span>{select.label}</span>
-            <select
-              value={selected}
-              disabled={disabled}
-              onChange={(event) => update(select.key, event.target.value)}
-            >
-              <option value="">All {select.label.toLowerCase()}</option>
-              {selected && !choices.some((choice) => choice.value === selected) && (
-                <option value={selected}>{key === 'language' ? languageLabel(selected) : key === 'country' ? formatCountryOptionLabel(selected) : selected}</option>
-              )}
-              {choices.map((choice) => (
-                <option key={choice.value} value={choice.value}>
-                  {choice.label}
-                </option>
-                );
-        })}
-            </select>
-          </label>
+            <label key={select.key} className="filter-field">
+              <span>{select.label}</span>
+              <select
+                value={selected}
+                disabled={disabled}
+                onChange={(event) => update(select.key, event.target.value)}
+              >
+                <option value="">All {select.label.toLowerCase()}</option>
+                {selected && !choices.some((choice) => choice.value === selected) && (
+                  <option value={selected}>{key === 'language' ? languageLabel(selected) : key === 'country' ? formatCountryOptionLabel(selected) : selected}</option>
+                )}
+                {choices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           );
         })}
 
@@ -179,8 +178,7 @@ export function FilterBar({
               >
                 {option.label}
               </button>
-              );
-        })}
+            ))}
           </div>
         </div>
 
