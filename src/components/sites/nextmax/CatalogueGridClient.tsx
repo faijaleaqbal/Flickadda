@@ -20,7 +20,7 @@ import { FilterBar } from './FilterBar';
 import { MediaImage } from './MediaImage';
 import { Pagination } from './Pagination';
 import { TitleCardLink } from './TitleCardLink';
-import { formatRatingLabel } from './ratingLabel';
+import { cardRatingLabel, formatRatingLabel } from './ratingLabel';
 
 export type CatalogueCategory = 'movie' | 'tv';
 
@@ -86,7 +86,7 @@ export function PosterGridCard({
   const subParts = [
     badge,
     getCardDateLabel(item),
-    ratingLabel,
+    cardRatingLabel(item),
     showWeighted && ratingLabel ? `Weighted ${weightedRating(item).toFixed(1)}` : null,
   ].filter(Boolean);
 

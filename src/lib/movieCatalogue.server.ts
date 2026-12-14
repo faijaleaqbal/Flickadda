@@ -1,4 +1,3 @@
-import { libraryCard } from './rankedIndexes.server';
 import { EVOLUTION_ID } from './slug';
 import { cache } from 'react';
 import { readFile } from 'node:fs/promises';
@@ -32,7 +31,7 @@ import {
   parseRuntimeMinutes,
 } from './metadataSanitize';
 import { BoundedTtlCache } from './serverCache';
-import { withTmdbVotes } from './tmdbVotes.server';
+import { withTmdbVotes, withTmdbVotesAll } from './tmdbVotes.server';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
 
 const origin = 'https://vidsrc.sh';
@@ -570,9 +569,10 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
   if (!fallback) return null;
   return withTmdbVotes({
     ...fallback,
-    recommendations: fallback.recommendations.map((item) => ({
-      ...item, posterPath: libraryCard(item.type, item.id)?.posterPath || item.posterPath,
-    })),
+    recommendations: await withTmdbVotesAll(fallback.recommendations),
+    collection: fallback.collection
+      ? { ...fallback.collection, items: await withTmdbVotesAll(fallback.collection.items) }
+      : fallback.collection,
   });
 });
 

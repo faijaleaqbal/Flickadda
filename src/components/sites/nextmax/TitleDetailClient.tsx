@@ -17,7 +17,7 @@ import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
-import { formatRatingLabel } from './ratingLabel';
+import { cardRatingLabel, formatRatingLabel } from './ratingLabel';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
@@ -66,6 +66,8 @@ function RecommendationRail({ items }: { items: RecommendationItem[] }) {
             height={177}
           />
           <span>{rec.title}</span>
+          <AvailabilityBadge item={rec} />
+          <small>{cardRatingLabel(rec)}</small>
         </Link>
       ))}
     </div>

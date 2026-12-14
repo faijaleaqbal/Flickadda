@@ -47,7 +47,9 @@ export interface CastMember {
   profilePath: string | null;
 }
 
-export interface RecommendationItem {
+export type CardRating = Pick<MediaItem, 'rating' | 'voteCount' | 'releaseDate' | 'status'>;
+
+export interface RecommendationItem extends CardRating {
   id: number;
   type: MediaType;
   title: string;
@@ -55,7 +57,6 @@ export interface RecommendationItem {
   posterPath: string | null;
   backdropPath: string | null;
   year: number;
-  rating: number | null;
   originalLanguage: string;
 }
 
