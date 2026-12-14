@@ -7,7 +7,8 @@ export const RANKED_MINIMUM = {
 } as const;
 
 export function rankedDirectory() {
-  return resolve(process.env.RANKED_INDEX_DIR?.trim() || 'src/data/ranked');
+  const override = process.env.RANKED_INDEX_DIR?.trim();
+  return override ? resolve(/*turbopackIgnore: true*/ override) : join(process.cwd(), 'src', 'data', 'ranked');
 }
 
 let cached: { fingerprint: string; report: ReturnType<typeof validate> } | undefined;
@@ -55,7 +56,7 @@ function validate(directory: string) {
 
 export function inspectRankedDirectory(directory = rankedDirectory()) {
   try {
-    const resolved = realpathSync(directory);
+    const resolved = realpathSync(/*turbopackIgnore: true*/ directory);
     const files = Object.keys(RANKED_MINIMUM).map((key) => statSync(join(resolved, key + '.json')));
     const fingerprint = resolved + files.map(({ mtimeMs, size, ino }) => `:${mtimeMs}:${size}:${ino}`).join('');
     if (cached?.fingerprint === fingerprint) return cached.report;

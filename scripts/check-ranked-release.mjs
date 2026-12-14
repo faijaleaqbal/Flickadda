@@ -1,6 +1,7 @@
+import { resolve } from 'node:path';
 import { inspectRankedDirectory, rankedDirectory } from '../src/lib/rankedRelease.ts';
 
-const bundled = 'src/data/ranked';
+const bundled = resolve('src/data/ranked');
 const directories = process.argv[2] ? [process.argv[2]] : new Set([bundled, rankedDirectory()]);
 for (const directory of directories) {
   const report = inspectRankedDirectory(directory);

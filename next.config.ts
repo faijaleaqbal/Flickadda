@@ -60,12 +60,9 @@ const nextConfig: NextConfig = {
     ];
   },
   outputFileTracingIncludes: {
-    '/*': ['./src/data/library-*.json.gz'],
-    '/': ['./src/data/ranked/*.json'],
-    '/movies': ['./src/data/provider-index/movie.txt', './src/data/ranked/*.json'],
-    '/shows': ['./src/data/provider-index/tv.txt', './src/data/ranked/*.json'],
-    '/api/list': ['./src/data/ranked/*.json'],
-    '/health': ['./src/data/ranked/*.json'],
+    '/*': ['./src/data/library-*.json.gz', './src/data/ranked/*.json'],
+    '/movies': ['./src/data/provider-index/movie.txt'],
+    '/shows': ['./src/data/provider-index/tv.txt'],
   },
   async headers() {
     return [
