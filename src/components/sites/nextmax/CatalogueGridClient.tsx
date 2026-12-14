@@ -227,8 +227,9 @@ export function CatalogueGridClient({
                 key={entry.code}
                 href={buildCatalogueHref(meta.basePath, { ...filters, language: entry.code }, 1, 1, { sort: activeSort })}
                 className="sort-pill"
+                aria-current={filters.language === entry.code ? 'true' : undefined}
               >
-                {entry.label}
+                {entry.label} <span>{entry.count.toLocaleString('en-US')}</span>
               </Link>
             ))}
           </div>
