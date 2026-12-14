@@ -1,7 +1,7 @@
 import { EVOLUTION_ID } from './slug';
 import type { MediaItem } from '../types/nextmax';
 import { isUpcomingItem } from './titleAvailability';
-import { countryForItem, countryLabel, normalizeCountryCode } from './countries';
+import { countryForItem, countryLabel } from './countries';
 import { isPublicGenre } from './genres';
 import { isCleanEnglishOverview, isValidProviderPoster } from './metadataSanitize';
 
@@ -277,6 +277,34 @@ export function languageLabel(code: string): string {
   return LANGUAGE_LABELS[code.toLowerCase()] ?? languageNames.of(code) ?? code.toUpperCase();
 }
 
+export function facetKey(field: 'genre' | 'language' | 'country', value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const label = field === 'language' ? languageLabel(trimmed) : field === 'country' ? countryLabel(trimmed) : trimmed;
+  return label.normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function tallyFacet<T>(items: readonly T[], field: 'genre' | 'language' | 'country',
+  getValues: (item: T) => readonly string[]) {
+  const counts = new Map<string, { value: string; count: number }>();
+  const keys = new Map<string, string>();
+  for (const item of items) {
+    const seen = new Set<string>();
+    for (const raw of getValues(item)) {
+      const value = raw.trim();
+      if (!value) continue;
+      const key = keys.get(value) ?? facetKey(field, value);
+      keys.set(value, key);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const found = counts.get(key);
+      if (found) found.count++;
+      else counts.set(key, { value, count: 1 });
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
+
 export function decadeLabel(decade: string): string {
   const normalized = normalizeDecade(decade);
   return /^\d{4}$/.test(normalized) ? `${normalized}s` : decade;
@@ -288,8 +316,8 @@ export function matchesFilters(
   today?: string
 ): boolean {
   if (filters.genre) {
-    const genre = filters.genre.toLowerCase();
-    if (!item.genres.some((entry) => entry.toLowerCase() === genre)) return false;
+    const genre = facetKey('genre', filters.genre);
+    if (!item.genres.some((entry) => facetKey('genre', entry) === genre)) return false;
   }
 
   if (filters.decade) {
@@ -299,13 +327,13 @@ export function matchesFilters(
   }
 
   if (filters.language) {
-    if ((item.originalLanguage || '').toLowerCase() !== filters.language.toLowerCase()) {
+    if (facetKey('language', item.originalLanguage || '') !== facetKey('language', filters.language)) {
       return false;
     }
   }
 
   if (filters.country) {
-    if ((countryForItem(item) || '').toUpperCase() !== normalizeCountryCode(filters.country)) {
+    if (facetKey('country', countryForItem(item) || '') !== facetKey('country', filters.country)) {
       return false;
     }
   }
@@ -389,27 +417,20 @@ export interface FilterOptions {
 }
 
 export function collectFilterOptions(items: MediaItem[]): FilterOptions {
-  const genres = new Set<string>();
   const decades = new Set<string>();
-  const languages = new Set<string>();
-  const countryCountMap = new Map<string, number>();
-
   const published = items.filter(isCataloguePublished);
   for (const item of published) {
-    item.genres.filter(isPublicGenre).forEach((genre) => genres.add(genre));
     if (hasCatalogueYear(item.year)) decades.add(String(Math.floor(item.year / 10) * 10));
-    if (item.originalLanguage) languages.add(item.originalLanguage.toLowerCase());
-    const country = countryForItem(item);
-    if (country) {
-      countryCountMap.set(country, (countryCountMap.get(country) ?? 0) + 1);
-    }
   }
+  const genres = tallyFacet(published, 'genre', (item) => item.genres.filter(isPublicGenre));
+  const languages = tallyFacet(published, 'language', (item) => [item.originalLanguage?.toLowerCase() || '']);
+  const countries = tallyFacet(published, 'country', (item) => [countryForItem(item) || '']);
   // The historical ladder is always offered, even when a decade has no titles
   // yet: an empty decade is honest, a missing option looks like a broken filter.
   for (const decade of CATALOGUE_DECADES) decades.add(decade);
 
-  const countryOptions: CountryOption[] = [...countryCountMap.entries()]
-    .map(([code, count]) => ({ code, label: countryLabel(code), count }))
+  const countryOptions: CountryOption[] = countries
+    .map(({ value: code, count }) => ({ code, label: countryLabel(code), count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
   const countryCounts: Record<string, number> = {};
@@ -418,9 +439,9 @@ export function collectFilterOptions(items: MediaItem[]): FilterOptions {
   }
 
   return {
-    genres: [...genres].sort((a, b) => a.localeCompare(b)),
+    genres: genres.map(({ value }) => value).sort((a, b) => a.localeCompare(b)),
     decades: [...decades].sort((a, b) => Number(b) - Number(a)),
-    languages: [...languages].sort(
+    languages: languages.map(({ value }) => value).sort(
       (a, b) => languageLabel(a).localeCompare(languageLabel(b))
     ),
     countries: countryOptions.map((option) => option.code),

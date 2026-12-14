@@ -64,3 +64,16 @@ test('ranked pools stay unique, vote-qualified and in rail order', async () => {
     }
   }
 });
+
+test('facets merge alternate codes, count each title once and use filtered results', async () => {
+  const { facetKey, tallyFacet } = await import('../src/lib/catalogueFilters.ts');
+  const { loadRankedIndex, paginateRankedIndex, EMPTY_RANKED_FILTERS } = await import('../src/lib/rankedIndexes.server.ts');
+  assert.deepEqual(tallyFacet([['Drama', 'drama'], [' Drama ']], 'genre', (values) => values), [{ value: 'Drama', count: 2 }]);
+  assert.equal(tallyFacet(['GB', 'UK', 'GB'], 'country', (value) => [value])[0].count, 3);
+  const view = paginateRankedIndex(await loadRankedIndex('movie', 'popular'), { ...EMPTY_RANKED_FILTERS, language: 'hi' }, 1);
+  assert.equal(view.facets.languages.length, 1);
+  assert.equal(view.facets.languages[0].count, view.totalItems);
+  for (const [field, values] of [['genre', view.facets.genres], ['language', view.facets.languages], ['country', view.facets.countries]]) {
+    assert.equal(new Set(values.map(({ value }) => facetKey(field, value))).size, values.length);
+  }
+});
