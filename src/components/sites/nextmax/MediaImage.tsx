@@ -13,6 +13,7 @@ type MediaImageProps = {
   loading?: 'lazy' | 'eager';
   fetchPriority?: 'high' | 'low' | 'auto';
   webpSrcSet?: string;
+  lazyStrategy?: 'native' | 'observer';
   /** Responsive candidates for the <img> itself (JPEG/PNG posters). */
   srcSet?: string;
   sizes?: string;
@@ -114,6 +115,7 @@ function MediaImageContent({
   loading = 'lazy',
   fetchPriority = loading === 'eager' ? 'high' : undefined,
   webpSrcSet,
+  lazyStrategy = 'observer',
   srcSet,
   sizes,
   label,
@@ -123,7 +125,7 @@ function MediaImageContent({
   const [failed, setFailed] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
-  const defer = ratio === 'poster' && loading === 'lazy';
+  const defer = lazyStrategy === 'observer' && ratio === 'poster' && loading === 'lazy';
   useEffect(() => {
     if (!defer || nearViewport || !frame.current) return;
     const observer = new IntersectionObserver(([entry]) => {

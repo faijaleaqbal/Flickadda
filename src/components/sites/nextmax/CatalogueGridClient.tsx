@@ -74,11 +74,13 @@ export function PosterGridCard({
   badgeLabel,
   showWeighted = false,
   loading = 'lazy',
+  lazyStrategy = 'native',
 }: {
   item: MediaItem;
   badgeLabel?: string;
   showWeighted?: boolean;
   loading?: 'lazy' | 'eager';
+  lazyStrategy?: 'native' | 'observer';
 }) {
   const badge = getBadgeLabel(item, badgeLabel);
   const ratingLabel = formatRatingLabel(item);
@@ -108,6 +110,7 @@ export function PosterGridCard({
           height={300}
           ratio="poster"
           loading={loading}
+          lazyStrategy={lazyStrategy}
         />
         <span className="poster-badge">{badge}</span>
         <AvailabilityBadge item={item} className="availability-badge-card" />
