@@ -4638,3 +4638,89 @@ main {
     background: rgba(255, 255, 255, 0.92);
   }
 }
+
+/* Mobile rendering & scroll performance: eliminate expensive GPU blur layers,
+   heavy shadows, and offscreen rail layout work on phones. */
+.watch-shelf:not(.watch-shelf-first) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+
+.media-frame-poster {
+  contain: layout style;
+}
+
+@media (max-width: 780px) {
+  .site-header,
+  .bottom-nav,
+  .hero-more-info,
+  .hero-controls,
+  .poster-badge,
+  .availability-badge,
+  .home-search-panel,
+  .profile-menu,
+  .auth-gate-card,
+  .title-dialog,
+  .filter-bar,
+  .rail-arrow {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .site-header,
+  .bottom-nav {
+    background: rgba(8, 10, 16, 0.96);
+  }
+
+  .poster-badge,
+  .availability-badge-card {
+    background: rgba(6, 7, 12, 0.88);
+  }
+
+  .home-hero-poster,
+  .watch-poster,
+  .poster,
+  .hero-play,
+  .title-dialog,
+  .auth-gate-card {
+    box-shadow: none;
+  }
+
+  .home-hero-logo {
+    filter: none;
+  }
+
+  .poster-preview {
+    display: none;
+  }
+
+  .media-shimmer {
+    animation: none;
+  }
+
+  .watch-poster,
+  .poster,
+  .home-hero-poster {
+    transition: transform 0.18s var(--ease);
+  }
+
+  .watch-rail {
+    scroll-behavior: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rail-arrow {
+    display: none;
+  }
+
+  .watch-shelf:not(.watch-shelf-first) {
+    contain-intrinsic-size: auto 300px;
+  }
+
+  .home-help,
+  .site-footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
+  }
+}

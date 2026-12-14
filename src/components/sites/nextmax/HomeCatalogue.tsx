@@ -1,16 +1,11 @@
-'use client';
-
 import Link from 'next/link';
-import {
-  ContinueWatching,
-  HeroCarousel,
-  SiteFooter,
-  SiteHeader,
-  WatchShelf,
-  type HomeHeroSlide,
-} from '@/components/sites/nextmax';
-import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
+import { ContinueWatching } from '@/components/sites/nextmax/ContinueWatching';
+import { HeroCarousel, type HomeHeroSlide } from '@/components/sites/nextmax/HeroCarousel';
 import { HomeSearchBox } from '@/components/sites/nextmax/HomeSearchBox';
+import { PosterGridCard } from '@/components/sites/nextmax/PosterGridCard';
+import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
+import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
+import { StaticWatchShelf } from '@/components/sites/nextmax/StaticWatchShelf';
 import type { MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
@@ -70,14 +65,18 @@ export function HomeCatalogue({
             </div>
             <div className="grid">
               {latestItems.map((item) => (
-                <PosterGridCard key={`${item.type}-${item.id}`} item={item} lazyStrategy="observer" />
+                <PosterGridCard
+                  key={`${item.type}-${item.id}`}
+                  item={item}
+                  loading="lazy"
+                />
               ))}
             </div>
           </section>
         )}
 
         {shelves.map((section, index) => (
-          <WatchShelf
+          <StaticWatchShelf
             key={section.id}
             section={section}
             isFirst={index === 0}

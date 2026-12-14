@@ -144,13 +144,21 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
   useEffect(() => {
     if (safeSlides.length <= 1 || paused) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mobile = window.matchMedia('(max-width: 767px)');
+    const connection = (navigator as Navigator & { connection?: {
+      saveData?: boolean; effectiveType?: string; downlink?: number;
+    } }).connection;
+    const shouldPause = () =>
+      document.visibilityState !== 'visible' ||
+      mobile.matches ||
+      motion.matches ||
+      Boolean(connection?.saveData) ||
+      /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '') ||
+      (typeof connection?.downlink === 'number' && connection.downlink < 1);
+
+    if (shouldPause()) return;
     const timer = window.setInterval(() => {
-      const connection = (navigator as Navigator & { connection?: {
-        saveData?: boolean; effectiveType?: string; downlink?: number;
-      } }).connection;
-      if (document.visibilityState !== 'visible' || motion.matches || connection?.saveData ||
-        /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '') ||
-        (typeof connection?.downlink === 'number' && connection.downlink < 1)) return;
+      if (shouldPause()) return;
       setCarousel(({ index, loaded }) => {
         const next = (index + 1) % safeSlides.length;
         return { index: next, loaded: new Set([...loaded, next]) };
@@ -183,6 +191,10 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             const eager = index === 0 || !isHidden;
             const loadArtwork = carousel.loaded.has(index) || !isHidden;
             const poster = rankedPosterSources(item.posterPath);
+            const mobileBackdrop = slide.backdropWebpSrcSet
+              ?.split(',')
+              .map((s) => s.trim().split(/\s+/)[0])
+              .find((u) => u.includes('-480.webp'));
             const runtimeLabel = upcoming ? null : formatRuntime(item.runtime);
             const effectiveRatingLabel = upcoming ? null : (ratingLabel ?? formatRatingLabel(item));
             const liked = isLiked(item.id, item.type);
@@ -205,7 +217,8 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   loading={eager ? 'eager' : 'lazy'}
                   fetchPriority={index === 0 ? 'high' : isHidden ? 'low' : 'auto'}
                   webpSrcSet={slide.backdropWebpSrcSet}
-                  sizes={slide.backdropWebpSrcSet ? '100vw' : undefined}
+                  mobileWebpSrcSet={mobileBackdrop}
+                  sizes={slide.backdropWebpSrcSet ? '(max-width: 640px) 480px, 100vw' : undefined}
                 />}
 
                 <div className="home-hero-inner">
@@ -218,7 +231,8 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                     <MediaImage
                       src={loadArtwork ? poster.src : null}
                       srcSet={poster.srcSet}
-                      sizes="(max-width: 640px) 44vw, 210px"
+                      mobileSrc={poster.mobileSrc}
+                      sizes="(max-width: 640px) 185px, 210px"
                       alt={item.title}
                       label={item.title}
                       width={320}
