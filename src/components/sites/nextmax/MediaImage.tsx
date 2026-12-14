@@ -128,7 +128,7 @@ function MediaImageContent({
     if (!defer || nearViewport || !frame.current) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) setNearViewport(true);
-    }, { rootMargin: '150px 80px' });
+    }, { rootMargin: '32px 80px' });
     observer.observe(frame.current);
     return () => observer.disconnect();
   }, [defer, nearViewport]);

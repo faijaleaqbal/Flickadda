@@ -9,50 +9,17 @@ import { MobileNav } from "@/components/sites/nextmax/MobileNav";
 import "./globals.css";
 
 const syne = localFont({
-  src: [
-    {
-      path: "../../public/assets/fonts/syne-600-2b81eeca71e9850c-s.p.25jyahqycoolj.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../../public/assets/fonts/syne-700-2b81eeca71e9850c-s.p.25jyahqycoolj.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../../public/assets/fonts/syne-800-2b81eeca71e9850c-s.p.25jyahqycoolj.woff2",
-      weight: "800",
-      style: "normal",
-    },
-  ],
+  src: "../../public/assets/fonts/syne-600-2b81eeca71e9850c-s.p.25jyahqycoolj.woff2",
+  weight: "400 800",
+  style: "normal",
   variable: "--font-display",
   display: "swap",
 });
 
 const encodeSans = localFont({
-  src: [
-    {
-      path: "../../public/assets/fonts/encode-sans-400-4abc2e0177aa349c-s.p.35tukkq20ai18.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../../public/assets/fonts/encode-sans-500-4abc2e0177aa349c-s.p.35tukkq20ai18.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../../public/assets/fonts/encode-sans-600-4abc2e0177aa349c-s.p.35tukkq20ai18.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../../public/assets/fonts/encode-sans-700-4abc2e0177aa349c-s.p.35tukkq20ai18.woff2",
-      weight: "700",
-      style: "normal",
-    },
-  ],
+  src: "../../public/assets/fonts/encode-sans-400-4abc2e0177aa349c-s.p.35tukkq20ai18.woff2",
+  weight: "100 900",
+  style: "normal",
   variable: "--font-body",
   display: "swap",
 });
@@ -62,6 +29,7 @@ const yesevaOne = localFont({
   weight: "400",
   style: "normal",
   variable: "--font-button",
+  preload: false,
   display: "swap",
 });
 

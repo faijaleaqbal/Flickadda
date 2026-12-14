@@ -87,7 +87,7 @@ export const BASE_CATALOG: RawSeedItem[] = [
     status: 'Post Production',
     poster: 'jzPwsojjFStf5lR5Nm07w2hH56G.jpg',
     backdrop: 'rObL4of4eFA8yWaN9pRFo9aOVNi.jpg',
-    logo: 'ggTGX5lMwzoSbm2WmlAFBK0EQdO.png',
+    logo: 'ggTGX5lMwzoSbm2WmlAFBK0EQdO.webp',
     ambientColor: '#354932',
     trailerKey: 'TcMBFSGVi1c',
     shelves: ['trending-movies', 'in-cinemas-now', 'popular-movies'],

@@ -56,6 +56,7 @@ export default async function HomePage() {
       watchHref: slide.watchHref,
       detailHref: titlePath(item.type, item.id, item.title),
       logoDimensions: item.logoPath === slide.logoPath ? slide.logoDimensions : undefined,
+      posterSrcSet: item.posterPath === slide.posterPath ? slide.posterSrcSet : undefined,
       backdropWebpSrcSet:
         item.backdropPath === slide.backdropPath ? slide.backdropWebpSrcSet : undefined,
     }];
