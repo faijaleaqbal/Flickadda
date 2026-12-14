@@ -1,8 +1,12 @@
-import { inspectRankedDirectory } from '../src/lib/rankedRelease.ts';
+import { inspectRankedDirectory, rankedDirectory } from '../src/lib/rankedRelease.ts';
 
-const report = inspectRankedDirectory(process.argv[2] ?? 'src/data/ranked');
-console.log('Ranked indexes:', report.counts);
-if (report.errors.length) {
-  for (const error of report.errors) console.error(error);
-  process.exitCode = 1;
+const bundled = 'src/data/ranked';
+const directories = process.argv[2] ? [process.argv[2]] : new Set([bundled, rankedDirectory()]);
+for (const directory of directories) {
+  const report = inspectRankedDirectory(directory);
+  console.log('Ranked indexes:', report.counts);
+  if (report.errors.length) {
+    for (const error of report.errors) console.error(error);
+    process.exitCode = 1;
+  }
 }

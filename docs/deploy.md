@@ -24,7 +24,7 @@ HOSTNAME=127.0.0.1
 PORT=3000
 ```
 
-Migrate any existing .account-data directory first during a maintenance window. Stop the service before moving the database and its WAL files. Keep a copy until signed-in persistence has passed. Configure Caddy to proxy to 127.0.0.1:3000 with trusted forwarded headers. Keep the application port private.
+Migrate any existing .account-data directory first during a maintenance window. Stop the service before moving the database and its WAL files. Keep a copy until signed-in persistence has passed. Configure Caddy to proxy to 127.0.0.1:3000 and overwrite the client IP header. With a direct Caddy-to-Node connection, set header_up X-Real-IP {remote_host} in the reverse_proxy block and do not expose port 3000 publicly. Keep the application port private.
 
 Run sudoedit /etc/systemd/system/flickadda.service.d/release.conf and add the following. Use the absolute Node binary from command -v node if it differs.
 
@@ -46,7 +46,7 @@ cd /srv/flickadda/repo
 git switch main
 git pull --ff-only origin main
 commit=$(git rev-parse HEAD)
-release="/srv/flickadda/releases/$commit"
+release="/srv/flickadda/releases/$commit-$(date +%s)"
 mkdir -p /srv/flickadda/releases
 git worktree add --detach "$release" "$commit"
 cd "$release"

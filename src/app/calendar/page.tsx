@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { Metadata } from 'next';
+import { publicMetadata } from '@/lib/seo';
 import { ALL_MEDIA_ITEMS } from '@/data/catalog';
 import { MediaImage } from '@/components/sites/nextmax/MediaImage';
 import { SiteFooter, SiteHeader } from '@/components/sites/nextmax';
@@ -8,11 +8,7 @@ import { isUpcomingItem } from '@/lib/titleAvailability';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
 
-export const metadata: Metadata = {
-  title: 'Release calendar',
-  description:
-    'Upcoming films and series in the FlickAdda catalogue, grouped by release month.',
-};
+export const metadata = publicMetadata('/calendar', 'Release calendar | FlickAdda', 'Upcoming films and series in the FlickAdda catalogue, grouped by release month.');
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

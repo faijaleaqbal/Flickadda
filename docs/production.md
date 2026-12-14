@@ -102,7 +102,9 @@ Purchase of flickadda.com or flickadda.in is optional and remains with the owner
 ```caddyfile
 flickadda.com {
     encode zstd gzip
-    reverse_proxy 127.0.0.1:3000
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Real-IP {remote_host}
+    }
 }
 
 www.flickadda.com, flickadda.duckdns.org {
