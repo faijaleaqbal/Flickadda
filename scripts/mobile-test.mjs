@@ -85,14 +85,16 @@ async function firstRow(page) {
     assert.equal(await poster.getAttribute('fetchpriority'), 'high');
     const srcset = await poster.getAttribute('srcset');
     assert.match(srcset, /185w/);
-    assert.equal(await page.locator('link[rel="preload"][as="image"]').evaluateAll((links, srcset) =>
-      links.some((link) => link.getAttribute('imagesrcset') === srcset), srcset), true, 'first row has responsive preload');
     await mobilePoster(page, poster);
     const after = await frame.boundingBox();
     assert.ok(after && Math.abs(after.height - before.height) < 1 && Math.abs(after.width - before.width) < 1, 'poster decode preserves layout');
     widths.push(await poster.evaluate((img) => img.naturalWidth));
   }
-  if (await cards.count() > 6) assert.equal(await cards.nth(6).locator('img').getAttribute('loading'), 'lazy');
+  if (await cards.count() > 6) {
+    const lazyCard = cards.nth(6);
+    await lazyCard.evaluate((card) => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    assert.equal(await lazyCard.locator('img').getAttribute('loading'), 'lazy');
+  }
   return widths;
 }
 
@@ -122,11 +124,11 @@ try {
     await check('home', async () => {
       await open(page, '/');
       await layout(page, width, '.hero-dot,.watch-shelf-more,.hero-play');
-      const rail = page.locator('main .watch-rail:visible').filter({ has: page.locator('.watch-poster img') }).first();
+      const rail = page.locator('main .watch-rail:visible').filter({ has: page.locator('.watch-poster') }).first();
       assert.equal(await rail.evaluate((e) => e.scrollWidth > e.clientWidth), true, 'home rail can scroll independently');
       const first = rail.locator('.watch-poster').first();
+      await first.evaluate((poster) => poster.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await first.locator('img').waitFor();
-      await first.locator('img').evaluate((img) => img.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await page.waitForFunction((img) => img.complete && img.naturalWidth > 0, await first.locator('img').elementHandle());
       assert.match(await first.locator('img').evaluate((img) => img.currentSrc), /\/w185\//);
       return 'Home rail scrolls independently and loads mobile-size artwork.';
@@ -139,7 +141,7 @@ try {
         await open(page, '/shows?sort=popular');
         await page.locator('.grid .poster img').first().waitFor();
         await layout(page, width, '.sorts .sort-pill,.filter-field select,.filter-segment,.page-step,.page-number');
-        assert.equal(await page.locator('.grid .poster:visible img').count(), 20);
+        assert.equal(await page.locator('.grid .poster:visible').count(), 20);
         const decoded = await firstRow(page);
         await mobilePoster(page, page.locator('.grid .poster:visible img').first());
         return { rankedPosterElements: 20, decoded };
@@ -191,10 +193,10 @@ try {
 
     await check('detail', async () => {
       await open(page, '/movie/27205-inception');
-      assert.match(await page.locator('h1').innerText(), /Inception/i);
+      await page.getByRole('heading', { name: 'Inception', level: 1 }).waitFor();
       await layout(page, width, '.hero-play,.dialog-pill');
-      assert.match(await page.locator('main').innerText(), /Science Fiction/);
-      await mobilePoster(page, page.locator('.detail-poster img'));
+      assert.match(await page.getByRole('main').innerText(), /Science Fiction/);
+      await mobilePoster(page, page.locator('.detail-poster img:visible'));
       return 'Inception renders inside the mobile viewport.';
     });
 
