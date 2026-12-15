@@ -1,4 +1,4 @@
-import type { MediaItem, ShelfId, ShelfSection } from '../types/nextmax';
+import type { MediaItem, MediaType, ShelfId, ShelfSection } from '../types/nextmax';
 import { isCataloguePublished, latestMetadataGaps } from './catalogueFilters';
 import { compareTopRated, rankTopRated } from './ranking';
 import { isLowQualityShow } from './showGenres';
@@ -12,15 +12,35 @@ export function titleKey(item: Pick<MediaItem, 'type' | 'id'>): string {
   return `${item.type}:${item.id}`;
 }
 
-const SHOW_SHELVES: ReadonlySet<ShelfId> = new Set<ShelfId>([
-  'trending-shows',
-  'popular-shows',
-  'top-rated-shows',
-  'on-the-air',
-]);
+export const SHELF_MEDIA_TYPE: Record<ShelfId, MediaType> = {
+  'trending-movies': 'movie',
+  'in-cinemas-now': 'movie',
+  'popular-movies': 'movie',
+  'top-10': 'movie',
+  'trending-shows': 'tv',
+  'popular-shows': 'tv',
+  'top-rated-shows': 'tv',
+  'on-the-air': 'tv',
+};
 
-function shelfMatches(shelfId: ShelfId, item: MediaItem): boolean {
-  return item.type === (SHOW_SHELVES.has(shelfId) ? 'tv' : 'movie');
+/** Returns the single allowed MediaType ('movie' or 'tv') for a home shelf ID. */
+export function expectedShelfMediaType(shelfId: ShelfId): MediaType {
+  return SHELF_MEDIA_TYPE[shelfId];
+}
+
+export function shelfMatches(shelfId: ShelfId, item: Pick<MediaItem, 'type'>): boolean {
+  return item.type === expectedShelfMediaType(shelfId);
+}
+
+/** Filters each rail to items matching its expected media type without mutating inputs. */
+export function enforceRailTypePurity(shelves: readonly ShelfSection[]): ShelfSection[] {
+  return shelves
+    .map((section) => {
+      const expectedType = expectedShelfMediaType(section.id);
+      const pureItems = section.items.filter((item) => item.type === expectedType);
+      return { ...section, items: pureItems };
+    })
+    .filter((section) => section.items.length > 0);
 }
 
 function isRankedShelf(section: Pick<ShelfSection, 'id' | 'ranked'>): boolean {

@@ -3150,6 +3150,26 @@ main {
   object-position: center 20%;
 }
 
+/* The colour/initials tile is a background layer inside a frame: it must stay
+   behind the <img> and never take part in layout, otherwise it pushes the
+   poster out of the clipped frame and the card never paints. */
+.media-frame > .media-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  z-index: 0;
+}
+
+.media-frame > picture,
+.media-frame > .media-frame-img {
+  position: relative;
+  z-index: 1;
+}
+
 .media-fallback {
   display: flex;
   flex-direction: column;
@@ -4453,7 +4473,8 @@ main {
 .login-field input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(6, 7, 12, 0.75); color: #fff; font-size: 14px; }
 .login-field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .login-error { margin: 0; font-size: 13px; color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 8px 12px; }
-.login-submit, .login-guest-btn { width: 100%; justify-content: center; }
+.login-submit, .login-guest-btn, .login-google-trigger { width: 100%; justify-content: center; }
+.login-google-trigger { min-height: 44px; border-radius: 10px; }
 .login-guest-btn {
   min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.38);
