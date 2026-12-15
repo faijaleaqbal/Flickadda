@@ -5,14 +5,12 @@ import { buildProgressKey } from '@/lib/profileStorage';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  AUDIO_LANGUAGES,
   BLOCKED_PROVIDER_STREAMS,
   STREAM_PROVIDERS,
   buildAllowedProviderEmbedUrl,
   getAllowedProvidersForTitle,
   getNextAllowedProvider,
   resolveAllowedProvider,
-  type AudioLanguageId,
   type BlockedStreamRule,
   type StreamProviderId,
 } from '@/data/providers';
@@ -130,23 +128,13 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
 }
 
 const PROVIDER_PREFERENCE_KEY = 'flickadda:stream-provider:v1';
-const AUDIO_LANGUAGE_KEY = 'flickadda:audio-language:v1';
 const noopSubscribe = () => () => {};
 
 function readSavedProviderPreference(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem(PROVIDER_PREFERENCE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function readSavedAudioLanguage(): AudioLanguageId | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(AUDIO_LANGUAGE_KEY);
-    return raw === 'hi' || raw === 'en' ? raw : null;
+    const preference = window.localStorage.getItem(PROVIDER_PREFERENCE_KEY);
+    return preference === 'filix' ? null : preference;
   } catch {
     return null;
   }
@@ -160,12 +148,22 @@ function persistProviderPreference(providerId: StreamProviderId): void {
   }
 }
 
-function persistAudioLanguage(audioLang: AudioLanguageId): void {
-  try {
-    window.localStorage.setItem(AUDIO_LANGUAGE_KEY, audioLang);
-  } catch {
-    // Storage disabled — the choice still applies to this page view.
-  }
+export function WatchLookupUnavailable() {
+  return (
+    <div className="watch-page">
+      <SiteHeader />
+      <main className="watch-layout">
+        <div className="watch-unavailable" role="status">
+          <h1>Playback details are temporarily unavailable</h1>
+          <p>The catalogue provider did not respond. Try again to check this title.</p>
+          <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
+            Check again
+          </button>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
 }
 
 export function WatchPlayerClient({
@@ -210,9 +208,7 @@ function WatchSession({
   };
   const allowedProviders = getAllowedProvidersForTitle(streamTarget, blockedRules);
   const savedProvider = useSyncExternalStore(noopSubscribe, readSavedProviderPreference, () => null);
-  const savedAudioLang = useSyncExternalStore(noopSubscribe, readSavedAudioLanguage, () => null);
   const [manualProviderId, setManualProviderId] = useState<StreamProviderId | null>(null);
-  const [manualAudioLang, setManualAudioLang] = useState<AudioLanguageId | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
   const isUpcoming = isUpcomingItem(detail) || inProduction;
@@ -246,11 +242,10 @@ function WatchSession({
     streamTarget,
     blockedRules
   );
-  // A manual choice is remembered across titles; the stored preference is
-  // validated on every load, so a pruned or blocked provider never sticks.
+  // Filix is chosen for this watch session so it stays a backup on other titles.
   function chooseProvider(providerId: StreamProviderId) {
     setManualProviderId(providerId);
-    persistProviderPreference(providerId);
+    if (providerId !== 'filix') persistProviderPreference(providerId);
   }
   function tryAnotherProvider() {
     if (!selectedProvider) return;
@@ -258,14 +253,8 @@ function WatchSession({
     if (next) chooseProvider(next.id);
   }
 
-  const selectedAudioLang: AudioLanguageId = manualAudioLang ?? savedAudioLang ?? 'en';
-  function chooseAudioLang(audioLang: AudioLanguageId) {
-    setManualAudioLang(audioLang);
-    persistAudioLanguage(audioLang);
-  }
-
   const externalEmbedUrl = selectedProvider
-    ? buildAllowedProviderEmbedUrl(selectedProvider, streamTarget, blockedRules, selectedAudioLang)
+    ? buildAllowedProviderEmbedUrl(selectedProvider, streamTarget, blockedRules)
     : null;
   const hasUsableSource = available && Boolean(selectedProvider && externalEmbedUrl);
   const showEpisodes = !isUpcoming && Boolean(currentSeason?.episodes.length);
@@ -330,23 +319,13 @@ function WatchSession({
                 ))}
               </div>
 
-              <label className="watch-audio">
-                Audio preference
-                <select
-                  value={selectedAudioLang}
-                  onChange={(event) => chooseAudioLang(event.currentTarget.value === 'hi' ? 'hi' : 'en')}
-                >
-                  {AUDIO_LANGUAGES.map((lang) => <option key={lang.id} value={lang.id}>{lang.label}</option>)}
-                </select>
-              </label>
-
               {profileReady && selectedProvider.id === 'vidsrc' ? (
                 <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Open VidSrc in a new tab
                 </a>
               ) : profileReady ? (
                 <EmbedPlayer
-                  key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${selectedAudioLang}:${reloadNonce}`}
+                  key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${reloadNonce}`}
                   url={externalEmbedUrl}
                   title={`${detail.title} · ${selectedProvider.label}`}
                   onTryAnother={tryAnotherProvider}
@@ -363,10 +342,10 @@ function WatchSession({
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
                   ? 'VidSrc opens in its own tab for playback.'
-                  : 'Audio preference is sent to the player. Use its audio menu to see which tracks are available.'}
+                  : 'Use the player’s Source or audio menu when available. FlickAdda cannot remember the chosen language across titles.'}
               </p>
               {selectedProvider.id === 'filix' && (
-                <p className="watch-disclosure">If Filix stays on “Connecting” or “Buffering”, use Try another player.</p>
+                <p className="watch-disclosure">Filix is a backup player. If it stays on “Connecting” or “Buffering”, use Try another player.</p>
               )}
             </>
           )}

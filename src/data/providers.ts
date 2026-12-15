@@ -11,7 +11,7 @@ export const STREAM_PROVIDERS = [
   },
   {
     id: 'filix',
-    label: 'Filix',
+    label: 'Filix (backup)',
     host: 'nhdapi.com',
     movieUrlTemplate: 'https://nhdapi.com/movie/{id}?autoPlay=false',
     tvUrlTemplate: 'https://nhdapi.com/tv/{id}/{season}/{episode}?autoPlay=false',
@@ -34,23 +34,6 @@ export interface StreamTarget {
   id: number;
   season?: number;
   episode?: number;
-}
-
-/** Audio language a viewer asked the player for. Persisted across titles. */
-export type AudioLanguageId = 'en' | 'hi';
-
-export const AUDIO_LANGUAGES: ReadonlyArray<{ id: AudioLanguageId; label: string }> = [
-  { id: 'en', label: 'English' },
-  { id: 'hi', label: 'Hindi' },
-];
-
-/**
- * Forward the preference with the embed URL. Available tracks and support for
- * the parameter are controlled by the provider.
- */
-export function appendAudioLanguage(url: string, audioLang: AudioLanguageId): string {
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}lang=${audioLang}`;
 }
 
 export interface BlockedStreamRule {
@@ -159,18 +142,16 @@ export function buildProviderEmbedUrl(
 export function buildAllowedProviderEmbedUrl(
   provider: (typeof STREAM_PROVIDERS)[number],
   target: StreamTarget,
-  rules: readonly BlockedStreamRule[] = BLOCKED_PROVIDER_STREAMS,
-  audioLang?: AudioLanguageId
+  rules: readonly BlockedStreamRule[] = BLOCKED_PROVIDER_STREAMS
 ): string | null {
   if (isProviderStreamBlocked({ ...target, provider: provider.id }, rules)) {
     return null;
   }
-  const url = buildProviderEmbedUrl(
+  return buildProviderEmbedUrl(
     provider,
     target.type,
     target.id,
     target.season ?? 1,
     target.episode ?? 1
   );
-  return audioLang ? appendAudioLanguage(url, audioLang) : url;
 }

@@ -11,8 +11,8 @@ const browser = await chromium.launch(packaged
 const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
 const origin = new URL(base).origin;
 const sandbox = 'allow-scripts allow-same-origin allow-presentation';
-const embedUrl = (provider, type, id, season, episode, lang = 'en') =>
-  buildAllowedProviderEmbedUrl(provider, { type, id, season, episode }, undefined, lang);
+const embedUrl = (provider, type, id, season, episode) =>
+  buildAllowedProviderEmbedUrl(provider, { type, id, season, episode });
 
 async function guest(context) {
   const response = await context.request.post(base + '/api/auth/guest', { headers: { origin, 'x-flickadda-login': '1' } });
@@ -89,7 +89,7 @@ try {
     async function checkAll(type, id, season, episode) {
       const externalAtStart = external.length;
       const buttons = group.getByRole('button');
-      assert.deepEqual(await buttons.allTextContents(), ['Nexus', 'Filix', 'VidSrc']);
+      assert.deepEqual(await buttons.allTextContents(), ['Nexus', 'Filix (backup)', 'VidSrc']);
       for (const provider of [...STREAM_PROVIDERS.filter(({ id }) => id !== DEFAULT_STREAM_PROVIDER.id), DEFAULT_STREAM_PROVIDER]) {
         const button = group.getByRole('button', { name: provider.label, exact: true });
         await button.click();
@@ -145,7 +145,7 @@ try {
     await page.goto(base + '/watch/movie/438631');
     await mock.waitFor();
     assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'VidSrc']);
-    assert.equal(await group.getByRole('button', { name: 'Filix', exact: true }).count(), 0);
+    assert.equal(await group.getByRole('button', { name: 'Filix (backup)', exact: true }).count(), 0);
     assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
     assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'movie', 438631));
     assert.equal(await frame.getAttribute('sandbox'), sandbox);
@@ -170,17 +170,16 @@ try {
     // Same numeric ID (438631) for TV must keep Filix available
     await page.goto(base + '/watch/tv/438631?season=1&episode=1');
     await mock.waitFor();
-    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'Filix', 'VidSrc']);
-    await group.getByRole('button', { name: 'Filix', exact: true }).click();
+    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'Filix (backup)', 'VidSrc']);
+    await group.getByRole('button', { name: 'Filix (backup)', exact: true }).click();
     await mock.waitFor();
     const filix = STREAM_PROVIDERS.find((provider) => provider.id === 'filix');
     assert.equal(await frame.getAttribute('src'), embedUrl(filix, 'tv', 438631, 1, 1));
-    const audioPreference = page.getByRole('combobox', { name: 'Audio preference' });
-    await audioPreference.selectOption('hi');
+    assert.equal(await page.getByRole('combobox', { name: 'Audio preference' }).count(), 0);
     await page.goto(base + '/watch/tv/2734?season=2&episode=1');
     await mock.waitFor();
-    assert.equal(await audioPreference.inputValue(), 'hi');
-    assert.equal(await frame.getAttribute('src'), embedUrl(filix, 'tv', 2734, 2, 1, 'hi'));
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'tv', 2734, 2, 1));
+    assert.equal(await page.getByRole('combobox', { name: 'Audio preference' }).count(), 0);
 
     for (const path of ['/watch/tv/2734?season=999&episode=1', '/watch/tv/2734?season=1&episode=999', '/watch/tv/2734?season=1&season=2', '/watch/movie/99999999']) {
       await page.goto(base + path);
@@ -190,6 +189,31 @@ try {
     assert.equal((await context.request.get(base + '/api/player')).status(), 404);
     assert.deepEqual(pageErrors, []);
     if (width === 390) {
+      const outage = await page.goto(base + '/watch/movie/98765003');
+      assert.equal(outage.status(), 200);
+      await page.getByRole('heading', { name: 'Playback details are temporarily unavailable' }).waitFor();
+      assert.equal(await frame.count(), 0);
+      await page.getByRole('button', { name: 'Check again' }).click();
+      await page.getByRole('heading', { name: 'Recovering Title' }).waitFor();
+      await mock.waitFor();
+
+      await page.goto(base + '/watch/tv/1396?season=5&episode=14');
+      await group.getByRole('button', { name: 'Filix (backup)', exact: true }).click();
+      await mock.waitFor();
+      assert.equal(await frame.getAttribute('src'), embedUrl(filix, 'tv', 1396, 5, 14));
+      await playFixture();
+      await page.getByLabel('Save a resume point (minutes)').fill('12');
+      await page.getByRole('button', { name: 'Save progress' }).click();
+      await page.getByText(/Last saved at 12:00/).waitFor();
+      await page.goto(base + '/my-list');
+      const resume = page.locator('main a[href="/watch/tv/1396?season=5&episode=14"]').first();
+      await resume.click();
+      await page.getByText(/Last saved at 12:00/).waitFor();
+      await group.getByRole('button', { name: 'Filix (backup)', exact: true }).click();
+      await mock.waitFor();
+      assert.equal(await frame.getAttribute('src'), embedUrl(filix, 'tv', 1396, 5, 14));
+      console.log('Transient watch retry and Filix manual resume at 12:00 passed');
+
       const feedRes = await context.request.get(base + '/api/movies/latest?page=1');
       assert.equal(feedRes.status(), 200);
       const feed = await feedRes.json();

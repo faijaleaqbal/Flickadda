@@ -264,8 +264,6 @@ export const resolveWatchTitle = cache(async (type: MediaType, id: number) => {
   const row = await watchInfoCache.getOrLoad(
     memoKey,
     () => requestJson(origin + `/info/${type}/${id}.json`, UPSTREAM_TIMEOUT_MS, true),
-    WATCH_INFO_TTL_MS,
-    NEGATIVE_TTL_MS,
   );
   const live = normalizeLiveMovieDetail(row, id, type);
   if (!live || !consistentProviderItem(live, local)) {
@@ -276,7 +274,8 @@ export const resolveWatchTitle = cache(async (type: MediaType, id: number) => {
     const cached = detailCache.get(`${type}:${id}:1`) ?? detailCache.get(`${type}:${id}:0`);
     const detail = local ?? cached;
     availableWatchTitles.delete(memoKey);
-    return detail ? { detail, available: false } : null;
+    if (detail) return { detail, available: false };
+    return row === null ? { detail: null, available: false } : null;
   }
   const detail = mergeTitle(local, live);
   const available = type === 'movie' || live.seasons.length > 0;

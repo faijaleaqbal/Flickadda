@@ -25,6 +25,7 @@ const byMediaId = new Map([dune, dune2021, duneSameIdTv, migration, suzume, loki
   .map(item => [`${item.type}:${item.tmdb_id}`, item]));
 const byImdb = new Map([dune, migration, suzume, loki, svu]
   .map(item => [`${item.type}:${item.imdb_id}`, item]));
+let watchLookupFailed = false;
 
 globalThis.fetch = (input, init) => {
   const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
@@ -32,6 +33,13 @@ globalThis.fetch = (input, init) => {
     const info = /^\/info\/(movie|tv)\/(\w+)\.json$/.exec(url.pathname);
     if (info) {
       const key = `${info[1]}:${info[2]}`;
+      if (key === 'movie:98765003') {
+        if (!watchLookupFailed) {
+          watchLookupFailed = true;
+          return Promise.resolve(new Response(null, { status: 503 }));
+        }
+        return Promise.resolve(Response.json(movie(98765003, 'Recovering Title', 2025, 'tt98765003')));
+      }
       const item = byMediaId.get(key) ?? byImdb.get(key);
       return Promise.resolve(item ? Response.json(item) : Response.json({ status_code: 404 }, { status: 404 }));
     }
