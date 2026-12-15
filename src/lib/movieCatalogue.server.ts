@@ -31,6 +31,7 @@ import {
   normalizeMediaStatus,
   parseRuntimeMinutes,
 } from './metadataSanitize';
+import { withTmdbCastProfiles } from './castProfiles.server';
 import { BoundedTtlCache } from './serverCache';
 import { withTmdbVotes, withTmdbVotesAll } from './tmdbVotes.server';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
@@ -539,7 +540,7 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     const original = normalizeLiveMovieDetail(series, 4057, 'tv');
     const seasons = original?.seasons.filter((season) => season.seasonNumber >= 16) ?? [];
     // TMDB lists Evolution under Criminal Minds season 16 onward. It has no independent series score.
-    return { ...local, seasons, sourceUnavailable: !seasons.length };
+    return withTmdbCastProfiles({ ...local, seasons, sourceUnavailable: !seasons.length });
   }
   const result = await detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
     const row = await fetchInfo(type, id);
@@ -565,9 +566,11 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
         applyCinemetaMetadata(detail, meta as Record<string, unknown>, type);
       }
     }
-    return withCanonicalDisplayMetadata(detail);
+    return withTmdbCastProfiles(withCanonicalDisplayMetadata(detail));
   });
-  const fallback = result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
+  const fallback = result ?? (local
+    ? await withTmdbCastProfiles(withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }))
+    : null);
   if (!fallback) return null;
   const catalogue = libraryCard(type, id);
   return withTmdbVotes({
