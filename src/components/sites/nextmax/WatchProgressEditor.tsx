@@ -20,7 +20,8 @@ export function WatchProgressEditor({
   runtimeMinutes: number | null;
 }) {
   const { authState, getProgressForTitle, recordProgress } = useProfile();
-  const existing = getProgressForTitle(type, id, season, episode);
+  const progress = getProgressForTitle(type, id, season, episode);
+  const existing = progress?.season === season && progress?.episode === episode ? progress : null;
   const [minutes, setMinutes] = useState(
     existing ? String(Math.floor(existing.positionSeconds / 60)) : ''
   );
@@ -57,7 +58,7 @@ export function WatchProgressEditor({
       }}
     >
       <div className="watch-progress-editor-row">
-        <label htmlFor="watch-position-minutes">Watched minutes</label>
+        <label htmlFor="watch-position-minutes">Save a resume point (minutes)</label>
         <input
           id="watch-position-minutes"
           type="number"
@@ -75,8 +76,9 @@ export function WatchProgressEditor({
         <button type="submit" className="btn btn-ghost">Save progress</button>
       </div>
       <p className="watch-disclosure">
-        External players do not report or restore timestamps. Your manually saved percentage appears in
-        Continue Watching; resume returns to this title{episode ? ' and episode' : ''}.
+        {existing && existing.positionSeconds > 0
+          ? `Last saved at ${Math.floor(existing.positionSeconds / 60)}:${String(Math.floor(existing.positionSeconds % 60)).padStart(2, '0')}. Seek to that time in the player to resume.`
+          : 'Save your position to continue from it later. Seek to the saved time in the player when you return.'}
         {saved ? ' Progress saved.' : ''}
       </p>
     </form>

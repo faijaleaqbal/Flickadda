@@ -15,7 +15,6 @@ import {
   type StreamProviderId,
 } from '@/data/providers';
 import { formatReleaseDate, isUpcomingItem } from '@/lib/titleAvailability';
-import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { titlePath, watchPath } from '@/lib/slug';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import type { TitleDetail } from '@/types/nextmax';
@@ -25,7 +24,7 @@ import { SiteHeader } from './SiteHeader';
 import { WatchProgressEditor } from './WatchProgressEditor';
 
 interface WatchPlayerClientProps {
-  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime'> & {
+  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime' | 'streamQuality'> & {
     seasons: Pick<TitleDetail['seasons'][number], 'seasonNumber' | 'episodes'>[];
   };
   available: boolean;
@@ -47,6 +46,15 @@ function isAllowedProviderUrl(raw: string): boolean {
     return false;
   }
 }
+
+/**
+ * The sandbox intentionally omits `allow-popups`: embedded players inject
+ * pop-under ad scripts (Adsterra and similar) that used to open trading/ad tabs
+ * whenever the player was clicked. Without the flag the browser blocks every
+ * `window.open` from inside the embed, so no new tab can appear except through
+ * the clearly labelled "Open … in a new tab" links below.
+ */
+const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
 
 function EmbedPlayer({ url, title, onTryAnother, onReload }: {
   url: string;
@@ -86,7 +94,7 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
           title={title}
           allow="encrypted-media; fullscreen"
           allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+          sandbox={IFRAME_SANDBOX}
           referrerPolicy="no-referrer"
           onLoad={() => {
             loaded.current = true;
@@ -125,10 +133,37 @@ const noopSubscribe = () => () => {};
 function readSavedProviderPreference(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem(PROVIDER_PREFERENCE_KEY);
+    const preference = window.localStorage.getItem(PROVIDER_PREFERENCE_KEY);
+    return preference === 'filix' ? null : preference;
   } catch {
     return null;
   }
+}
+
+function persistProviderPreference(providerId: StreamProviderId): void {
+  try {
+    window.localStorage.setItem(PROVIDER_PREFERENCE_KEY, providerId);
+  } catch {
+    // Storage disabled — the choice still applies to this page view.
+  }
+}
+
+export function WatchLookupUnavailable() {
+  return (
+    <div className="watch-page">
+      <SiteHeader />
+      <main className="watch-layout">
+        <div className="watch-unavailable" role="status">
+          <h1>Playback details are temporarily unavailable</h1>
+          <p>The catalogue provider did not respond. Try again to check this title.</p>
+          <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
+            Check again
+          </button>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
 }
 
 export function WatchPlayerClient({
@@ -203,24 +238,31 @@ function WatchSession({
   ]);
 
   const selectedProvider = resolveAllowedProvider(
-    manualProviderId ?? initialProvider ?? savedProvider,
+    manualProviderId ?? allowedProviders.find((provider) => provider.id === initialProvider)?.id ?? savedProvider,
     streamTarget,
     blockedRules
   );
+  // Filix is chosen for this watch session so it stays a backup on other titles.
+  function chooseProvider(providerId: StreamProviderId) {
+    setManualProviderId(providerId);
+    if (providerId !== 'filix') persistProviderPreference(providerId);
+  }
   function tryAnotherProvider() {
     if (!selectedProvider) return;
     const next = getNextAllowedProvider(selectedProvider.id, streamTarget, blockedRules);
-    if (next) setManualProviderId(next.id);
+    if (next) chooseProvider(next.id);
   }
 
   const externalEmbedUrl = selectedProvider
     ? buildAllowedProviderEmbedUrl(selectedProvider, streamTarget, blockedRules)
     : null;
   const hasUsableSource = available && Boolean(selectedProvider && externalEmbedUrl);
-  const hasRealEpisodes =
-    detail.type === 'tv' &&
-    !inProduction &&
-    Boolean(currentSeason && Array.isArray(currentSeason.episodes) && hasRealEpisodeMetadata(currentSeason.episodes));
+  const showEpisodes = !isUpcoming && Boolean(currentSeason?.episodes.length);
+
+  const runtimeMinutes =
+    (currentEpisode?.runtime && currentEpisode.runtime > 0
+      ? currentEpisode.runtime
+      : null) ?? detail.runtime;
 
   useEffect(() => {
     setAmbientColor(detail.ambientColor || '#7c3aed');
@@ -255,7 +297,9 @@ function WatchSession({
           ) : !hasUsableSource || !selectedProvider || !externalEmbedUrl ? (
             <div className="watch-unavailable" role="status">
               <p>Source unavailable. A matching source for {detail.title} could not be confirmed right now.</p>
-              <a href="" className="btn btn-ghost">Check again</a>
+              <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
+                Check again
+              </button>
             </div>
           ) : (
             <>
@@ -268,12 +312,13 @@ function WatchSession({
                     aria-label={provider.label}
                     title={provider.host}
                     aria-pressed={selectedProvider.id === provider.id}
-                    onClick={() => setManualProviderId(provider.id)}
+                    onClick={() => chooseProvider(provider.id)}
                   >
                     {provider.label}
                   </button>
                 ))}
               </div>
+
               {profileReady && selectedProvider.id === 'vidsrc' ? (
                 <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Open VidSrc in a new tab
@@ -289,15 +334,18 @@ function WatchSession({
               ) : (
                 <div className="player-frame player-placeholder" aria-label="Loading profile" aria-busy="true" />
               )}
+              {selectedProvider.id === 'vidsrc' && detail.streamQuality ? (
+                <p className="watch-disclosure quality-note">
+                  Provider reports this title in up to {detail.streamQuality}.
+                </p>
+              ) : null}
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
                   ? 'VidSrc opens in its own tab for playback.'
-                  : 'Availability varies by title and provider. External players do not sync your watch position.'}
+                  : 'Use the player’s Source or audio menu when available. FlickAdda cannot remember the chosen language across titles.'}
               </p>
-              {profileReady && selectedProvider.id === 'filix' && (
-                <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
-                  Open {selectedProvider.label} in a new tab
-                </a>
+              {selectedProvider.id === 'filix' && (
+                <p className="watch-disclosure">Filix is a backup player. If it stays on “Connecting” or “Buffering”, use Try another player.</p>
               )}
             </>
           )}
@@ -308,15 +356,11 @@ function WatchSession({
               type={detail.type}
               season={detail.type === 'tv' ? season : undefined}
               episode={detail.type === 'tv' ? episode : undefined}
-              runtimeMinutes={
-                (currentEpisode?.runtime && currentEpisode.runtime > 0
-                  ? currentEpisode.runtime
-                  : null) ?? detail.runtime
-              }
+              runtimeMinutes={runtimeMinutes}
             />
           )}
 
-          {detail.type === 'tv' && hasRealEpisodes && seasons.length > 0 && (
+          {showEpisodes && (
             <nav className="season-tabs" aria-label="Seasons">
               {seasons.map((s) => (
                 <Link
@@ -334,7 +378,7 @@ function WatchSession({
             </nav>
           )}
 
-          {detail.type === 'tv' && hasRealEpisodes && currentSeason && (
+          {showEpisodes && currentSeason && (
             <>
               <h2>Episodes</h2>
               <div className="episode-list">
@@ -354,7 +398,7 @@ function WatchSession({
                     >
                       <div className="episode-row-main">
                         <strong>
-                          {ep.episodeNumber}. {ep.name}
+                          {ep.episodeNumber}. {ep.name || `Episode ${ep.episodeNumber}`}
                         </strong>
                         {(airDateLabel || epRuntime || ep.overview) && (
                           <p>

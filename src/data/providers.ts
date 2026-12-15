@@ -1,5 +1,6 @@
 import type { MediaType, StreamProvider } from '@/types/nextmax';
 
+/** Selectable stream providers in default-preference order. */
 export const STREAM_PROVIDERS = [
   {
     id: 'nexus',
@@ -10,7 +11,7 @@ export const STREAM_PROVIDERS = [
   },
   {
     id: 'filix',
-    label: 'Filix',
+    label: 'Filix (backup)',
     host: 'nhdapi.com',
     movieUrlTemplate: 'https://nhdapi.com/movie/{id}?autoPlay=false',
     tvUrlTemplate: 'https://nhdapi.com/tv/{id}/{season}/{episode}?autoPlay=false',
@@ -22,16 +23,9 @@ export const STREAM_PROVIDERS = [
     movieUrlTemplate: 'https://vidsrc.sh/embed/movie/{id}?autoplay=0',
     tvUrlTemplate: 'https://vidsrc.sh/embed/tv/{id}/{season}/{episode}?autoplay=0',
   },
-  {
-    id: 'videasy',
-    label: 'Videasy',
-    host: 'videasy.xyz',
-    movieUrlTemplate: 'https://videasy.xyz/embed/movie/{id}',
-    tvUrlTemplate: 'https://videasy.xyz/embed/tv/{id}/{season}/{episode}',
-  },
 ] as const satisfies readonly StreamProvider[];
 
-export const DEFAULT_STREAM_PROVIDER = STREAM_PROVIDERS[3];
+export const DEFAULT_STREAM_PROVIDER = STREAM_PROVIDERS[0];
 
 export type StreamProviderId = (typeof STREAM_PROVIDERS)[number]['id'];
 

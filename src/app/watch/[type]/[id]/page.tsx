@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { WatchPlayerClient } from '@/components/sites/nextmax/WatchPlayerClient';
+import { WatchLookupUnavailable, WatchPlayerClient } from '@/components/sites/nextmax/WatchPlayerClient';
 import { sameCatalogueIdentity } from '@/lib/catalogueIdentity';
 import { legacyCatalogueId } from '@/lib/legacyCatalogue';
 import { resolveWatchTitle } from '@/lib/movieCatalogue.server';
@@ -46,6 +46,7 @@ export async function generateMetadata({
   if (expected === null) return { title: 'Player Not Found' };
   const result = await resolveWatchTitle(parsed.type, expected?.id ?? parsed.id);
   if (!result) return { title: 'Player Not Found' };
+  if (!result.detail) return { title: 'Playback temporarily unavailable', robots: { index: false, follow: true } };
   const { detail } = result;
   if (expected && !sameCatalogueIdentity(expected, detail)) return { title: 'Player Not Found' };
 
@@ -70,6 +71,7 @@ export default async function WatchPage({
   if (expected === null) notFound();
   const result = await resolveWatchTitle(parsed.type, expected?.id ?? parsed.id);
   if (!result) notFound();
+  if (!result.detail) return <WatchLookupUnavailable />;
   const { detail, available } = result;
   if (expected && !sameCatalogueIdentity(expected, detail)) notFound();
 
@@ -109,6 +111,7 @@ export default async function WatchPage({
       detail={{
         type: detail.type, id: detail.id, title: detail.title, releaseDate: detail.releaseDate,
         status: detail.status, ambientColor: detail.ambientColor, runtime: detail.runtime,
+        streamQuality: detail.streamQuality,
         seasons: detail.seasons.map(s => ({
           seasonNumber: s.seasonNumber,
           episodes: s.seasonNumber === season ? s.episodes : s.episodes.slice(0, 1),

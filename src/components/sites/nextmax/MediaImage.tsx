@@ -13,7 +13,7 @@ type MediaImageProps = {
   loading?: 'lazy' | 'eager';
   fetchPriority?: 'high' | 'low' | 'auto';
   webpSrcSet?: string;
-  lazyStrategy?: 'near-viewport' | 'observer';
+  lazyStrategy?: 'near-viewport' | 'native';
   /** Responsive candidates for the <img> itself (JPEG/PNG posters). */
   srcSet?: string;
   /** Explicit w185-class mobile source so high-DPR phones don't fetch 342w. */
@@ -91,7 +91,7 @@ function MediaFallback({
           <path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4" />
         </svg>
       )}
-      {(!decorative || label) && (
+      {ratio !== 'poster' && (!decorative || label) && (
         <span className="media-fallback-mark" aria-hidden="true">
           {initials(label || alt)}
         </span>
@@ -114,7 +114,7 @@ function MediaImageContent({
   loading = 'lazy',
   fetchPriority = loading === 'eager' ? 'high' : undefined,
   webpSrcSet,
-  lazyStrategy = 'observer',
+  lazyStrategy = 'native',
   srcSet,
   mobileSrc,
   mobileWebpSrcSet,
@@ -126,7 +126,7 @@ function MediaImageContent({
   const [failed, setFailed] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
-  const defer = ratio === 'poster' && loading === 'lazy';
+  const defer = ratio === 'poster' && loading === 'lazy' && lazyStrategy === 'near-viewport';
   useEffect(() => {
     if (!defer || nearViewport || !frame.current) return;
     const observer = new IntersectionObserver(([entry]) => {
@@ -210,7 +210,7 @@ function MediaImageContent({
       style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
-      {defer && !nearViewport && lazyStrategy === 'near-viewport' && cloneElement(image, {
+      {defer && !nearViewport && cloneElement(image, {
         // Keep the poster element and its fallback URL in the HTML without triggering
         // Chromium's long native lazy-loading lookahead.
         srcSet: TRANSPARENT_POSTER,

@@ -107,7 +107,6 @@ export function SearchClient({
   const queryKey = trimmedQuery
     ? searchQueryKey(trimmedQuery, activeType, filters, page)
     : '';
-  const resultStateKey = queryKey;
 
   const hasMatchingInitial = Boolean(
     initialSearch &&
@@ -115,28 +114,32 @@ export function SearchClient({
       initialSearch.key === queryKey
   );
 
-  const [remote, setRemote] = useState<{ stateKey: string; result: SearchResult } | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const resultStateKey = `${retryCount}:${queryKey}`;
+  const [remote, setRemote] = useState<{ stateKey: string; result: SearchResult | null } | null>(null);
 
   const shouldFetchResults = Boolean(queryKey && !hasMatchingInitial);
 
   useEffect(() => {
-    if (!shouldFetchResults || !queryKey || !resultStateKey) return;
+    if (!shouldFetchResults || !queryKey) return;
     const controller = new AbortController();
     fetch(`/api/search?${queryKey}`, { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) return;
+        if (!response.ok) throw new Error('Search request failed');
         const data: SearchResult = await response.json();
+        if (!Array.isArray(data?.items)) throw new Error('Invalid search response');
         if (!controller.signal.aborted && data && Array.isArray(data.items)) {
           setRemote({ stateKey: resultStateKey, result: data });
         }
       })
       .catch(() => {
-        // Fallback to SSR initial results if available
+        if (!controller.signal.aborted) setRemote({ stateKey: resultStateKey, result: null });
       });
     return () => controller.abort();
   }, [shouldFetchResults, queryKey, resultStateKey]);
 
   const remoteMatch = remote?.stateKey === resultStateKey ? remote.result : null;
+  const searchFailed = shouldFetchResults && remote?.stateKey === resultStateKey && remote.result === null;
   const result = remoteMatch ?? (hasMatchingInitial && initialSearch ? initialSearch.result : EMPTY_RESULT);
 
   const draftTrimmed = draft.trim();
@@ -190,6 +193,7 @@ export function SearchClient({
     const clean = value.trim();
     setFocused(false);
     setSubmittedQuery(clean);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     router.push(buildSearchHref(clean, activeType, filters));
   };
 
@@ -344,6 +348,10 @@ export function SearchClient({
             ))}
           </div>
         </div>
+      ) : searchFailed ? (
+        <EmptyState title="Search could not load" description="Try again to fetch results for this title.">
+          <button type="button" className="sort-pill" onClick={() => setRetryCount((count) => count + 1)}>Try again</button>
+        </EmptyState>
       ) : waitingForResults || !result.items.length ? (
         waitingForResults ? (
           <GridSkeleton cards={8} />

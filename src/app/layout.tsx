@@ -1,5 +1,6 @@
 import { sessionInfo, SESSION, accountValues } from '@/lib/account.server';
 import { AccountBoundary } from '@/components/sites/nextmax/AccountBoundary';
+import { ScrollToTop } from '@/components/sites/nextmax/ScrollToTop';
 import { cookies } from 'next/headers';
 import { SITE_ORIGIN } from '@/lib/seo';
 import type { Metadata, Viewport } from "next";
@@ -63,6 +64,7 @@ export default async function RootLayout({
       className={`${syne.variable} ${encodeSans.variable} ${yesevaOne.variable}`}
     >
       <body>
+        <ScrollToTop />
         {session ? (
           <AccountBoundary
             key={session.account}

@@ -2964,19 +2964,19 @@ export const CAST_BY_TITLE_KEY: Record<string, CastMember[]> = {
     {
       "id": 95075,
       "name": "Mayumi Tanaka",
-      "character": "Luffy Monkey (voice)",
+      "character": "Monkey D. Luffy (voice)",
       "profilePath": "/assets/media/cast/mayumi-tanaka-27bdfc2e5ca1.png"
     },
     {
       "id": 95130,
       "name": "Yuriko Yamaguchi",
-      "character": "Robin Nico (voice)",
+      "character": "Nico Robin (voice)",
       "profilePath": "/assets/media/cast/yuriko-yamaguchi-c906dfdf288a.png"
     },
     {
       "id": 95123,
       "name": "Kazuya Nakai",
-      "character": "Zoro Roronoa (voice)",
+      "character": "Roronoa Zoro (voice)",
       "profilePath": "/assets/media/cast/kazuya-nakai-72615adf8a50.jpg"
     },
     {
@@ -2994,7 +2994,7 @@ export const CAST_BY_TITLE_KEY: Record<string, CastMember[]> = {
     {
       "id": 95128,
       "name": "Ikue Ootani",
-      "character": "Chopper Tony Tony (voice)",
+      "character": "Tony Tony Chopper (voice)",
       "profilePath": "/assets/media/cast/ikue-ootani-e49dc199a8dd.png"
     },
     {

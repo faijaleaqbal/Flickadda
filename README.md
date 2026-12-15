@@ -9,7 +9,7 @@ A streaming catalog and watch interface for movies and TV shows, built with Next
 - **Profiles** — Guest and account profiles with independent watchlists, likes, and playback progress.
 - **Title Details & Search** — Readable detail URLs (`/movie/27205-inception`, `/tv/1396-breaking-bad`), ID-only redirects, fuzzy search with autocomplete and did-you-mean suggestions, and quick-view modals.
 - **Metadata & Discovery** — Weighted Top Rated ranking, deterministic rails, real episode records where available, dynamic `robots.txt` and `sitemap.xml`, canonical/OG metadata, and a configurable contact route.
-- **Multi-Provider Player** — Watch route (`/watch/[type]/[id]`) with four embed providers (`Nexus`, `Filix`, `VidSrc`, `Videasy`), season/episode selection for series, and intro-skip markers (`/api/intros`). No new playback provider is added.
+- **Multi-Provider Player** — Watch route (`/watch/[type]/[id]`) with Nexus as the default, Filix as a backup, and VidSrc as a labelled external link. Series include season and episode selection.
 
 ## Tech Stack
 
@@ -46,18 +46,9 @@ npm run check      # Run lint, typecheck, test, and build
 
 ### Configuration
 
-Copy `.env.example` to `.env.local` to customize contact delivery and display settings:
+Copy `.env.example` to `.env.local` for development. Replace the `CONTACT_EMAIL` placeholder with a monitored mailbox. FlickAdda displays it as a mail link on Contact, Privacy, DMCA, and Terms.
 
-| Variable | Purpose |
-| --- | --- |
-| `CONTACT_EMAIL` | Runtime public contact address shown on `/contact`, `/dmca`, and `/privacy` (defaults to `contact@flickadda.duckdns.org`). |
-| `NEXT_PUBLIC_CONTACT_EMAIL` | Optional fallback for `CONTACT_EMAIL` when `CONTACT_EMAIL` is unset. |
-| `CONTACT_FORM_ENDPOINT` | Optional server-side webhook URL that receives `POST /api/contact` JSON payloads. |
-| `CONTACT_LOG_PATH` | Optional JSONL file path for persisted submissions (defaults to `temp/contact-notices.jsonl`). |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Optional SMTP server settings for email delivery from `POST /api/contact`. |
-| `SMTP_FROM`, `CONTACT_TO_EMAIL` | Optional sender and recipient overrides for SMTP delivery (default to `CONTACT_EMAIL`). |
-
-When `CONTACT_FORM_ENDPOINT` and `SMTP_HOST` are unset, `/contact` and `POST /api/contact` remain active using the built-in handler with local JSONL persistence.
+For production, set `CONTACT_EMAIL` in `/etc/flickadda/app.env` and restart `flickadda.service`. Open the Privacy and DMCA pages to confirm the displayed address, then send a test message and confirm it arrives in the mailbox.
 
 ### Docker
 
