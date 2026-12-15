@@ -134,7 +134,9 @@ export function SiteHeader() {
 
         {authState === 'signed-out' ? (
           <div className="header-auth-actions">
-            <Link href="/login" className="btn btn-ghost header-auth-btn">
+            {/* Full prefetch so tapping "Sign in" paints the form immediately
+                instead of waiting on a dynamic server render. */}
+            <Link href="/login" prefetch className="btn btn-ghost header-auth-btn">
               Sign in
             </Link>
             <button

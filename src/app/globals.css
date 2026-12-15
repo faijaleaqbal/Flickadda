@@ -3150,6 +3150,26 @@ main {
   object-position: center 20%;
 }
 
+/* The colour/initials tile is a background layer inside a frame: it must stay
+   behind the <img> and never take part in layout, otherwise it pushes the
+   poster out of the clipped frame and the card never paints. */
+.media-frame > .media-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  z-index: 0;
+}
+
+.media-frame > picture,
+.media-frame > .media-frame-img {
+  position: relative;
+  z-index: 1;
+}
+
 .media-fallback {
   display: flex;
   flex-direction: column;
@@ -4453,7 +4473,15 @@ main {
 .login-field input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(6, 7, 12, 0.75); color: #fff; font-size: 14px; }
 .login-field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .login-error { margin: 0; font-size: 13px; color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 8px 12px; }
-.login-submit, .login-guest-btn { width: 100%; justify-content: center; }
+.login-submit, .login-guest-btn, .login-google-trigger { width: 100%; justify-content: center; }
+.login-google-trigger {
+  min-height: 44px;
+  border-radius: 10px;
+  /* The G logo steals horizontal room; keep the label on one line. */
+  gap: 8px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
 .login-guest-btn {
   min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.38);
@@ -4636,5 +4664,90 @@ main {
   .hero-dot[aria-selected="true"]::after {
     width: 18px;
     background: rgba(255, 255, 255, 0.92);
+  }
+}
+
+/* Mobile rendering & scroll performance: eliminate expensive GPU blur layers,
+   heavy shadows, and offscreen rail layout work on phones. */
+.watch-shelf:not(.watch-shelf-first) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+
+.media-frame-poster {
+  contain: layout style;
+}
+
+@media (max-width: 780px) {
+  .site-header,
+  .bottom-nav,
+  .hero-more-info,
+  .hero-controls,
+  .poster-badge,
+  .availability-badge,
+  .home-search-panel,
+  .profile-menu,
+  .auth-gate-card,
+  .title-dialog,
+  .filter-bar,
+  .rail-arrow {
+    backdrop-filter: none !important;
+  }
+
+  .site-header,
+  .bottom-nav {
+    background: rgba(8, 10, 16, 0.96);
+  }
+
+  .poster-badge,
+  .availability-badge-card {
+    background: rgba(6, 7, 12, 0.88);
+  }
+
+  .home-hero-poster,
+  .watch-poster,
+  .poster,
+  .hero-play,
+  .title-dialog,
+  .auth-gate-card {
+    box-shadow: none;
+  }
+
+  .home-hero-logo {
+    filter: none;
+  }
+
+  .poster-preview {
+    display: none;
+  }
+
+  .media-shimmer {
+    animation: none;
+  }
+
+  .watch-poster,
+  .poster,
+  .home-hero-poster {
+    transition: transform 0.18s var(--ease);
+  }
+
+  .watch-rail {
+    scroll-behavior: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rail-arrow {
+    display: none;
+  }
+
+  .watch-shelf:not(.watch-shelf-first) {
+    contain-intrinsic-size: auto 300px;
+  }
+
+  .home-help,
+  .site-footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
   }
 }

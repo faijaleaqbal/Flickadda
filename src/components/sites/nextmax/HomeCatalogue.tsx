@@ -1,16 +1,12 @@
-'use client';
-
 import Link from 'next/link';
-import {
-  ContinueWatching,
-  HeroCarousel,
-  SiteFooter,
-  SiteHeader,
-  WatchShelf,
-  type HomeHeroSlide,
-} from '@/components/sites/nextmax';
-import { PosterGridCard } from '@/components/sites/nextmax/CatalogueGridClient';
+import { ContinueWatching } from '@/components/sites/nextmax/ContinueWatching';
+import { HeroCarousel, type HomeHeroSlide } from '@/components/sites/nextmax/HeroCarousel';
 import { HomeSearchBox } from '@/components/sites/nextmax/HomeSearchBox';
+import { PosterGridCard } from '@/components/sites/nextmax/PosterGridCard';
+import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
+import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
+import { StaticWatchShelf } from '@/components/sites/nextmax/StaticWatchShelf';
+import { enforceRailTypePurity } from '@/lib/homeRails';
 import type { MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
@@ -32,6 +28,8 @@ export function HomeCatalogue({
   shelfNotes,
 }: HomeCatalogueProps) {
   const notes: Partial<Record<ShelfId, string>> = { ...SHELF_NOTES, ...shelfNotes };
+  const safeLatestItems = latestItems.filter((item) => item.type === 'movie');
+  const safeShelves = enforceRailTypePurity(shelves);
   return (
     <>
       <SiteHeader />
@@ -58,7 +56,7 @@ export function HomeCatalogue({
 
         <ContinueWatching />
 
-        {latestItems.length > 0 && (
+        {safeLatestItems.length > 0 && (
           <section className="home-latest" aria-labelledby="home-latest-title">
             <div className="home-latest-head">
               <div>
@@ -69,15 +67,19 @@ export function HomeCatalogue({
               </Link>
             </div>
             <div className="grid">
-              {latestItems.map((item) => (
-                <PosterGridCard key={`${item.type}-${item.id}`} item={item} lazyStrategy="observer" />
+              {safeLatestItems.map((item) => (
+                <PosterGridCard
+                  key={`${item.type}-${item.id}`}
+                  item={item}
+                  loading="lazy"
+                />
               ))}
             </div>
           </section>
         )}
 
-        {shelves.map((section, index) => (
-          <WatchShelf
+        {safeShelves.map((section, index) => (
+          <StaticWatchShelf
             key={section.id}
             section={section}
             isFirst={index === 0}

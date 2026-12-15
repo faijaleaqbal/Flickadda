@@ -64,7 +64,11 @@ function isRankedCard(value: unknown): value is RankedCard {
   );
 }
 
-function parseIndex(raw: string): RankedIndex | null {
+function parseIndex(
+  raw: string,
+  expectedType?: MediaType,
+  expectedSort?: RankedSort
+): RankedIndex | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
@@ -73,6 +77,8 @@ function parseIndex(raw: string): RankedIndex | null {
       index.version !== 1 ||
       !RANKED_SORTS.includes(index.sort as RankedSort) ||
       (index.type !== 'movie' && index.type !== 'tv') ||
+      (expectedType !== undefined && index.type !== expectedType) ||
+      (expectedSort !== undefined && index.sort !== expectedSort) ||
       !Array.isArray(index.items) ||
       !index.facets ||
       !isFacetList(index.facets.genres) ||
@@ -82,12 +88,16 @@ function parseIndex(raw: string): RankedIndex | null {
     ) {
       return null;
     }
-    const items = (index.items as unknown[]).filter(isRankedCard).map((card) => {
-      const country = COUNTRY_OVERRIDES_BY_KEY[`${card.type}:${card.id}`];
-      return country && country !== card.country ? { ...card, country } : card;
-    });
+    const indexType = index.type;
+    const items = (index.items as unknown[])
+      .filter((card): card is RankedCard => isRankedCard(card) && card.type === indexType)
+      .map((card) => {
+        const country = COUNTRY_OVERRIDES_BY_KEY[`${card.type}:${card.id}`];
+        return country && country !== card.country ? { ...card, country } : card;
+      });
     return {
       ...(index as RankedIndex),
+      total: items.length,
       items,
       facets: buildFacets(items),
     };
@@ -116,11 +126,15 @@ function readIndex(type: MediaType, sort: RankedSort): RankedIndex | null {
 
   let index: RankedIndex | null = null;
   try {
-    index = parseIndex(readFileSync(file, 'utf8'));
+    index = parseIndex(readFileSync(file, 'utf8'), type, sort);
   } catch {
     index = null;
   }
-  cache.set(key, { index, mtimeMs, loadedAt: now });
+  if (index) {
+    cache.set(key, { index, mtimeMs, loadedAt: now });
+  } else {
+    cache.delete(key);
+  }
   return index;
 }
 
@@ -132,9 +146,14 @@ export function loadRankedIndex(type: MediaType, sort: RankedSort): Promise<Rank
   const key = `${type}:${sort}`;
   const pending = inFlight.get(key);
   if (pending) return pending;
-  const task = Promise.resolve().then(() => readIndex(type, sort));
+  const task = Promise.resolve()
+    .then(() => readIndex(type, sort))
+    .finally(() => {
+      if (inFlight.get(key) === task) {
+        inFlight.delete(key);
+      }
+    });
   inFlight.set(key, task);
-  task.finally(() => inFlight.delete(key));
   return task;
 }
 
@@ -179,7 +198,7 @@ export function rankedCardToMediaItem(card: RankedCard): MediaItem {
  */
 export function resolveRankedCard(card: RankedCard): MediaItem {
   const curated = getMediaItem(card.type, card.id);
-  if (curated && normalizeTitle(curated.title) === normalizeTitle(card.title)) {
+  if (curated && curated.type === card.type && normalizeTitle(curated.title) === normalizeTitle(card.title)) {
     return {
       ...curated,
       releaseDate: card.releaseDate || curated.releaseDate,
@@ -287,12 +306,18 @@ export function libraryIndex(type: MediaType): RankedIndex {
   if (cached) return cached;
   const file = path.join(process.cwd(), 'src', 'data', `library-${type}.json.gz`);
   const items: RankedCard[] = JSON.parse(gunzipSync(readFileSync(file)).toString());
-  const byId = new Map(items.map((card) => {
-    const country = COUNTRY_OVERRIDES_BY_KEY[`${card.type}:${card.id}`];
-    return [card.id, country ? { ...card, country } : card] as const;
-  }));
+  const byId = new Map(
+    items
+      .filter((card) => card.type === type)
+      .map((card) => {
+        const country = COUNTRY_OVERRIDES_BY_KEY[`${card.type}:${card.id}`];
+        return [card.id, country ? { ...card, country } : card] as const;
+      })
+  );
   for (const sort of RANKED_SORTS) {
-    for (const card of readIndex(type, sort)?.items ?? []) byId.set(card.id, card);
+    for (const card of readIndex(type, sort)?.items ?? []) {
+      if (card.type === type) byId.set(card.id, card);
+    }
   }
   for (const item of ALL_MEDIA_ITEMS) {
     if (item.type !== type || byId.has(item.id) || (!isUpcomingItem(item) && (!item.posterPath || !item.releaseDate))) continue;
@@ -339,6 +364,7 @@ export function paginateRankedIndex(
   const upcoming = filters.release === 'upcoming';
   const source = upcoming ? libraryIndex(index.type) : index;
   const filtered = source.items.filter((card) =>
+    card.type === index.type &&
     (!upcoming || index === source || !(card.language === 'ja' && card.genres.includes('Animation'))) &&
     matchesRankedFilters(card, filters)
   );

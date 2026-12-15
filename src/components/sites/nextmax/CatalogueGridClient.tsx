@@ -5,22 +5,18 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { MOVIE_REFRESH_INTERVAL } from '@/lib/liveMovies';
 import type { CatalogueSort, MediaItem } from '@/types/nextmax';
-import { rankedPosterSources } from '@/lib/rankedPoster';
-import { getCardDateLabel } from '@/lib/titleAvailability';
-import { weightedRating } from '@/lib/ranking';
 import {
   TV_RUNTIME_BUCKETS,
   buildCatalogueHref,
   type CatalogueFilterState,
   type FilterOptions,
 } from '@/lib/catalogueFilters';
-import { AvailabilityBadge } from './AvailabilityBadge';
 import { EmptyState } from './EmptyState';
 import { FilterBar } from './FilterBar';
-import { MediaImage } from './MediaImage';
 import { Pagination } from './Pagination';
-import { TitleCardLink } from './TitleCardLink';
-import { cardRatingLabel, formatRatingLabel } from './ratingLabel';
+import { PosterGridCard } from './PosterGridCard';
+
+export { PosterGridCard };
 
 export type CatalogueCategory = 'movie' | 'tv';
 
@@ -64,64 +60,6 @@ const CATEGORY_META: Record<
 const PAGE_SIZE = 20;
 // Cover the first row of the full-width desktop grid as well as the mobile row.
 export const EAGER_GRID_POSTERS = 6;
-
-function getBadgeLabel(item: MediaItem, forcedBadge?: string): string {
-  if (forcedBadge) return forcedBadge;
-  if (item.type === 'tv' && item.id === 111110) return 'LIVE ACTION';
-  return item.type === 'tv' ? 'SERIES' : 'FILM';
-}
-
-export function PosterGridCard({
-  item,
-  badgeLabel,
-  showWeighted = false,
-  loading = 'lazy',
-  lazyStrategy = 'near-viewport',
-}: {
-  item: MediaItem;
-  badgeLabel?: string;
-  showWeighted?: boolean;
-  loading?: 'lazy' | 'eager';
-  lazyStrategy?: 'near-viewport' | 'observer';
-}) {
-  const badge = getBadgeLabel(item, badgeLabel);
-  const ratingLabel = formatRatingLabel(item);
-  const poster = rankedPosterSources(item.posterPath);
-  const subParts = [
-    badge,
-    getCardDateLabel(item),
-    cardRatingLabel(item),
-    showWeighted && ratingLabel ? `Weighted ${weightedRating(item).toFixed(1)}` : null,
-  ].filter(Boolean);
-
-  return (
-    <TitleCardLink
-      item={item}
-      className="poster"
-      style={{ textAlign: 'left' }}
-      title={item.title}
-    >
-      <div className="poster-media">
-        <MediaImage
-          src={poster.src}
-          srcSet={poster.srcSet}
-          sizes="(max-width: 640px) 42vw, 200px"
-          alt={item.title}
-          label={item.title}
-          width={200}
-          height={300}
-          ratio="poster"
-          loading={loading}
-          lazyStrategy={lazyStrategy}
-        />
-        <span className="poster-badge">{badge}</span>
-        <AvailabilityBadge item={item} className="availability-badge-card" />
-      </div>
-      <h2 className="poster-title">{item.title}</h2>
-      <p className="poster-sub">{subParts.join(' · ')}</p>
-    </TitleCardLink>
-  );
-}
 
 const SORT_LABELS: Record<ListingSort, string> = {
   library: 'Full library',

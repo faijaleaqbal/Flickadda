@@ -66,7 +66,8 @@ export function PosterCard({ item, rank, contextLabel, loading = 'lazy' }: Poste
         <MediaImage
           src={poster.src}
           srcSet={poster.srcSet}
-          sizes="(max-width: 640px) 42vw, 210px"
+          mobileSrc={poster.mobileSrc}
+          sizes="(max-width: 640px) 185px, 210px"
           alt={item.title}
           label={item.title}
           width={200}

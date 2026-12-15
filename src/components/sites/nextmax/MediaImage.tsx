@@ -16,6 +16,10 @@ type MediaImageProps = {
   lazyStrategy?: 'near-viewport' | 'observer';
   /** Responsive candidates for the <img> itself (JPEG/PNG posters). */
   srcSet?: string;
+  /** Explicit w185-class mobile source so high-DPR phones don't fetch 342w. */
+  mobileSrc?: string;
+  /** Explicit compressed mobile WebP source (e.g., 480w hero backdrop). */
+  mobileWebpSrcSet?: string;
   sizes?: string;
   /** Shown inside the fallback tile when the artwork is missing or broken. */
   label?: string;
@@ -112,6 +116,8 @@ function MediaImageContent({
   webpSrcSet,
   lazyStrategy = 'observer',
   srcSet,
+  mobileSrc,
+  mobileWebpSrcSet,
   sizes,
   label,
   decorative = false,
@@ -153,20 +159,29 @@ function MediaImageContent({
   if (fetchPriority === 'high') {
     // Start the above-the-fold posters before the browser finishes parsing the
     // grid, so the first row paints without a round trip per card.
-    preload(src, webpSrcSet
-      ? {
-          as: 'image',
-          type: 'image/webp',
-          imageSrcSet: webpSrcSet,
-          imageSizes: sizes,
-          fetchPriority,
-        }
-      : {
-          as: 'image',
-          imageSrcSet: srcSet,
-          imageSizes: srcSet ? sizes : undefined,
-          fetchPriority,
-        });
+    const isMobileNarrow = typeof window !== 'undefined' && window.innerWidth <= 640;
+    if (isMobileNarrow && (mobileWebpSrcSet || mobileSrc)) {
+      preload(mobileWebpSrcSet || mobileSrc!, {
+        as: 'image',
+        type: mobileWebpSrcSet ? 'image/webp' : undefined,
+        fetchPriority,
+      });
+    } else {
+      preload(src, webpSrcSet
+        ? {
+            as: 'image',
+            type: 'image/webp',
+            imageSrcSet: webpSrcSet,
+            imageSizes: sizes,
+            fetchPriority,
+          }
+        : {
+            as: 'image',
+            imageSrcSet: srcSet,
+            imageSizes: srcSet ? sizes : undefined,
+            fetchPriority,
+          });
+    }
   }
 
   const color = ratio === 'poster' ? (posterColors as Record<string, string>)[src.split('/').at(-1) ?? ''] : undefined;
@@ -203,9 +218,17 @@ function MediaImageContent({
         alt: '',
         style: { position: 'absolute', inset: 0 },
       })}
-      {(!defer || nearViewport) && (webpSrcSet ? (
+      {(!defer || nearViewport) && (webpSrcSet || mobileSrc || mobileWebpSrcSet ? (
         <picture>
-          <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />
+          {mobileWebpSrcSet && (
+            <source media="(max-width: 640px)" type="image/webp" srcSet={mobileWebpSrcSet} />
+          )}
+          {mobileSrc && (
+            <source media="(max-width: 640px)" srcSet={mobileSrc} />
+          )}
+          {webpSrcSet && (
+            <source type="image/webp" srcSet={webpSrcSet} sizes={sizes} />
+          )}
           {image}
         </picture>
       ) : image)}

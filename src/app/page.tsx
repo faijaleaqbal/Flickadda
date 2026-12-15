@@ -6,7 +6,7 @@ import { buildHomeShelves, getCataloguePool, getMediaItem } from '@/data/catalog
 import { HERO_SLIDES } from '@/data/heroSlides';
 import { isCataloguePublished, latestMetadataGaps } from '@/lib/catalogueFilters';
 import { buildRankedHomeRails } from '@/lib/homeRankedRails.server';
-import { titleKey } from '@/lib/homeRails';
+import { enforceRailTypePurity, expectedShelfMediaType, titleKey } from '@/lib/homeRails';
 import { loadRankedIndex, resolveRankedCard } from '@/lib/rankedIndexes.server';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
@@ -67,9 +67,10 @@ export default async function HomePage() {
   // the six titles shown here are the first six the page lists.
   const latestIndex = await loadRankedIndex('movie', 'latest');
   const latestFromIndex = (latestIndex?.items ?? [])
-    .filter((card) => !(card.language === 'ja' && card.genres.includes('Animation')))
+    .filter((card) => card.type === 'movie' && !(card.language === 'ja' && card.genres.includes('Animation')))
     .slice(0, 6)
-    .map((card) => withCanonicalDisplayMetadata(resolveRankedCard(card), today));
+    .map((card) => withCanonicalDisplayMetadata(resolveRankedCard(card), today))
+    .filter((item) => item.type === 'movie');
   const latestItems: MediaItem[] =
     latestFromIndex.length > 0 ? latestFromIndex : curatedLatest(heroKeys, today);
 
@@ -79,13 +80,20 @@ export default async function HomePage() {
   // Ranked indexes back the rails. Before the first index build (or in a
   // deployment without them) the curated shelves remain the honest fallback.
   const rankedHome = await buildRankedHomeRails();
-  const shelves = rankedHome.shelves.length > 0
-    ? rankedHome.shelves
-    : buildHomeShelves({ reservedKeys }).map((section) => ({
-        ...section,
-        title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
-        items: section.items.map((item) => withCanonicalDisplayMetadata(item, today)),
-      }));
+  const pureRankedShelves = enforceRailTypePurity(rankedHome.shelves);
+  const hasMovieRail = pureRankedShelves.some(
+    (section) => expectedShelfMediaType(section.id) === 'movie'
+  );
+  const usingRanked = pureRankedShelves.length > 0 && hasMovieRail;
+  const shelves = usingRanked
+    ? pureRankedShelves
+    : enforceRailTypePurity(
+        buildHomeShelves({ reservedKeys }).map((section) => ({
+          ...section,
+          title: section.id === 'in-cinemas-now' ? 'Movie Spotlight' : section.title,
+          items: section.items.map((item) => withCanonicalDisplayMetadata(item, today)),
+        }))
+      );
 
   return (
     <>
@@ -94,7 +102,7 @@ export default async function HomePage() {
         slides={slides}
         latestItems={latestItems}
         shelves={shelves}
-        shelfNotes={rankedHome.shelves.length > 0 ? rankedHome.notes : undefined}
+        shelfNotes={usingRanked ? rankedHome.notes : undefined}
       />
     </>
   );

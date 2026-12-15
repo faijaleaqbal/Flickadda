@@ -101,7 +101,9 @@
 
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: enter .42s ease-out both; }
 .card[data-mode="login"] { --entry-offset: -36px; }
-@keyframes enter { from { opacity: 0; transform: translateY(var(--entry-offset, 36px)); } }
+/* Never start at opacity 0: the server-rendered form must be visible on the
+   very first paint, before hydration or the animation finishes. */
+@keyframes enter { from { transform: translateY(var(--entry-offset, 36px)); } }
 .prompt { margin-bottom: 3px; text-align: center; font-size: 12px; color: var(--ink-soft); }
 .prompt button { cursor: pointer; }
 .control { position: relative; display: block; }
@@ -114,14 +116,34 @@
 .card :focus-visible { outline: 2px solid var(--accent-soft); outline-offset: -2px; }
 
 @media (max-width: 720px) {
-  .card { grid-template-columns: minmax(0, 1fr); width: min(390px, 100%); margin: 0; }
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(390px, 100%);
+    margin: 0;
+    /* Mobile: drop the wide blur shadows (expensive GPU layers on phones). */
+    box-shadow: none;
+  }
   .rail { grid-template: auto / 1fr 1fr 1fr; min-height: 64px; }
   .rail img { width: 36px; }
   .rail button { grid-auto-flow: column; align-items: center; }
   .rail::before { top: auto; bottom: 0; left: 50%; translate: -50% 0; width: 42px; height: 3px; border-radius: 5px; transition-property: left; }
   .card[data-mode="register"] .rail::before { top: auto; left: 83.333%; }
-  .hero { height: 165px; margin: 0 10px; border-radius: 14px; }
-  .panel { padding-inline: clamp(16px, 5vw, 24px); border-radius: 0 0 20px 20px; }
+  .hero {
+    height: 165px;
+    margin: 0 10px;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  .hero::before {
+    inset: 0;
+    background: linear-gradient(180deg, #23103c22, #190d37a8 54%, #0b081a80),
+      url("/assets/brand/login-mountains-sm.webp") center / cover;
+  }
+  .panel {
+    padding: 24px;
+    padding-inline: clamp(16px, 5vw, 24px);
+    border-radius: 0 0 20px 20px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
