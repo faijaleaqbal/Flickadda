@@ -61,13 +61,24 @@ async function profilesFor(type: MediaType, id: number): Promise<Map<string, str
   return creditsCache.getOrLoad(`${type}:${id}`, () => fetchCredits(type, id));
 }
 
+/** Starts the TMDB credits request while the provider/Cinemeta calls are in flight. */
+export function prefetchTmdbCastProfiles(
+  type: MediaType,
+  id: number
+): Promise<Map<string, string> | null> {
+  return profilesFor(type, id);
+}
+
 /**
  * Fills missing cast headshots from TMDB credits. Local artwork always wins, and
  * any TMDB/network failure leaves the existing cast list untouched.
  */
-export async function withTmdbCastProfiles(detail: TitleDetail): Promise<TitleDetail> {
+export async function withTmdbCastProfiles(
+  detail: TitleDetail,
+  prefetched?: Promise<Map<string, string> | null>
+): Promise<TitleDetail> {
   if (!detail.cast.some((member) => !member.profilePath)) return detail;
-  const profiles = await profilesFor(detail.type, detail.id);
+  const profiles = await (prefetched ?? profilesFor(detail.type, detail.id));
   if (!profiles) return detail;
 
   let changed = false;

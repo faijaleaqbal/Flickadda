@@ -31,7 +31,7 @@ import {
   normalizeMediaStatus,
   parseRuntimeMinutes,
 } from './metadataSanitize';
-import { withTmdbCastProfiles } from './castProfiles.server';
+import { prefetchTmdbCastProfiles, withTmdbCastProfiles } from './castProfiles.server';
 import { BoundedTtlCache } from './serverCache';
 import { withTmdbVotes, withTmdbVotesAll } from './tmdbVotes.server';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
@@ -543,6 +543,9 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     return withTmdbCastProfiles({ ...local, seasons, sourceUnavailable: !seasons.length });
   }
   const result = await detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
+    const castProfiles = !local || local.cast.some((member) => !member.profilePath)
+      ? prefetchTmdbCastProfiles(type, id)
+      : undefined;
     const row = await fetchInfo(type, id);
     const live = normalizeLiveMovieDetail(row, id, type);
     if (!live || !row || !consistentProviderItem(live, local)) return null;
@@ -566,7 +569,7 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
         applyCinemetaMetadata(detail, meta as Record<string, unknown>, type);
       }
     }
-    return withTmdbCastProfiles(withCanonicalDisplayMetadata(detail));
+    return withTmdbCastProfiles(withCanonicalDisplayMetadata(detail), castProfiles);
   });
   const fallback = result ?? (local
     ? await withTmdbCastProfiles(withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }))
