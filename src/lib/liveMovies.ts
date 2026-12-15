@@ -150,5 +150,10 @@ export function normalizeLiveMovieDetail(input: unknown, id: number, type: Media
       });
     }
   }
-  return { ...item, cast: [], directors: [], creators: [], recommendations: [], seasons, collection: null };
+  // Honest quality display: the provider's own reported ceiling (e.g. "720p"
+  // for titles that never ship 1080p), not an assumption.
+  const streamQuality = typeof row.quality === 'string' && /^\d{3,4}p$/i.test(row.quality.trim())
+    ? row.quality.trim().toLowerCase()
+    : undefined;
+  return { ...item, cast: [], directors: [], creators: [], recommendations: [], seasons, collection: null, ...(streamQuality ? { streamQuality } : {}) };
 }

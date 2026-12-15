@@ -85,7 +85,6 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     toggleListMembership,
     addWatchlist,
     removeWatchlist,
-    getTitleListCount,
     isLiked,
     toggleLike,
     watchProgress,
@@ -117,7 +116,8 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const rawReleaseStatus = inProduction ? 'In Production' : getReleaseLabel(detail);
   const releaseStatus = detail.type === 'tv' && rawReleaseStatus === 'Released' ? '' : rawReleaseStatus;
   const countryCode = countryForItem(detail);
-  const savedListCount = getTitleListCount(detail.id, detail.type);
+  const primaryList = watchlists[0];
+  const savedToPrimary = primaryList?.items.some((item) => item.id === detail.id && item.type === detail.type) ?? false;
   const liked = isLiked(detail.id, detail.type);
   const categoryHref = detail.type === 'tv' ? '/shows' : '/movies';
   const categoryLabel = detail.type === 'tv' ? 'Shows' : 'Movies';
@@ -137,8 +137,14 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
   const releaseDate = formatDateLabel(detail.releaseDate);
 
   const resumeEntry = Object.values(watchProgress)
-    .filter((entry) => entry.id === detail.id && entry.type === detail.type)
+    .filter((entry) => entry.id === detail.id && entry.type === detail.type && entry.positionSeconds > 0 && entry.progressRatio < 0.98)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const watchHref = watchPath(
+    detail.status === LIVE_MOVIE_STATUS ? detail : { type: detail.type, id: detail.id },
+    detail.type === 'tv' && resumeEntry?.season && resumeEntry.episode
+      ? { season: resumeEntry.season, episode: resumeEntry.episode }
+      : undefined,
+  );
 
   const watchlistPayload = {
     id: detail.id,
@@ -254,10 +260,10 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               {unreleased ? (
                 <span className="dialog-pill">{inProduction ? 'In Production' : 'Upcoming'}</span>
               ) : (
-                <Link href={watchPath(detail.status === LIVE_MOVIE_STATUS ? detail : { type: detail.type, id: detail.id })} className="hero-play">
+                <Link href={watchHref} className="hero-play">
                   <PlayArrowIcon size={20} />
                   <span>
-                    {detail.sourceUnavailable ? 'Check source' : resumeEntry && resumeEntry.progressRatio > 0.01
+                    {detail.sourceUnavailable ? 'Check source' : resumeEntry
                       ? 'Resume'
                       : 'Watch'}
                   </span>
@@ -271,18 +277,24 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 </Link>
               ) : (
                 <>
-                  <div className="watchlist-wrap">
+                  {primaryList && (
                     <button
                       type="button"
                       className="dialog-pill"
-                      aria-expanded={watchlistOpen}
-                      onClick={() => setWatchlistOpen((prev) => !prev)}
+                      aria-pressed={savedToPrimary}
+                      onClick={() => toggleListMembership(primaryList.id, watchlistPayload)}
                     >
-                      <span>
-                        {savedListCount > 0 ? `+ ${savedListCount} · Watchlist` : 'Save for later'}
-                      </span>
+                      {savedToPrimary ? 'Saved' : 'Save for later'}
                     </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    className="dialog-pill"
+                    aria-expanded={watchlistOpen}
+                    onClick={() => setWatchlistOpen((prev) => !prev)}
+                  >
+                    Manage lists
+                  </button>
 
                   <button
                     type="button"

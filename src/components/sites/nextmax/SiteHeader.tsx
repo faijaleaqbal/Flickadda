@@ -110,6 +110,7 @@ export function SiteHeader() {
               alt="FlickAdda"
               width={40}
               height={40}
+              loading="eager"
             />
           </span>
         </Link>

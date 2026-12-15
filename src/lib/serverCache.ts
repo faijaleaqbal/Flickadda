@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 interface CacheEntry<V> {
-  value: V;
+  value: V | null;
   expiresAt: number;
 }
 
@@ -21,6 +21,10 @@ export class BoundedTtlCache<V> {
   }
 
   get(key: string): V | undefined {
+    return this.getCached(key) ?? undefined;
+  }
+
+  private getCached(key: string): V | null | undefined {
     const entry = this.store.get(key);
     if (!entry) return undefined;
     if (entry.expiresAt <= Date.now()) {
@@ -33,7 +37,7 @@ export class BoundedTtlCache<V> {
     return entry.value;
   }
 
-  set(key: string, value: V, ttlMs = this.defaultTtlMs): void {
+  set(key: string, value: V | null, ttlMs = this.defaultTtlMs): void {
     const now = Date.now();
     if (this.store.has(key)) {
       this.store.delete(key);
@@ -43,12 +47,18 @@ export class BoundedTtlCache<V> {
     this.store.set(key, { value, expiresAt: now + ttlMs });
   }
 
+  delete(key: string): void {
+    this.store.delete(key);
+  }
+
   async getOrLoad(
     key: string,
     loader: () => Promise<V | null>,
-    ttlMs = this.defaultTtlMs
+    ttlMs = this.defaultTtlMs,
+    /** How long a failed (null) load is remembered, so an outage does not re-pay its timeout on every request. */
+    negativeTtlMs = 0
   ): Promise<V | null> {
-    const cached = this.get(key);
+    const cached = this.getCached(key);
     if (cached !== undefined) return cached;
 
     const pending = this.inFlight.get(key);
@@ -58,6 +68,8 @@ export class BoundedTtlCache<V> {
       .then((value) => {
         if (value !== null && value !== undefined) {
           this.set(key, value, ttlMs);
+        } else if (negativeTtlMs > 0) {
+          this.set(key, null, negativeTtlMs);
         }
         return value ?? null;
       })

@@ -122,11 +122,11 @@ try {
     await check('home', async () => {
       await open(page, '/');
       await layout(page, width, '.hero-dot,.watch-shelf-more,.hero-play');
-      await page.locator('.watch-shelf').first().scrollIntoViewIfNeeded();
-      const rail = page.locator('.watch-rail').first();
+      const rail = page.locator('main .watch-rail:visible').filter({ has: page.locator('.watch-poster img') }).first();
       assert.equal(await rail.evaluate((e) => e.scrollWidth > e.clientWidth), true, 'home rail can scroll independently');
       const first = rail.locator('.watch-poster').first();
       await first.locator('img').waitFor();
+      await first.locator('img').evaluate((img) => img.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await page.waitForFunction((img) => img.complete && img.naturalWidth > 0, await first.locator('img').elementHandle());
       assert.match(await first.locator('img').evaluate((img) => img.currentSrc), /\/w185\//);
       return 'Home rail scrolls independently and loads mobile-size artwork.';
@@ -137,6 +137,7 @@ try {
       await page.route('https://image.tmdb.org/**', delay);
       try {
         await open(page, '/shows?sort=popular');
+        await page.locator('.grid .poster img').first().waitFor();
         await layout(page, width, '.sorts .sort-pill,.filter-field select,.filter-segment,.page-step,.page-number');
         assert.equal(await page.locator('.grid .poster:visible img').count(), 20);
         const decoded = await firstRow(page);
@@ -204,9 +205,8 @@ try {
       })).status);
       assert.equal(session, 200);
       await open(page, '/movie/27205-inception');
-      await page.getByText('Save for later', { exact: true }).first().tap();
-      await layout(page, width, '.watchlist-list-label,.watchlist-create-btn');
-      await page.locator('.watchlist-list-row input').first().check();
+      await page.getByRole('button', { name: 'Save for later', exact: true }).tap();
+      await page.getByRole('button', { name: 'Saved', pressed: true, exact: true }).waitFor();
       await page.getByRole('navigation', { name: 'Primary mobile' }).getByRole('link', { name: 'My List' }).tap();
       await page.waitForURL('**/my-list');
       await page.getByText('Inception', { exact: true }).first().waitFor();

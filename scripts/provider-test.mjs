@@ -12,7 +12,7 @@ import {
   isProviderStreamBlocked,
   resolveAllowedProvider,
 } from '../src/data/providers.ts';
-import { getMediaItem, searchCatalogue } from '../src/data/catalog.ts';
+import { getMediaItem, getTitleDetail, searchCatalogue } from '../src/data/catalog.ts';
 import { normalizeIdentityTitle } from '../src/lib/catalogueIdentity.ts';
 import { legacyCatalogueId } from '../src/lib/legacyCatalogue.ts';
 import { slugifyTitle, titlePath, watchPath } from '../src/lib/slug.ts';
@@ -21,12 +21,31 @@ const paths = [
   ['nxsha.space', '/embed/movie/969681', '/embed/tv/2734/2/3', { autoplay: 'false' }, { autoplay: 'false' }],
   ['nhdapi.com', '/movie/969681', '/tv/2734/2/3', { autoPlay: 'false' }, { autoPlay: 'false' }],
   ['vidsrc.sh', '/embed/movie/969681', '/embed/tv/2734/2/3', { autoplay: '0' }, { autoplay: '0' }],
-  ['videasy.xyz', '/embed/movie/969681', '/embed/tv/2734/2/3'],
 ];
 
-test('registry contains only the four requested providers and defaults to Videasy', () => {
-  assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc', 'videasy']);
-  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'videasy');
+test('Nexus is the default and replaces a stored preference for Videasy', () => {
+  assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc']);
+  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'nexus');
+  assert.equal(resolveAllowedProvider('videasy', { type: 'movie', id: 157336 })?.id, 'nexus');
+  const url = new URL(buildAllowedProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, { type: 'movie', id: 157336 }, undefined, 'hi'));
+  assert.equal(url.searchParams.get('lang'), 'hi');
+  assert.equal(url.searchParams.get('autoplay'), 'false');
+});
+
+test('catalogue uses the verified trailer and artwork on Avengers: Doomsday', () => {
+  const doomsday = getMediaItem('movie', 1003596);
+  assert.equal(doomsday.trailerKey, 'irVNGjRFZGk');
+  assert.match(doomsday.backdropPath, /avengers-doomsday-official\.webp$/);
+  assert.equal(getMediaItem('movie', 157336).trailerKey, 'zSWdZVtXT7E');
+});
+
+test('the original anime uses East Blue numbering and the correct cast names', () => {
+  const anime = getTitleDetail('tv', 37854);
+  assert.equal(anime.year, 1999);
+  assert.equal(anime.seasons[0].episodes.length, 61);
+  assert.equal(anime.seasons[0].episodes.at(-1).episodeNumber, 61);
+  assert.equal(anime.cast[0].character, 'Monkey D. Luffy (voice)');
+  assert.equal(getTitleDetail('tv', 111110).year, 2023);
 });
 
 test('wrong-stream blocklist blocks only movie:438631 on Filix and supports optional TV season/episode rules', () => {
@@ -38,7 +57,6 @@ test('wrong-stream blocklist blocks only movie:438631 on Filix and supports opti
   // Blocked combination: movie:438631 + filix
   const duneMovie = { type: 'movie', id: 438631 };
   assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'filix' }), true);
-  assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'videasy' }), false);
   assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'nexus' }), false);
   assert.equal(isProviderStreamBlocked({ ...duneMovie, provider: 'vidsrc' }), false);
 
@@ -47,9 +65,9 @@ test('wrong-stream blocklist blocks only movie:438631 on Filix and supports opti
   assert.equal(buildAllowedProviderEmbedUrl(filix, duneMovie), null);
   assert.deepEqual(
     getAllowedProvidersForTitle(duneMovie).map((p) => p.id),
-    ['nexus', 'vidsrc', 'videasy']
+    ['nexus', 'vidsrc']
   );
-  assert.equal(resolveAllowedProvider('filix', duneMovie)?.id, 'videasy');
+  assert.equal(resolveAllowedProvider('filix', duneMovie)?.id, 'nexus');
   assert.equal(getNextAllowedProvider('nexus', duneMovie)?.id, 'vidsrc');
 
   // Other movies keep Filix available
@@ -64,7 +82,7 @@ test('wrong-stream blocklist blocks only movie:438631 on Filix and supports opti
   assert.equal(resolveAllowedProvider('filix', tvSameId)?.id, 'filix');
   assert.deepEqual(
     getAllowedProvidersForTitle(tvSameId).map((p) => p.id),
-    ['nexus', 'filix', 'vidsrc', 'videasy']
+    ['nexus', 'filix', 'vidsrc']
   );
 
   // Optional TV season/episode matching
@@ -102,7 +120,7 @@ for (const [index, [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}]] of 
   });
 }
 
-test('Godzilla Minus Zero opens its own TMDB movie on all four players', async () => {
+test('Godzilla Minus Zero opens its own TMDB movie on all players', () => {
   const item = getMediaItem('movie', 1381071);
   assert.equal(item.title, 'Godzilla Minus Zero');
   assert.notEqual(getMediaItem('movie', 1317288)?.title, item.title);
