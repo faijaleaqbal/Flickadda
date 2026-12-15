@@ -150,7 +150,6 @@ test('known conflicts are rejected while a verified alias survives a temporary p
   t.mock.timers.tick(46_000);
   assert.equal((await resolveWatchTitle('movie', 916224)).available, false);
   response = alias;
-  t.mock.timers.tick(31_000);
   const recovered = await resolveWatchTitle('movie', 916224);
   assert.equal(recovered.available, true);
   assert.equal(recovered.detail.title, 'Suzume');
@@ -158,8 +157,20 @@ test('known conflicts are rejected while a verified alias survives a temporary p
   t.mock.timers.tick(46_000);
   assert.equal((await resolveWatchTitle('movie', 916224)).available, true);
   response = wrong;
-  t.mock.timers.tick(31_000);
   assert.equal((await resolveWatchTitle('movie', 916224)).available, false);
+});
+
+test('an uncached watch lookup can retry a temporary failure immediately', async (t) => {
+  const { resolveWatchTitle } = await import('../src/lib/movieCatalogue.server.ts');
+  const id = 98765003;
+  const row = { status_code: 200, type: 'movie', tmdb_id: id, title: 'Recovering Title', year: 2025 };
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  assert.deepEqual(await resolveWatchTitle('movie', id), { detail: null, available: false });
+  fetch.mock.mockImplementation(async () => Response.json(row));
+  const recovered = await resolveWatchTitle('movie', id);
+  assert.equal(recovered.detail.title, row.title);
+  assert.equal(recovered.available, true);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('provider search reconciles Cinemeta and VidSrc and can recover after a failed lookup', async (t) => {

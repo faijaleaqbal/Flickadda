@@ -5,6 +5,7 @@ import { getContactEmail, warnIfContactEmailMissing } from '../src/lib/siteConfi
 test('only a configured, valid address is used for mailto', () => {
   assert.equal(getContactEmail({ CONTACT_EMAIL: 'support@example.test' }), 'support@example.test');
   assert.equal(getContactEmail({ CONTACT_EMAIL: 'bad@example.test\n?bcc=other@example.test' }), null);
+  assert.equal(getContactEmail({ CONTACT_EMAIL: 'replace-with-monitored-address' }), null);
   assert.equal(getContactEmail({}), null);
 });
 

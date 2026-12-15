@@ -51,7 +51,7 @@ test('contact, DMCA, privacy and terms pages expose a mailto when CONTACT_EMAIL 
 
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const server = spawn(join(process.cwd(), 'node_modules', '.bin', 'next'), ['start', '-H', '127.0.0.1', '-p', String(port)], {
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)], {
     cwd: process.cwd(),
     env: { ...process.env, CONTACT_EMAIL: FIXTURE },
     stdio: 'ignore',
@@ -88,7 +88,7 @@ test('contact pages stay honest and never invent an address when CONTACT_EMAIL i
   const base = `http://127.0.0.1:${port}`;
   const env = { ...process.env };
   delete env.CONTACT_EMAIL;
-  const server = spawn(join(process.cwd(), 'node_modules', '.bin', 'next'), ['start', '-H', '127.0.0.1', '-p', String(port)], {
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)], {
     cwd: process.cwd(),
     env,
     stdio: 'ignore',

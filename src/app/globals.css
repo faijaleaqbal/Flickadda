@@ -2699,25 +2699,6 @@ main {
   cursor: pointer;
 }
 
-.watch-audio {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
-.watch-audio select {
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--ink);
-}
-
 .provider-option[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);

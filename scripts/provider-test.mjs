@@ -27,8 +27,8 @@ test('Nexus is the default and replaces a stored preference for Videasy', () => 
   assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc']);
   assert.equal(DEFAULT_STREAM_PROVIDER.id, 'nexus');
   assert.equal(resolveAllowedProvider('videasy', { type: 'movie', id: 157336 })?.id, 'nexus');
-  const url = new URL(buildAllowedProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, { type: 'movie', id: 157336 }, undefined, 'hi'));
-  assert.equal(url.searchParams.get('lang'), 'hi');
+  const url = new URL(buildAllowedProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, { type: 'movie', id: 157336 }));
+  assert.equal(url.searchParams.has('lang'), false);
   assert.equal(url.searchParams.get('autoplay'), 'false');
 });
 
