@@ -228,7 +228,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
         {busy === 'guest' ? 'Opening guest session…' : 'Continue as Guest'}
       </button>}
 
-      {(clientId || allowGuest) && <div className="login-divider" aria-hidden="true">
+      {clientId && <div className="login-divider" aria-hidden="true">
         <span>or</span>
       </div>}
 

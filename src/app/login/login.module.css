@@ -1,7 +1,7 @@
 .card {
   display: grid;
-  grid-template-columns: 100px 300px minmax(0, 1fr);
-  width: min(680px, 100%);
+  grid-template-columns: 100px minmax(0, 1fr) 324px;
+  width: min(726px, 100%);
   min-height: 460px;
   margin-block: 30px;
   border: 1px solid var(--line);
@@ -90,16 +90,16 @@
   position: relative;
   z-index: 2;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-width: 0;
   gap: 14px;
   padding: 24px;
-  overflow: visible;
   background: var(--surface-2);
   border-radius: 0 20px 20px 0;
 }
 
-.form { display: grid; gap: 14px; animation: enter .42s ease-out both; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: enter .42s ease-out both; }
 .card[data-mode="login"] { --entry-offset: -36px; }
 /* Never start at opacity 0: the server-rendered form must be visible on the
    very first paint, before hydration or the animation finishes. */
@@ -112,11 +112,12 @@
 .control > svg { right: 13px; pointer-events: none; }
 .control button { display: grid; place-items: center; width: 42px; height: 42px; cursor: pointer; }
 .panel button[type="submit"] { border-radius: 10px; background: var(--accent); color: white; min-height: 44px; gap: 9px; }
+.panel > button, .panel button[type="submit"] { padding-inline: 12px; text-align: center; }
 .card :focus-visible { outline: 2px solid var(--accent-soft); outline-offset: -2px; }
 
 @media (max-width: 720px) {
   .card {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     width: min(390px, 100%);
     margin: 0;
     /* Mobile: drop the wide blur shadows (expensive GPU layers on phones). */
@@ -138,7 +139,11 @@
     background: linear-gradient(180deg, #23103c22, #190d37a8 54%, #0b081a80),
       url("/assets/brand/login-mountains-sm.webp") center / cover;
   }
-  .panel { padding: 24px; }
+  .panel {
+    padding: 24px;
+    padding-inline: clamp(16px, 5vw, 24px);
+    border-radius: 0 0 20px 20px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
