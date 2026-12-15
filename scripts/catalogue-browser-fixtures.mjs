@@ -16,7 +16,12 @@ const suzume = movie(916224, 'Suzume no Tojimari', 2022, 'tt16428256');
 const loki = series(84958, 'Loki', 2021, 'tt9140554', [season(1, 6), season(2, 6)]);
 const svu = series(2734, 'Law & Order: Special Victims Unit', 1999, 'tt0203259', [season(1, 22), season(2, 21)]);
 const byMediaId = new Map([dune, dune2021, duneSameIdTv, migration, suzume, loki, svu,
-  movie(1007757, 'A different story', 2026, 'tt1234567')]
+  movie(1007757, 'A different story', 2026, 'tt1234567'),
+  movie(157336, 'Interstellar', 2014, 'tt0816692'),
+  movie(1233413, 'Sinners', 2025, 'tt31193180'),
+  movie(20453, '3 Idiots', 2009, 'tt1187043'),
+  series(1396, 'Breaking Bad', 2008, 'tt0903747', [season(1, 7), season(5, 16)]),
+  series(37854, 'One Piece', 1999, 'tt0388629', [season(1, 61)])]
   .map(item => [`${item.type}:${item.tmdb_id}`, item]));
 const byImdb = new Map([dune, migration, suzume, loki, svu]
   .map(item => [`${item.type}:${item.imdb_id}`, item]));

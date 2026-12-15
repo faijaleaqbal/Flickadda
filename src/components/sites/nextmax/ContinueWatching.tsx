@@ -59,7 +59,8 @@ export function ContinueWatching({
           Number.isSafeInteger(entry.id) &&
           entry.id > 0 &&
           Number.isFinite(entry.progressRatio) &&
-          entry.progressRatio > 0.01 &&
+          entry.positionSeconds > 0 &&
+          entry.progressRatio > 0 &&
           entry.progressRatio < 0.98
       )
       .sort((a, b) => b.updatedAt - a.updatedAt)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '../src/data/providers.ts';
+import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildAllowedProviderEmbedUrl } from '../src/data/providers.ts';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const packaged = process.env.CHROMIUM_MODULE
@@ -7,9 +7,12 @@ const packaged = process.env.CHROMIUM_MODULE
   : null;
 const browser = await chromium.launch(packaged
   ? { args: packaged.args, executablePath: await packaged.executablePath() }
-  : { headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE });
+  : { executablePath: process.env.PLAYWRIGHT_EXECUTABLE, channel: process.env.PLAYWRIGHT_CHANNEL });
 const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
 const origin = new URL(base).origin;
+const sandbox = 'allow-scripts allow-same-origin allow-presentation';
+const embedUrl = (provider, type, id, season, episode, lang = 'en') =>
+  buildAllowedProviderEmbedUrl(provider, { type, id, season, episode }, undefined, lang);
 
 async function guest(context) {
   const response = await context.request.post(base + '/api/auth/guest', { headers: { origin, 'x-flickadda-login': '1' } });
@@ -27,7 +30,18 @@ try {
       if (new URL(route.request().url()).origin === origin) return route.continue();
       external.push(route.request().url());
       if (route.request().isNavigationRequest()) {
-        return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Player fixture</title><h1>Mock player</h1>' });
+        return route.fulfill({
+          contentType: 'text/html',
+          body: `<!doctype html>
+            <title>Player fixture</title>
+            <style>
+              body { display: grid; min-height: 100vh; margin: 0; place-content: center; gap: 12px; }
+              h1 { margin: 0; }
+              button { min-height: 44px; }
+            </style>
+            <h1>Mock player</h1>
+            <button onclick="this.textContent = 'Played'; window.open('about:blank')">Play</button>`,
+        });
       }
       return route.abort();
     });
@@ -35,21 +49,47 @@ try {
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    const group = page.getByRole('group', { name: 'Stream providers' });
+    const frame = page.locator('main iframe');
+    const fixture = page.frameLocator('main iframe');
+    const mock = fixture.getByRole('heading', { name: 'Mock player' });
+    async function playFixture() {
+      await fixture.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+      await fixture.getByRole('button', { name: 'Played' }).waitFor();
+      assert.equal(context.pages().length, 1, 'activating Play does not open a popup');
+    }
+    if (width === 390) {
+      for (const [type, id, title, season, episode] of [
+        ['movie', 157336, 'Interstellar'],
+        ['movie', 1233413, 'Sinners'],
+        ['movie', 20453, '3 Idiots'],
+        ['tv', 1396, 'Breaking Bad', 1, 1],
+        ['tv', 1396, 'Breaking Bad', 5, 14],
+        ['tv', 37854, 'One Piece', 1, 1],
+      ]) {
+        const query = season ? `?season=${season}&episode=${episode}` : '';
+        await page.goto(`${base}/watch/${type}/${id}${query}`);
+        await page.getByRole('heading', { name: title, exact: true }).waitFor();
+        await mock.waitFor();
+        assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, type, id, season, episode));
+        await playFixture();
+      }
+      console.log('All six title and episode routes reached the expected Nexus fixture without a popup');
+      external.length = 0;
+    }
     const movieId = 693134;
     await page.goto(base + '/watch/movie/' + movieId);
-    const group = page.getByRole('group', { name: 'Stream providers' });
-    await group.waitFor();
-    const frame = page.locator('main iframe');
-    const mock = page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' });
     await mock.waitFor();
     assert.equal(external.length, 1, 'only the default provider loads');
     assert.equal(await page.getByRole('button', { name: /^Open Stream/i }).count(), 0);
-    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, 'movie', movieId));
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'movie', movieId));
+    assert.equal(await frame.getAttribute('sandbox'), sandbox);
+    await playFixture();
 
     async function checkAll(type, id, season, episode) {
       const externalAtStart = external.length;
       const buttons = group.getByRole('button');
-      assert.deepEqual(await buttons.allTextContents(), ['Nexus', 'Filix', 'VidSrc', 'Videasy']);
+      assert.deepEqual(await buttons.allTextContents(), ['Nexus', 'Filix', 'VidSrc']);
       for (const provider of [...STREAM_PROVIDERS.filter(({ id }) => id !== DEFAULT_STREAM_PROVIDER.id), DEFAULT_STREAM_PROVIDER]) {
         const button = group.getByRole('button', { name: provider.label, exact: true });
         await button.click();
@@ -57,15 +97,15 @@ try {
         if (provider.id === 'vidsrc') {
           assert.equal(await frame.count(), 0);
           assert.equal(await page.getByRole('link', { name: 'Open VidSrc in a new tab' }).getAttribute('href'),
-            buildProviderEmbedUrl(provider, type, id, season, episode));
+            embedUrl(provider, type, id, season, episode));
           continue;
         }
         assert.equal(await frame.count(), 1);
-        assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(provider, type, id, season, episode));
+        assert.equal(await frame.getAttribute('src'), embedUrl(provider, type, id, season, episode));
         await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
-        assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
+        assert.equal(await frame.getAttribute('sandbox'), sandbox);
       }
-      assert.equal(external.length - externalAtStart, 3);
+      assert.equal(external.length - externalAtStart, 2);
     }
     async function checkFit() {
       const box = await frame.boundingBox();
@@ -79,65 +119,72 @@ try {
     await page.frameLocator('main iframe').getByRole('heading', { name: 'Mock player' }).waitFor();
     assert.equal(external.length, beforeReload + 1);
     await page.goto(base + '/watch/movie/1170608');
-    await page.getByText('This title is marked as upcoming. No player is available yet.').waitFor();
+    await page.getByText('This title is marked as upcoming. No player is available yet.').filter({ visible: true }).waitFor();
     assert.equal(await frame.count(), 0);
     await page.goto(base + '/watch/tv/57775');
     await page.getByRole('heading', { name: 'Chibi Maruko-chan', exact: true }).waitFor();
-    await page.getByText(/^Source unavailable\./).waitFor();
+    await page.getByText(/^Source unavailable\./).filter({ visible: true }).waitFor();
     assert.equal(await frame.count(), 0);
 
     await page.goto(base + '/watch/tv/2734?season=1&episode=1');
     await page.getByRole('link', { name: /^2\./ }).click();
     await page.waitForURL('**/watch/tv/2734?season=1&episode=2');
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, 'tv', 2734, 1, 2));
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'tv', 2734, 1, 2));
     if (width === 390 || width === 1363) await checkAll('tv', 2734, 1, 2);
     await page.getByRole('link', { name: 'Season 2', exact: true }).click();
     await page.waitForURL('**/watch/tv/2734?season=2&episode=1');
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), buildProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, 'tv', 2734, 2, 1));
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'tv', 2734, 2, 1));
     assert.equal(await page.evaluate(() => Object.keys(localStorage)
-      .some((key) => key.startsWith('flickadda:progress:'))), false);
+      .some((key) => key.startsWith('flickadda:progress:') || key === 'flickadda:guest:progress:v1')), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
     // Dune (2021) movie:438631 must block Filix across default load, reload, Try another player, saved preference, and deep link
     const duneBefore = external.length;
     await page.goto(base + '/watch/movie/438631');
     await mock.waitFor();
-    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'VidSrc', 'Videasy']);
+    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'VidSrc']);
     assert.equal(await group.getByRole('button', { name: 'Filix', exact: true }).count(), 0);
     assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
-    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
-    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'movie', 438631));
+    assert.equal(await frame.getAttribute('sandbox'), sandbox);
     await page.getByRole('button', { name: 'Reload player', exact: true }).click();
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'movie', 438631));
     await page.getByRole('button', { name: 'Try another player', exact: true }).click();
-    await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), 'https://nxsha.space/embed/movie/438631?autoplay=false');
+    await page.getByRole('link', { name: 'Open VidSrc in a new tab' }).waitFor();
+    assert.equal(await frame.count(), 0);
     await page.evaluate(() => localStorage.setItem('flickadda:stream-provider:v1', 'filix'));
     await page.goto(base + '/watch/movie/438631');
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'movie', 438631));
     assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
     await page.evaluate(() => localStorage.removeItem('flickadda:stream-provider:v1'));
     await page.goto(base + '/watch/movie/438631?provider=filix');
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), 'https://videasy.xyz/embed/movie/438631');
+    assert.equal(await frame.getAttribute('src'), embedUrl(DEFAULT_STREAM_PROVIDER, 'movie', 438631));
     assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
     assert.equal(external.slice(duneBefore).some((url) => url.includes('nhdapi.com')), false);
 
     // Same numeric ID (438631) for TV must keep Filix available
     await page.goto(base + '/watch/tv/438631?season=1&episode=1');
     await mock.waitFor();
-    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'Filix', 'VidSrc', 'Videasy']);
+    assert.deepEqual(await group.getByRole('button').allTextContents(), ['Nexus', 'Filix', 'VidSrc']);
     await group.getByRole('button', { name: 'Filix', exact: true }).click();
     await mock.waitFor();
-    assert.equal(await frame.getAttribute('src'), 'https://nhdapi.com/tv/438631/1/1?autoPlay=false');
+    const filix = STREAM_PROVIDERS.find((provider) => provider.id === 'filix');
+    assert.equal(await frame.getAttribute('src'), embedUrl(filix, 'tv', 438631, 1, 1));
+    const audioPreference = page.getByRole('combobox', { name: 'Audio preference' });
+    await audioPreference.selectOption('hi');
+    await page.goto(base + '/watch/tv/2734?season=2&episode=1');
+    await mock.waitFor();
+    assert.equal(await audioPreference.inputValue(), 'hi');
+    assert.equal(await frame.getAttribute('src'), embedUrl(filix, 'tv', 2734, 2, 1, 'hi'));
 
     for (const path of ['/watch/tv/2734?season=999&episode=1', '/watch/tv/2734?season=1&episode=999', '/watch/tv/2734?season=1&season=2', '/watch/movie/99999999']) {
       await page.goto(base + path);
-      await page.getByText('The page you requested is not in the catalogue.').waitFor();
+      await page.getByText('The page you requested is not in the catalogue.').filter({ visible: true }).waitFor();
       assert.equal(await frame.count(), 0, path);
     }
     assert.equal((await context.request.get(base + '/api/player')).status(), 404);
@@ -160,7 +207,7 @@ try {
         await page.getByRole('heading', { name: query, exact: true }).first().waitFor();
         if (query === 'Chibi Maruko-chan') {
           assert.equal(await frame.count(), 0);
-          await page.getByText(/^Source unavailable\./).waitFor();
+          await page.getByText(/^Source unavailable\./).filter({ visible: true }).waitFor();
         } else {
           await mock.waitFor();
           const path = new URL(await frame.getAttribute('src')).pathname;
@@ -169,7 +216,9 @@ try {
         if (query === 'Loki') {
           await page.getByRole('link', { name: 'Season 2', exact: true }).click();
           await page.getByRole('link', { name: /^2\./ }).click();
-          await page.waitForURL('**/watch/tv/84958?season=2&episode=2');
+          await page.waitForURL((url) => url.pathname === '/watch/tv/84958'
+            && url.searchParams.get('season') === '2' && url.searchParams.get('episode') === '2');
+          await mock.waitFor();
           assert.ok(new URL(await frame.getAttribute('src')).pathname.endsWith('/84958/2/2'));
         }
       }
@@ -181,7 +230,7 @@ try {
       assert.ok(new URL(await frame.getAttribute('src')).pathname.endsWith('/940551'));
       await page.goto(base + '/watch/movie/1007757');
       await page.getByRole('heading', { name: 'Swapped', exact: true }).waitFor();
-      await page.getByText(/^Source unavailable\./).waitFor();
+      await page.getByText(/^Source unavailable\./).filter({ visible: true }).waitFor();
       assert.equal(await frame.count(), 0);
       console.log('Search → Details → Watch, verified alias, old slug, numeric collision and conflicting source passed');
     }

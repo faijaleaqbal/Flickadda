@@ -1,5 +1,6 @@
 import type { MediaType, StreamProvider } from '@/types/nextmax';
 
+/** Selectable stream providers in default-preference order. */
 export const STREAM_PROVIDERS = [
   {
     id: 'nexus',
@@ -22,16 +23,9 @@ export const STREAM_PROVIDERS = [
     movieUrlTemplate: 'https://vidsrc.sh/embed/movie/{id}?autoplay=0',
     tvUrlTemplate: 'https://vidsrc.sh/embed/tv/{id}/{season}/{episode}?autoplay=0',
   },
-  {
-    id: 'videasy',
-    label: 'Videasy',
-    host: 'videasy.xyz',
-    movieUrlTemplate: 'https://videasy.xyz/embed/movie/{id}',
-    tvUrlTemplate: 'https://videasy.xyz/embed/tv/{id}/{season}/{episode}',
-  },
 ] as const satisfies readonly StreamProvider[];
 
-export const DEFAULT_STREAM_PROVIDER = STREAM_PROVIDERS[3];
+export const DEFAULT_STREAM_PROVIDER = STREAM_PROVIDERS[0];
 
 export type StreamProviderId = (typeof STREAM_PROVIDERS)[number]['id'];
 
@@ -40,6 +34,23 @@ export interface StreamTarget {
   id: number;
   season?: number;
   episode?: number;
+}
+
+/** Audio language a viewer asked the player for. Persisted across titles. */
+export type AudioLanguageId = 'en' | 'hi';
+
+export const AUDIO_LANGUAGES: ReadonlyArray<{ id: AudioLanguageId; label: string }> = [
+  { id: 'en', label: 'English' },
+  { id: 'hi', label: 'Hindi' },
+];
+
+/**
+ * Forward the preference with the embed URL. Available tracks and support for
+ * the parameter are controlled by the provider.
+ */
+export function appendAudioLanguage(url: string, audioLang: AudioLanguageId): string {
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}lang=${audioLang}`;
 }
 
 export interface BlockedStreamRule {
@@ -148,16 +159,18 @@ export function buildProviderEmbedUrl(
 export function buildAllowedProviderEmbedUrl(
   provider: (typeof STREAM_PROVIDERS)[number],
   target: StreamTarget,
-  rules: readonly BlockedStreamRule[] = BLOCKED_PROVIDER_STREAMS
+  rules: readonly BlockedStreamRule[] = BLOCKED_PROVIDER_STREAMS,
+  audioLang?: AudioLanguageId
 ): string | null {
   if (isProviderStreamBlocked({ ...target, provider: provider.id }, rules)) {
     return null;
   }
-  return buildProviderEmbedUrl(
+  const url = buildProviderEmbedUrl(
     provider,
     target.type,
     target.id,
     target.season ?? 1,
     target.episode ?? 1
   );
+  return audioLang ? appendAudioLanguage(url, audioLang) : url;
 }

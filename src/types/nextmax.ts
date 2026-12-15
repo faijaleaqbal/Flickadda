@@ -81,6 +81,8 @@ export interface SeasonData {
 
 export interface TitleDetail extends MediaItem {
   sourceUnavailable?: boolean;
+  /** Highest stream quality the provider reports for this title, e.g. "1080p". */
+  streamQuality?: string;
   cast: CastMember[];
   directors: string[];
   creators: string[];

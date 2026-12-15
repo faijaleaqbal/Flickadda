@@ -40,11 +40,16 @@ const MAX_JSON_BYTES = 2_000_000;
 const MAX_INDEX_BYTES = 5_000_000;
 const UPSTREAM_TIMEOUT_MS = 5000;
 const SYNOPSIS_TIMEOUT_MS = 3000;
-const SEARCH_TIMEOUT_MS = 5000;
+const SEARCH_BUDGET_MS = 3500;
+const SEARCH_INFO_TIMEOUT_MS = 1800;
 const LATEST_INFO_TIMEOUT_MS = 2500;
 const LATEST_INFO_CONCURRENCY = 12;
 const LATEST_LIBRARY_PAGE_SIZE = 10;
 const LATEST_LIBRARY_MAX_FEED_PAGES = 5;
+// A failed upstream call is remembered this long so an outage costs one
+// timeout instead of one timeout per visitor.
+const NEGATIVE_TTL_MS = 30_000;
+const LIBRARY_CARD_CONCURRENCY = 8;
 
 export interface HeldLatestTitle {
   type: MediaType;
@@ -87,6 +92,9 @@ async function requestJson(url: string, timeoutMs: number, fresh = false) {
       signal: AbortSignal.timeout(timeoutMs),
       ...(fresh ? { cache: 'no-store' as const } : { next: { revalidate: 300 } }),
     });
+    if (fresh && (response.status === 404 || response.status === 410)) {
+      return { status_code: response.status };
+    }
     if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
       return null;
     }
@@ -108,11 +116,7 @@ async function fetchJson(
   timeoutMs = UPSTREAM_TIMEOUT_MS,
   ttlMs = MOVIE_REFRESH_INTERVAL
 ): Promise<Record<string, unknown> | null> {
-  return jsonCache.getOrLoad(
-    url,
-    () => requestJson(url, timeoutMs),
-    ttlMs
-  );
+  return jsonCache.getOrLoad(url, () => requestJson(url, timeoutMs), ttlMs, NEGATIVE_TTL_MS);
 }
 
 /**
@@ -143,7 +147,7 @@ async function fetchCinemeta(
     } catch {
       return null;
     }
-  });
+  }, MOVIE_REFRESH_INTERVAL, 60_000);
 }
 
 const fetchInfo = cache((type: MediaType, id: number, timeoutMs = UPSTREAM_TIMEOUT_MS) =>
@@ -158,11 +162,12 @@ function consistentProviderItem(item: MediaItem, local = getMediaItem(item.type,
  * rating) using the Cinemeta record for the same IMDb id. Identity is verified
  * by TMDB id, so a mismatched Cinemeta entry is ignored rather than merged.
  */
-async function enrichFromCinemeta(item: MediaItem, type: MediaType): Promise<MediaItem> {
+async function enrichFromCinemeta(item: MediaItem, type: MediaType, timeoutMs: number): Promise<MediaItem> {
   if (!item.imdbId || !/^tt\d{5,12}$/.test(item.imdbId)) return item;
   const kind = type === 'movie' ? 'movie' : 'series';
   const data = await fetchCinemeta(
-    `https://v3-cinemeta.strem.io/meta/${kind}/${item.imdbId}.json`
+    `https://v3-cinemeta.strem.io/meta/${kind}/${item.imdbId}.json`,
+    timeoutMs
   );
   const meta = data?.meta;
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return item;
@@ -211,6 +216,8 @@ function displayProviderCard(item: MediaItem, local = getMediaItem(item.type, it
 
 function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDetail {
   const detail = local ? mergeCardMetadata(local, live) : { ...live, title: officialDisplayTitle(live) };
+  detail.streamQuality = live.streamQuality;
+  detail.backdropPath = detail.backdropPath || live.backdropPath;
   if (local && live.seasons.length > 0) {
     const localIsReal = local.seasons.some((season) => hasRealEpisodeMetadata(season.episodes));
     if (!localIsReal || detail.seasons.length === 0) {
@@ -238,19 +245,43 @@ function mergeTitle(local: TitleDetail | undefined, live: TitleDetail): TitleDet
   return withCanonicalDisplayMetadata(detail);
 }
 
-// Check the selected title on each watch request, including visits from saved links.
+const WATCH_INFO_TTL_MS = 45_000;
+const watchInfoCache = new BoundedTtlCache<Record<string, unknown>>({
+  maxSize: 500,
+  defaultTtlMs: WATCH_INFO_TTL_MS,
+});
+const availableWatchTitles = new BoundedTtlCache<TitleDetail>({
+  maxSize: 500,
+  defaultTtlMs: 2 * 60_000,
+});
+
+// Keep an independent, short cache for stream identity checks. Catalogue
+// metadata can tolerate longer staleness than the decision to embed a stream.
 export const resolveWatchTitle = cache(async (type: MediaType, id: number) => {
   if (!Number.isSafeInteger(id) || id < 1 || id > 100_000_000) return null;
   const local = getTitleDetail(type, id);
-  const row = await requestJson(origin + `/info/${type}/${id}.json`, UPSTREAM_TIMEOUT_MS, true);
+  const memoKey = `${type}:${id}`;
+  const row = await watchInfoCache.getOrLoad(
+    memoKey,
+    () => requestJson(origin + `/info/${type}/${id}.json`, UPSTREAM_TIMEOUT_MS, true),
+    WATCH_INFO_TTL_MS,
+    NEGATIVE_TTL_MS,
+  );
   const live = normalizeLiveMovieDetail(row, id, type);
   if (!live || !consistentProviderItem(live, local)) {
+    // A failed request can reuse recent confirmation. An explicit conflicting
+    // identity or an unavailable response must never re-enable a stale source.
+    const previous = row === null ? availableWatchTitles.get(memoKey) : undefined;
+    if (previous) return { detail: previous, available: true };
     const cached = detailCache.get(`${type}:${id}:1`) ?? detailCache.get(`${type}:${id}:0`);
     const detail = local ?? cached;
+    availableWatchTitles.delete(memoKey);
     return detail ? { detail, available: false } : null;
   }
   const detail = mergeTitle(local, live);
   const available = type === 'movie' || live.seasons.length > 0;
+  if (available) availableWatchTitles.set(memoKey, detail);
+  else availableWatchTitles.delete(memoKey);
   return { detail, available };
 });
 
@@ -420,7 +451,21 @@ export async function loadFullLibrary(type: MediaType, page: number): Promise<Li
     const ids = await loadIndexIds(type);
     const pageSize = 20;
     const selection = ids.slice((page - 1) * pageSize, page * pageSize);
-    const rows = await Promise.all(selection.map((id) => loadCard(type, id)));
+    // A bounded worker pool instead of 20 simultaneous cold fetches: the old
+    // all-at-once burst stalled the event loop's upstream queue on cold caches
+    // and showed up as slow pages and proxy 502s.
+    const rows: (MediaItem | null)[] = new Array(selection.length).fill(null);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < selection.length) {
+        const index = cursor;
+        cursor += 1;
+        rows[index] = await loadCard(type, selection[index]);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(LIBRARY_CARD_CONCURRENCY, selection.length) }, worker)
+    );
     const items = rows.filter((item): item is MediaItem => item !== null);
     if (selection.length && !items.length) return null;
     return {
@@ -495,6 +540,10 @@ function applyCinemetaMetadata(
   type: MediaType
 ): void {
   const upcoming = isUpcomingItem(detail);
+  if (!detail.backdropPath && typeof meta.background === 'string') {
+    const match = /^https:\/\/images\.metahub\.space\/background\/(?:medium|large)\/(tt\d{5,12})\/img$/.exec(meta.background);
+    if (match?.[1] === detail.imdbId) detail.backdropPath = meta.background;
+  }
   const desc = typeof meta.description === 'string' ? meta.description.trim() : '';
   if (desc && isCleanEnglishOverview(desc) && (!detail.overview || !isCleanEnglishOverview(detail.overview))) {
     detail.overview = desc;
@@ -566,7 +615,7 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
       }
     }
     return withCanonicalDisplayMetadata(detail);
-  });
+  }, MOVIE_REFRESH_INTERVAL, NEGATIVE_TTL_MS);
   const fallback = result ?? (local ? withCanonicalDisplayMetadata({ ...local, sourceUnavailable: true }) : null);
   if (!fallback) return null;
   const catalogue = libraryCard(type, id);
@@ -585,9 +634,10 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
   const clean = query.trim().slice(0, 100);
   if (clean.length < 2) return [];
   const result = await providerSearchCache.getOrLoad(`${type}:${clean.toLowerCase()}`, async () => {
+    const deadline = Date.now() + SEARCH_BUDGET_MS;
     const kind = type === 'movie' ? 'movie' : 'series';
     const url = `https://v3-cinemeta.strem.io/catalog/${kind}/top/search=${encodeURIComponent(clean)}.json`;
-    const data = await fetchCinemeta(url, SEARCH_TIMEOUT_MS);
+    const data = await fetchCinemeta(url, SEARCH_BUDGET_MS);
     if (!data) return null;
     if (!Array.isArray(data.metas)) return [];
     const metas = data.metas.slice(0, 8).filter(
@@ -597,10 +647,16 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
     );
     const hits = await Promise.all(
       metas.map(async (meta) => {
-        let row = await fetchJson(origin + `/info/${type}/${meta.id}.json`, SEARCH_TIMEOUT_MS);
+        const lookup = (mediaType: MediaType) => {
+          const timeLeft = deadline - Date.now();
+          return timeLeft > 0
+            ? fetchJson(origin + `/info/${mediaType}/${meta.id}.json`, Math.min(SEARCH_INFO_TIMEOUT_MS, timeLeft))
+            : null;
+        };
+        let row = await lookup(type);
         let resolvedType: MediaType = type;
         if ((!row || row.status_code !== 200) && type === 'movie') {
-          const tvRow = await fetchJson(origin + `/info/tv/${meta.id}.json`, SEARCH_TIMEOUT_MS);
+          const tvRow = await lookup('tv');
           if (tvRow?.status_code === 200 && tvRow.type === 'tv' && tvRow.imdb_id === meta.id) {
             row = tvRow;
             resolvedType = 'tv';
@@ -612,7 +668,8 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
         if (!item || (meta.moviedb_id && Number(meta.moviedb_id) !== item.id)) return null;
         const year = typeof meta.releaseInfo === 'string' ? Number(/^\d{4}/.exec(meta.releaseInfo)?.[0]) || 0 : 0;
         if (!sameCatalogueIdentity({ type: resolvedType, id: item.id, title: meta.name, year }, item)) return null;
-        const enriched = await enrichFromCinemeta(item, resolvedType);
+        const timeLeft = deadline - Date.now();
+        const enriched = timeLeft > 0 ? await enrichFromCinemeta(item, resolvedType, timeLeft) : item;
         const card = displayProviderCard(enriched);
         // Provider search hits must stay findable even when the provider ships
         // no synopsis; identity has already been verified above.
@@ -621,6 +678,6 @@ export async function searchProviderTitles(type: MediaType, query: string): Prom
     );
     const cards = hits.filter((item): item is MediaItem => item !== null && item !== undefined);
     return hits.includes(undefined) && !cards.length ? null : cards;
-  });
+  }, MOVIE_REFRESH_INTERVAL, NEGATIVE_TTL_MS);
   return result ?? [];
 }

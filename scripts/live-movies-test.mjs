@@ -108,25 +108,33 @@ test('unenriched shells and sparse reviewed titles are held out of latest listin
   const lib = await loadLatestLibrary('movie', 11);
   assert.deepEqual(lib.items.map(item => item.title), ['Enriched Latest Film']);
 });
-test('watch refreshes provider identity and blocks missing or mismatched listings', async (t) => {
+test('watch briefly caches confirmed identity and blocks a mismatch or a missing listing after refresh', async (t) => {
   const { resolveWatchTitle } = await import('../src/lib/movieCatalogue.server.ts');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  let calls = 0;
   let row = { status_code: 200, type: 'movie', tmdb_id: 1765072, title: 'You Can See Everything', year: 2026 };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls += 1;
     assert.equal(options.cache, 'no-store');
     assert.equal(url, 'https://vidsrc.sh/info/movie/1765072.json');
     return Response.json(row);
   });
   assert.equal((await resolveWatchTitle('movie', 1765072)).available, true);
+  assert.equal((await resolveWatchTitle('movie', 1765072)).available, true);
+  assert.equal(calls, 1);
   row = { ...row, title: 'Level Up 3' };
+  t.mock.timers.tick(46_000);
   const mismatch = await resolveWatchTitle('movie', 1765072);
   assert.equal(mismatch.detail.title, 'You Can See Everything');
   assert.equal(mismatch.available, false);
   row = { status_code: 404 };
+  t.mock.timers.tick(46_000);
   assert.equal((await resolveWatchTitle('movie', 1765072)).available, false);
 });
 
 test('known conflicts are rejected while a verified alias survives a temporary provider failure', async (t) => {
   const { loadLatestMovies, resolveWatchTitle } = await import('../src/lib/movieCatalogue.server.ts');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const alias = { status_code: 200, type: 'movie', tmdb_id: 916224, imdb_id: 'tt16428256',
     title: 'Suzume no Tojimari', year: 2022 };
   const wrong = { ...alias, title: 'Migration' };
@@ -139,15 +147,24 @@ test('known conflicts are rejected while a verified alias survives a temporary p
   assert.deepEqual(page.items.map(({ id, title }) => [id, title]), [[916224, 'Suzume']]);
   assert.equal((await resolveWatchTitle('movie', 916224)).available, false);
   response = null;
+  t.mock.timers.tick(46_000);
   assert.equal((await resolveWatchTitle('movie', 916224)).available, false);
   response = alias;
+  t.mock.timers.tick(31_000);
   const recovered = await resolveWatchTitle('movie', 916224);
   assert.equal(recovered.available, true);
   assert.equal(recovered.detail.title, 'Suzume');
+  response = null;
+  t.mock.timers.tick(46_000);
+  assert.equal((await resolveWatchTitle('movie', 916224)).available, true);
+  response = wrong;
+  t.mock.timers.tick(31_000);
+  assert.equal((await resolveWatchTitle('movie', 916224)).available, false);
 });
 
 test('provider search reconciles Cinemeta and VidSrc and can recover after a failed lookup', async (t) => {
   const { searchProviderTitles } = await import('../src/lib/movieCatalogue.server.ts');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   let providerUp = false;
   t.mock.method(globalThis, 'fetch', async url => {
     if (url.startsWith('https://v3-cinemeta.strem.io/')) {
@@ -163,6 +180,8 @@ test('provider search reconciles Cinemeta and VidSrc and can recover after a fai
   });
   assert.deepEqual(await searchProviderTitles('movie', 'typed identity fixture'), []);
   providerUp = true;
+  assert.deepEqual(await searchProviderTitles('movie', 'typed identity fixture'), []);
+  t.mock.timers.tick(31_000);
   const hits = await searchProviderTitles('movie', 'typed identity fixture');
   assert.deepEqual(hits.map(item => [item.id, item.title]), [[916224, 'Suzume']]);
 });

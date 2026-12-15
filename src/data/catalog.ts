@@ -86,10 +86,10 @@ export const BASE_CATALOG: RawSeedItem[] = [
     genres: ['Science Fiction', 'Action', 'Adventure'],
     status: 'Post Production',
     poster: 'jzPwsojjFStf5lR5Nm07w2hH56G.jpg',
-    backdrop: 'rObL4of4eFA8yWaN9pRFo9aOVNi.jpg',
+    backdrop: 'avengers-doomsday-official.webp',
     logo: 'ggTGX5lMwzoSbm2WmlAFBK0EQdO.webp',
     ambientColor: '#354932',
-    trailerKey: 'TcMBFSGVi1c',
+    trailerKey: 'irVNGjRFZGk',
     shelves: ['trending-movies', 'in-cinemas-now', 'popular-movies'],
     popularity: 998,
   },
@@ -2980,7 +2980,7 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
     backdropPath: assetPath(item.backdrop, 'backdrops'),
     logoPath: assetPath(item.logo, 'logos'),
     ambientColor: item.ambientColor ?? '#7c3aed',
-    trailerKey: item.trailerKey ?? null,
+    trailerKey: item.trailerKey ?? (key === 'movie:157336' ? 'zSWdZVtXT7E' : null),
     shelves: item.shelves,
     popularity: item.popularity ?? 700,
     numberOfSeasons: item.numberOfSeasons,
@@ -3376,6 +3376,30 @@ function buildCollection(item: MediaItem): TitleDetail['collection'] {
 function buildSeasons(item: MediaItem): SeasonData[] {
   if (item.type !== 'tv') return [];
   if (item.id === 1396) return BREAKING_BAD_SEASONS;
+  if (item.id === 37854) {
+    // TMDB and the player use East Blue as season 1. Cinemeta splits the
+    // same episodes across several seasons, so its numbering cannot be used here.
+    const episodeCount = 61;
+    return [{
+      seasonNumber: 1,
+      name: 'East Blue',
+      airDate: '1999-10-20',
+      episodeCount,
+      episodes: Array.from({ length: episodeCount }, (_, index) => {
+        const episodeNumber = index + 1;
+        return {
+          id: episodeNumber,
+          seasonNumber: 1,
+          episodeNumber,
+          name: episodeNumber === 1 ? "I'm Luffy! The Man Who's Gonna Be King of the Pirates!" : '',
+          overview: '',
+          airDate: '',
+          runtime: null,
+          stillPath: null,
+        };
+      }),
+    }];
+  }
   return TV_SEASONS_BY_KEY[`${item.type}:${item.id}`] ?? [];
 }
 

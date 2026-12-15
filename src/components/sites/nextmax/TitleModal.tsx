@@ -74,12 +74,11 @@ function TitleModalDialog({
   onClose: () => void;
 }) {
   const {
-    isGuestAccount,
+    authState,
     watchlists,
     toggleListMembership,
     addWatchlist,
     removeWatchlist,
-    getTitleListCount,
   } = useProfile();
 
   const [detail, setDetail] = useState<TitleDetail | null>(null);
@@ -160,7 +159,7 @@ function TitleModalDialog({
     logoPath: detail?.logoPath ?? target.initial?.logoPath ?? null,
     backdropPath: detail?.backdropPath ?? target.initial?.backdropPath ?? null,
     posterPath: detail?.posterPath ?? target.initial?.posterPath ?? null,
-    trailerKey: detail?.trailerKey ?? target.initial?.trailerKey ?? null,
+    trailerKey: detail ? detail.trailerKey : target.initial?.trailerKey ?? null,
     cast: detail?.cast ?? [],
     recommendations: detail?.recommendations ?? [],
   };
@@ -184,7 +183,8 @@ function TitleModalDialog({
   const showLogo = isSafeImageUrl(current.logoPath) && !logoBroken;
   const safeLogoUrl = showLogo ? current.logoPath : undefined;
   const showLogoReady = showLogo && logoReady;
-  const savedListCount = getTitleListCount(current.id, current.type);
+  const primaryList = watchlists[0];
+  const savedToPrimary = primaryList?.items.some((item) => item.id === current.id && item.type === current.type) ?? false;
   const heroBg = current.backdropPath || current.posterPath;
 
   const watchlistPayload = {
@@ -296,21 +296,27 @@ function TitleModalDialog({
               )}
               {!unreleased && current.sourceUnavailable && <span className="dialog-pill" role="status">Source unavailable</span>}
 
-              {!isGuestAccount && (
-                <div className="watchlist-wrap">
+              {authState !== 'signed-out' && (
+                <>
+                  {primaryList && (
+                    <button
+                      type="button"
+                      className="dialog-pill"
+                      aria-pressed={savedToPrimary}
+                      onClick={() => toggleListMembership(primaryList.id, watchlistPayload)}
+                    >
+                      {savedToPrimary ? 'Saved' : 'Save for later'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="dialog-pill"
                     aria-expanded={watchlistOpen}
                     onClick={() => setWatchlistOpen((prev) => !prev)}
                   >
-                    <span>
-                      {savedListCount > 0
-                        ? `+ ${savedListCount} · Watchlist`
-                        : 'Save for later'}
-                    </span>
+                    Manage lists
                   </button>
-                </div>
+                </>
               )}
 
               {current.trailerKey && /^[A-Za-z0-9_-]{4,32}$/.test(current.trailerKey) && (
@@ -323,7 +329,7 @@ function TitleModalDialog({
                   className="dialog-pill"
                 >
                   <PlayArrowIcon size={18} />
-                  <span>Watch trailer</span>
+                  <span>Trailer</span>
                 </a>
               )}
 
@@ -336,7 +342,7 @@ function TitleModalDialog({
               </Link>
             </div>
 
-            {!isGuestAccount && watchlistOpen && (
+            {authState !== 'signed-out' && watchlistOpen && (
               <div className="watchlist-panel">
                 <p className="watchlist-panel-title">Save to a list</p>
 

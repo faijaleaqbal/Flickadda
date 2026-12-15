@@ -109,6 +109,7 @@ export default async function WatchPage({
       detail={{
         type: detail.type, id: detail.id, title: detail.title, releaseDate: detail.releaseDate,
         status: detail.status, ambientColor: detail.ambientColor, runtime: detail.runtime,
+        streamQuality: detail.streamQuality,
         seasons: detail.seasons.map(s => ({
           seasonNumber: s.seasonNumber,
           episodes: s.seasonNumber === season ? s.episodes : s.episodes.slice(0, 1),

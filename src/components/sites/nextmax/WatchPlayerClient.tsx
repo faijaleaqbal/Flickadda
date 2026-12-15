@@ -5,17 +5,18 @@ import { buildProgressKey } from '@/lib/profileStorage';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  AUDIO_LANGUAGES,
   BLOCKED_PROVIDER_STREAMS,
   STREAM_PROVIDERS,
   buildAllowedProviderEmbedUrl,
   getAllowedProvidersForTitle,
   getNextAllowedProvider,
   resolveAllowedProvider,
+  type AudioLanguageId,
   type BlockedStreamRule,
   type StreamProviderId,
 } from '@/data/providers';
 import { formatReleaseDate, isUpcomingItem } from '@/lib/titleAvailability';
-import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
 import { titlePath, watchPath } from '@/lib/slug';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import type { TitleDetail } from '@/types/nextmax';
@@ -25,7 +26,7 @@ import { SiteHeader } from './SiteHeader';
 import { WatchProgressEditor } from './WatchProgressEditor';
 
 interface WatchPlayerClientProps {
-  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime'> & {
+  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime' | 'streamQuality'> & {
     seasons: Pick<TitleDetail['seasons'][number], 'seasonNumber' | 'episodes'>[];
   };
   available: boolean;
@@ -47,6 +48,15 @@ function isAllowedProviderUrl(raw: string): boolean {
     return false;
   }
 }
+
+/**
+ * The sandbox intentionally omits `allow-popups`: embedded players inject
+ * pop-under ad scripts (Adsterra and similar) that used to open trading/ad tabs
+ * whenever the player was clicked. Without the flag the browser blocks every
+ * `window.open` from inside the embed, so no new tab can appear except through
+ * the clearly labelled "Open … in a new tab" links below.
+ */
+const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
 
 function EmbedPlayer({ url, title, onTryAnother, onReload }: {
   url: string;
@@ -86,7 +96,7 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
           title={title}
           allow="encrypted-media; fullscreen"
           allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+          sandbox={IFRAME_SANDBOX}
           referrerPolicy="no-referrer"
           onLoad={() => {
             loaded.current = true;
@@ -120,6 +130,7 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
 }
 
 const PROVIDER_PREFERENCE_KEY = 'flickadda:stream-provider:v1';
+const AUDIO_LANGUAGE_KEY = 'flickadda:audio-language:v1';
 const noopSubscribe = () => () => {};
 
 function readSavedProviderPreference(): string | null {
@@ -128,6 +139,32 @@ function readSavedProviderPreference(): string | null {
     return window.localStorage.getItem(PROVIDER_PREFERENCE_KEY);
   } catch {
     return null;
+  }
+}
+
+function readSavedAudioLanguage(): AudioLanguageId | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(AUDIO_LANGUAGE_KEY);
+    return raw === 'hi' || raw === 'en' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistProviderPreference(providerId: StreamProviderId): void {
+  try {
+    window.localStorage.setItem(PROVIDER_PREFERENCE_KEY, providerId);
+  } catch {
+    // Storage disabled — the choice still applies to this page view.
+  }
+}
+
+function persistAudioLanguage(audioLang: AudioLanguageId): void {
+  try {
+    window.localStorage.setItem(AUDIO_LANGUAGE_KEY, audioLang);
+  } catch {
+    // Storage disabled — the choice still applies to this page view.
   }
 }
 
@@ -173,7 +210,9 @@ function WatchSession({
   };
   const allowedProviders = getAllowedProvidersForTitle(streamTarget, blockedRules);
   const savedProvider = useSyncExternalStore(noopSubscribe, readSavedProviderPreference, () => null);
+  const savedAudioLang = useSyncExternalStore(noopSubscribe, readSavedAudioLanguage, () => null);
   const [manualProviderId, setManualProviderId] = useState<StreamProviderId | null>(null);
+  const [manualAudioLang, setManualAudioLang] = useState<AudioLanguageId | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
   const isUpcoming = isUpcomingItem(detail) || inProduction;
@@ -203,24 +242,38 @@ function WatchSession({
   ]);
 
   const selectedProvider = resolveAllowedProvider(
-    manualProviderId ?? initialProvider ?? savedProvider,
+    manualProviderId ?? allowedProviders.find((provider) => provider.id === initialProvider)?.id ?? savedProvider,
     streamTarget,
     blockedRules
   );
+  // A manual choice is remembered across titles; the stored preference is
+  // validated on every load, so a pruned or blocked provider never sticks.
+  function chooseProvider(providerId: StreamProviderId) {
+    setManualProviderId(providerId);
+    persistProviderPreference(providerId);
+  }
   function tryAnotherProvider() {
     if (!selectedProvider) return;
     const next = getNextAllowedProvider(selectedProvider.id, streamTarget, blockedRules);
-    if (next) setManualProviderId(next.id);
+    if (next) chooseProvider(next.id);
+  }
+
+  const selectedAudioLang: AudioLanguageId = manualAudioLang ?? savedAudioLang ?? 'en';
+  function chooseAudioLang(audioLang: AudioLanguageId) {
+    setManualAudioLang(audioLang);
+    persistAudioLanguage(audioLang);
   }
 
   const externalEmbedUrl = selectedProvider
-    ? buildAllowedProviderEmbedUrl(selectedProvider, streamTarget, blockedRules)
+    ? buildAllowedProviderEmbedUrl(selectedProvider, streamTarget, blockedRules, selectedAudioLang)
     : null;
   const hasUsableSource = available && Boolean(selectedProvider && externalEmbedUrl);
-  const hasRealEpisodes =
-    detail.type === 'tv' &&
-    !inProduction &&
-    Boolean(currentSeason && Array.isArray(currentSeason.episodes) && hasRealEpisodeMetadata(currentSeason.episodes));
+  const showEpisodes = !isUpcoming && Boolean(currentSeason?.episodes.length);
+
+  const runtimeMinutes =
+    (currentEpisode?.runtime && currentEpisode.runtime > 0
+      ? currentEpisode.runtime
+      : null) ?? detail.runtime;
 
   useEffect(() => {
     setAmbientColor(detail.ambientColor || '#7c3aed');
@@ -255,7 +308,9 @@ function WatchSession({
           ) : !hasUsableSource || !selectedProvider || !externalEmbedUrl ? (
             <div className="watch-unavailable" role="status">
               <p>Source unavailable. A matching source for {detail.title} could not be confirmed right now.</p>
-              <a href="" className="btn btn-ghost">Check again</a>
+              <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
+                Check again
+              </button>
             </div>
           ) : (
             <>
@@ -268,19 +323,30 @@ function WatchSession({
                     aria-label={provider.label}
                     title={provider.host}
                     aria-pressed={selectedProvider.id === provider.id}
-                    onClick={() => setManualProviderId(provider.id)}
+                    onClick={() => chooseProvider(provider.id)}
                   >
                     {provider.label}
                   </button>
                 ))}
               </div>
+
+              <label className="watch-audio">
+                Audio preference
+                <select
+                  value={selectedAudioLang}
+                  onChange={(event) => chooseAudioLang(event.currentTarget.value === 'hi' ? 'hi' : 'en')}
+                >
+                  {AUDIO_LANGUAGES.map((lang) => <option key={lang.id} value={lang.id}>{lang.label}</option>)}
+                </select>
+              </label>
+
               {profileReady && selectedProvider.id === 'vidsrc' ? (
                 <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Open VidSrc in a new tab
                 </a>
               ) : profileReady ? (
                 <EmbedPlayer
-                  key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${reloadNonce}`}
+                  key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${selectedAudioLang}:${reloadNonce}`}
                   url={externalEmbedUrl}
                   title={`${detail.title} · ${selectedProvider.label}`}
                   onTryAnother={tryAnotherProvider}
@@ -289,15 +355,18 @@ function WatchSession({
               ) : (
                 <div className="player-frame player-placeholder" aria-label="Loading profile" aria-busy="true" />
               )}
+              {selectedProvider.id === 'vidsrc' && detail.streamQuality ? (
+                <p className="watch-disclosure quality-note">
+                  Provider reports this title in up to {detail.streamQuality}.
+                </p>
+              ) : null}
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
                   ? 'VidSrc opens in its own tab for playback.'
-                  : 'Availability varies by title and provider. External players do not sync your watch position.'}
+                  : 'Audio preference is sent to the player. Use its audio menu to see which tracks are available.'}
               </p>
-              {profileReady && selectedProvider.id === 'filix' && (
-                <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
-                  Open {selectedProvider.label} in a new tab
-                </a>
+              {selectedProvider.id === 'filix' && (
+                <p className="watch-disclosure">If Filix stays on “Connecting” or “Buffering”, use Try another player.</p>
               )}
             </>
           )}
@@ -308,15 +377,11 @@ function WatchSession({
               type={detail.type}
               season={detail.type === 'tv' ? season : undefined}
               episode={detail.type === 'tv' ? episode : undefined}
-              runtimeMinutes={
-                (currentEpisode?.runtime && currentEpisode.runtime > 0
-                  ? currentEpisode.runtime
-                  : null) ?? detail.runtime
-              }
+              runtimeMinutes={runtimeMinutes}
             />
           )}
 
-          {detail.type === 'tv' && hasRealEpisodes && seasons.length > 0 && (
+          {showEpisodes && (
             <nav className="season-tabs" aria-label="Seasons">
               {seasons.map((s) => (
                 <Link
@@ -334,7 +399,7 @@ function WatchSession({
             </nav>
           )}
 
-          {detail.type === 'tv' && hasRealEpisodes && currentSeason && (
+          {showEpisodes && currentSeason && (
             <>
               <h2>Episodes</h2>
               <div className="episode-list">
@@ -354,7 +419,7 @@ function WatchSession({
                     >
                       <div className="episode-row-main">
                         <strong>
-                          {ep.episodeNumber}. {ep.name}
+                          {ep.episodeNumber}. {ep.name || `Episode ${ep.episodeNumber}`}
                         </strong>
                         {(airDateLabel || epRuntime || ep.overview) && (
                           <p>
