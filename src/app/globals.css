@@ -4474,7 +4474,14 @@ main {
 .login-field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .login-error { margin: 0; font-size: 13px; color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 8px 12px; }
 .login-submit, .login-guest-btn, .login-google-trigger { width: 100%; justify-content: center; }
-.login-google-trigger { min-height: 44px; border-radius: 10px; }
+.login-google-trigger {
+  min-height: 44px;
+  border-radius: 10px;
+  /* The G logo steals horizontal room; keep the label on one line. */
+  gap: 8px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
 .login-guest-btn {
   min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.38);
@@ -4685,7 +4692,6 @@ main {
   .filter-bar,
   .rail-arrow {
     backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 
   .site-header,
