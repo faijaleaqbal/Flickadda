@@ -1,7 +1,7 @@
 .card {
   display: grid;
-  grid-template-columns: 100px 300px minmax(0, 1fr);
-  width: min(680px, 100%);
+  grid-template-columns: 100px minmax(0, 1fr) 324px;
+  width: min(726px, 100%);
   min-height: 460px;
   margin-block: 30px;
   border: 1px solid var(--line);
@@ -90,16 +90,16 @@
   position: relative;
   z-index: 2;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-width: 0;
   gap: 14px;
   padding: 24px;
-  overflow: visible;
   background: var(--surface-2);
   border-radius: 0 20px 20px 0;
 }
 
-.form { display: grid; gap: 14px; animation: enter .42s ease-out both; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: enter .42s ease-out both; }
 .card[data-mode="login"] { --entry-offset: -36px; }
 @keyframes enter { from { opacity: 0; transform: translateY(var(--entry-offset, 36px)); } }
 .prompt { margin-bottom: 3px; text-align: center; font-size: 12px; color: var(--ink-soft); }
@@ -110,17 +110,18 @@
 .control > svg { right: 13px; pointer-events: none; }
 .control button { display: grid; place-items: center; width: 42px; height: 42px; cursor: pointer; }
 .panel button[type="submit"] { border-radius: 10px; background: var(--accent); color: white; min-height: 44px; gap: 9px; }
+.panel > button, .panel button[type="submit"] { padding-inline: 12px; text-align: center; }
 .card :focus-visible { outline: 2px solid var(--accent-soft); outline-offset: -2px; }
 
 @media (max-width: 720px) {
-  .card { grid-template-columns: 1fr; width: min(390px, 100%); margin: 0; }
+  .card { grid-template-columns: minmax(0, 1fr); width: min(390px, 100%); margin: 0; }
   .rail { grid-template: auto / 1fr 1fr 1fr; min-height: 64px; }
   .rail img { width: 36px; }
   .rail button { grid-auto-flow: column; align-items: center; }
   .rail::before { top: auto; bottom: 0; left: 50%; translate: -50% 0; width: 42px; height: 3px; border-radius: 5px; transition-property: left; }
   .card[data-mode="register"] .rail::before { top: auto; left: 83.333%; }
   .hero { height: 165px; margin: 0 10px; border-radius: 14px; }
-  .panel { padding: 24px; }
+  .panel { padding-inline: clamp(16px, 5vw, 24px); border-radius: 0 0 20px 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
