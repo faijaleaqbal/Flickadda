@@ -91,12 +91,17 @@ function MediaFallback({
           <path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4" />
         </svg>
       )}
-      {ratio !== 'poster' && (!decorative || label) && (
+      {ratio === 'square' && !decorative && (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" style={{ opacity: 0.65 }}>
+          <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
+        </svg>
+      )}
+      {ratio !== 'poster' && ratio !== 'square' && (!decorative || label) && (
         <span className="media-fallback-mark" aria-hidden="true">
           {initials(label || alt)}
         </span>
       )}
-      {!decorative && label ? (
+      {!decorative && label && ratio !== 'square' ? (
         <span className="media-fallback-label" aria-hidden="true">
           {label}
         </span>

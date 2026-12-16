@@ -78,7 +78,7 @@ export const BASE_CATALOG: RawSeedItem[] = [
       "Beloved heroes from three distinct universes are set on a deadly collision course and face an existential threat unlike anything they've ever encountered.",
     tagline: 'Meet your doom.',
     year: 2026,
-    releaseDate: '2026-12-16',
+    releaseDate: '2026-12-18',
     rating: null,
     voteCount: 0,
     certification: '',

@@ -6,8 +6,8 @@
   --surface-2: #121521;
   --surface-3: #181c2c;
   --ink: #f7f7fb;
-  --ink-soft: #a8adc0;
-  --ink-faint: #6f758a;
+  --ink-soft: #b2b7c9;
+  --ink-faint: #949bb2;
   --accent: #7c3aed;
   --accent-soft: #a78bfa;
   --ambient-poster-color: #7c3aed;
@@ -1161,7 +1161,7 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(32px, 4.4vw, 58px);
   font-weight: 800;
-  line-height: 0.98;
+  line-height: 1.12;
   letter-spacing: -0.03em;
   text-transform: uppercase;
   color: #fff;
@@ -1526,7 +1526,7 @@ main {
 .watch-meta {
   margin: 0;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.52);
+  color: var(--ink-faint);
 }
 
 /* =========================================================
@@ -1787,7 +1787,7 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(28px, 4vw, 50px);
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.12;
   text-transform: uppercase;
   color: #fff;
 }
@@ -1998,7 +1998,8 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(18px, 3vw, 23px);
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 1.4;
+  padding-top: 2px;
   overflow-wrap: anywhere;
   color: #fff;
 }
@@ -2189,7 +2190,7 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(42px, 6vw, 78px);
   font-weight: 800;
-  line-height: 0.95;
+  line-height: 1.1;
   letter-spacing: -0.035em;
   text-transform: uppercase;
   color: #fff;
@@ -2562,7 +2563,7 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(38px, 6vw, 76px);
   font-weight: 800;
-  line-height: 0.94;
+  line-height: 1.1;
   letter-spacing: -0.03em;
   text-transform: uppercase;
   color: #fff;
@@ -2933,7 +2934,7 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(36px, 5vw, 62px);
   font-weight: 800;
-  line-height: 0.98;
+  line-height: 1.1;
   text-transform: uppercase;
 }
 
@@ -4108,7 +4109,7 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(34px, 5.2vw, 68px);
   font-weight: 800;
-  line-height: 0.96;
+  line-height: 1.1;
   letter-spacing: -0.03em;
   text-transform: uppercase;
   color: #fff;

@@ -16,6 +16,27 @@ const NAV_ITEMS = [
   { href: '/search', label: 'SEARCH' },
 ] as const;
 
+function isNavItemActive(href: string, pathname: string): boolean {
+  if (href === '/') return pathname === '/';
+  if (href === '/movies') {
+    return (
+      pathname === '/movies' ||
+      pathname.startsWith('/movies/') ||
+      pathname.startsWith('/movie/') ||
+      pathname.startsWith('/watch/movie/')
+    );
+  }
+  if (href === '/shows') {
+    return (
+      pathname === '/shows' ||
+      pathname.startsWith('/shows/') ||
+      pathname.startsWith('/tv/') ||
+      pathname.startsWith('/watch/tv/')
+    );
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
@@ -117,10 +138,7 @@ export function SiteHeader() {
 
         <nav className="nav-links" aria-label="Primary">
           {NAV_ITEMS.map((item) => {
-            const isActive =
-              item.href === '/'
-                ? pathname === '/'
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const isActive = isNavItemActive(item.href, pathname ?? '/');
             return (
               <Link
                 key={item.href}

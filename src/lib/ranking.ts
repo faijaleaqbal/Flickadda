@@ -49,11 +49,11 @@ export function compareTopRated(a: MediaItem, b: MediaItem): number {
   const tierB = (b.voteCount ?? 0) >= minimumVotes(b) ? 0 : 1;
   if (tierA !== tierB) return tierA - tierB;
 
-  const byWeighted = weightedRating(b) - weightedRating(a);
-  if (byWeighted !== 0) return byWeighted;
-
   const byRating = (b.rating ?? 0) - (a.rating ?? 0);
   if (byRating !== 0) return byRating;
+
+  const byWeighted = weightedRating(b) - weightedRating(a);
+  if (byWeighted !== 0) return byWeighted;
 
   const byVotes = (b.voteCount ?? 0) - (a.voteCount ?? 0);
   if (byVotes !== 0) return byVotes;
