@@ -25,13 +25,20 @@ import {
   type LiveMoviePage,
 } from './liveMovies';
 import {
+  decodeHtmlEntities,
   hasRealEpisodeMetadata,
   isCleanEnglishOverview,
   isValidProviderPoster,
   normalizeMediaStatus,
   parseRuntimeMinutes,
 } from './metadataSanitize';
-import { dedupeCastMembers, prefetchTmdbCastProfiles, withTmdbCastProfiles } from './castProfiles.server';
+import {
+  cleanCastName,
+  dedupeCastMembers,
+  prefetchTmdbCastProfiles,
+  withTmdbCastProfiles,
+} from './castProfiles.server';
+import { libraryRecommendations } from './libraryRecommendations.server';
 import { verifiedTrailerKey } from '@/data/trailers';
 import { BoundedTtlCache } from './serverCache';
 import { withTmdbVotes, withTmdbVotesAll } from './tmdbVotes.server';
@@ -561,14 +568,25 @@ function applyCinemetaMetadata(
     detail.status = normalizeMediaStatus(meta.status, 'tv', upcoming);
   }
   if (detail.cast.length === 0 && Array.isArray(meta.cast)) {
+    const seenNames = new Set<string>();
     detail.cast = meta.cast
-      .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+      .filter((name): name is string => typeof name === 'string')
+      .map((name) => cleanCastName(name))
+      .filter((name) => {
+        if (!name) return false;
+        const norm = name.toLowerCase();
+        if (seenNames.has(norm)) return false;
+        seenNames.add(norm);
+        return true;
+      })
       .slice(0, 12)
-      .map((name, idx) => ({ id: idx + 1, name: name.trim(), character: '', profilePath: null }));
+      .map((name, idx) => ({ id: idx + 1, name, character: '', profilePath: null }));
   }
   if (detail.directors.length === 0 && Array.isArray(meta.director)) {
     detail.directors = meta.director
-      .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+      .filter((name): name is string => typeof name === 'string')
+      .map((name) => decodeHtmlEntities(name).replace(/\s+/g, ' ').trim())
+      .filter((name) => name.length > 0)
       .slice(0, 4);
   }
   if (type === 'tv' && Array.isArray(meta.videos) && meta.videos.length > 0) {
@@ -625,16 +643,28 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     : null);
   if (!fallback) return null;
   const catalogue = libraryCard(type, id);
+  // Curated suggestions first, then fill from the full library snapshot so
+  // "More like this" never thins out to one card for titles the curated
+  // recommendation list only partially covers (DDLJ, Dune: Part Two, Sinners…).
+  const curatedRecommendations = fallback.recommendations;
+  const recommendedKeys = new Set(curatedRecommendations.map((rec) => `${rec.type}:${rec.id}`));
+  const recommendations = curatedRecommendations.length >= 12
+    ? curatedRecommendations
+    : [
+        ...curatedRecommendations,
+        ...libraryRecommendations(fallback, recommendedKeys, 12 - curatedRecommendations.length),
+      ];
   return withTmdbVotes({
     ...fallback,
     // One row per person: curated lists can carry the same actor twice under
-    // two spellings ("Kareena Kapoor" / "Kareena Kapoor Khan").
+    // two spellings ("Kareena Kapoor" / "Kareena Kapoor Khan") or an
+    // HTML-encoded name from an upstream feed.
     cast: dedupeCastMembers(fallback.cast),
     // A provider record never invents a trailer: only a verified key shows one.
     trailerKey: verifiedTrailerKey(type, id) ?? fallback.trailerKey,
     genres: catalogue?.genres.length ? catalogue.genres : fallback.genres,
     country: catalogue?.country || fallback.country,
-    recommendations: await withTmdbVotesAll(fallback.recommendations),
+    recommendations: await withTmdbVotesAll(recommendations),
     collection: fallback.collection
       ? { ...fallback.collection, items: await withTmdbVotesAll(fallback.collection.items) }
       : fallback.collection,

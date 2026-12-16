@@ -1,24 +1,78 @@
-import { libraryCard } from './rankedIndexes.server';
-import { ALL_MEDIA_ITEMS } from '@/data/catalog';
-import { matchesCategory, type CatalogueFilter } from '@/lib/classification';
-import { searchProviderTitles } from '@/lib/movieCatalogue.server';
+import { ALL_MEDIA_ITEMS, getMediaItem } from '@/data/catalog';
 import {
+  catalogueHoldReasons,
   collectFilterOptions,
   isCataloguePublished,
   type CatalogueFilterState,
   type FilterOptions,
 } from '@/lib/catalogueFilters';
-import { searchCatalogue, type SearchResult } from '@/lib/search';
-import { splitQueryYear } from '@/lib/searchQuery';
+import { matchesCategory, type CatalogueFilter } from '@/lib/classification';
+import { libraryIndex, resolveRankedCard, topRatedIndex } from '@/lib/rankedIndexes.server';
+import { searchCatalogue, warmSearchPool, type SearchResult } from '@/lib/search';
 import { withTmdbVotesAll } from '@/lib/tmdbVotes.server';
 import type { MediaItem } from '@/types/nextmax';
 
 const PUBLIC_LOCAL_ITEMS = ALL_MEDIA_ITEMS.filter(isCataloguePublished);
+const SEARCH_TYPES = ['movie', 'tv'] as const;
 
 export function getSearchFilterOptions(type: CatalogueFilter): FilterOptions {
   return collectFilterOptions(
     PUBLIC_LOCAL_ITEMS.filter((item) => matchesCategory(item, type))
   );
+}
+
+/**
+ * Deterministic search pool: the full catalogue snapshot the Movies and Shows
+ * pages list (library indexes, one card per title), plus any curated record
+ * that the snapshot does not carry yet.
+ *
+ * Search used to merge live provider search results on top of the curated
+ * records. Those lookups are best-effort (a 1.8s per-title timeout against a
+ * flaky upstream), so the same query returned 5 hits when the lookups answered
+ * and 1 when they timed out. The pool below only depends on files shipped with
+ * the build, so a query always returns the same count and order.
+ */
+let searchPool: MediaItem[] | null = null;
+
+function buildSearchPool(): MediaItem[] {
+  const byKey = new Map<string, MediaItem>();
+  for (const type of SEARCH_TYPES) {
+    for (const card of libraryIndex(type).items) {
+      if (card.type !== type) continue;
+      const curated = getMediaItem(type, card.id);
+      // A curated record that is held back from public discovery stays out.
+      if (curated && !isCataloguePublished(curated)) continue;
+      const item = resolveRankedCard(card);
+      if (!item || !item.title.trim()) continue;
+      if (!Number.isFinite(item.year) || item.year < 1870) continue;
+      // Held curated records (reviewed but missing metadata) are not searchable.
+      if (catalogueHoldReasons(item).length > 0) continue;
+      byKey.set(`${item.type}:${item.id}`, item);
+    }
+  }
+  for (const item of PUBLIC_LOCAL_ITEMS) {
+    const key = `${item.type}:${item.id}`;
+    if (!byKey.has(key)) byKey.set(key, item);
+  }
+  return [...byKey.values()];
+}
+
+export async function getSearchPool(): Promise<MediaItem[]> {
+  if (!searchPool) searchPool = buildSearchPool();
+  return searchPool;
+}
+
+/**
+ * Called once from instrumentation when the server boots: loads the library
+ * indexes, builds the search pool and normalises every title so the first
+ * search request is already warm instead of paying ~4s of cold work.
+ */
+export async function warmSearchIndexes(): Promise<void> {
+  const pool = await getSearchPool();
+  warmSearchPool(pool);
+  // Home rails ask for these on the first render; build them in the background.
+  topRatedIndex('movie');
+  topRatedIndex('tv');
 }
 
 export async function executeSearch(
@@ -39,57 +93,14 @@ export async function executeSearch(
     return { query: '', total: 0, items: [], suggestions: [], didYouMean: null, page: 1, totalPages: 1 };
   }
 
-  const types = type === 'all'
-    ? (['movie', 'tv'] as const)
-    : type === 'movie' || type === 'tv'
-      ? ([type] as const)
-      : [];
-  const { text: providerQuery } = splitQueryYear(trimmed);
-  const live =
-    providerQuery.length < 2
-      ? []
-      : (await Promise.all(types.map((kind) => searchProviderTitles(kind, providerQuery)))).flat();
-
-  const searchOptions = {
+  const pool = await getSearchPool();
+  const result = searchCatalogue(pool, trimmed, {
     type,
     limit,
     filters: options.filters,
     page: options.page,
     pageSize: options.pageSize,
-  };
-
-  if (live.length === 0) {
-    const local = searchCatalogue(PUBLIC_LOCAL_ITEMS, trimmed, searchOptions);
-    return { ...local, items: await withTmdbVotesAll(local.items) };
-  }
-
-  // Provider cards have already reconciled identity and merged trusted local fields.
-  const mergedLive = new Map<string, MediaItem>();
-  for (const item of live) {
-    const key = `${item.type}:${item.id}`;
-    if (mergedLive.has(key)) continue;
-    const card = libraryCard(item.type, item.id);
-    mergedLive.set(key, card ? {
-      ...item,
-      originalLanguage: card.language || item.originalLanguage,
-      country: card.country || item.country,
-      genres: card.genres.length ? card.genres : item.genres,
-      // Preserve the provider's display year for exact title/year searches.
-      year: item.year || card.year,
-      releaseDate: card.releaseDate || item.releaseDate,
-      status: card.status || item.status,
-      rating: card.rating || null,
-      voteCount: card.voteCount,
-    } : item);
-  }
-
-  const pool = [
-    ...mergedLive.values(),
-    ...PUBLIC_LOCAL_ITEMS.filter((item) => !mergedLive.has(`${item.type}:${item.id}`)),
-  ];
-  const result = searchCatalogue(pool, trimmed, {
-    ...searchOptions,
-    publishedOverrides: new Set(mergedLive.keys()),
+    skipPublishedFilter: true,
   });
   return { ...result, items: await withTmdbVotesAll(result.items) };
 }

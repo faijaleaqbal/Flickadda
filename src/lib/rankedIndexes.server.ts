@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { COUNTRY_OVERRIDES_BY_KEY } from './countries';
 import { ALL_MEDIA_ITEMS, getMediaItem } from '@/data/catalog';
-import { compareTopRated } from './ranking';
+import { compareTopRated, isTopRatedEligible } from './ranking';
 import { normalizeTitle } from './classification';
 import type { MediaItem, MediaType } from '@/types/nextmax';
 import {
@@ -304,17 +304,39 @@ const libraries = new Map<MediaType, RankedIndex>();
 const topRatedLibraries = new Map<MediaType, RankedIndex>();
 
 /**
- * Top Rated is the *same* catalogue the Library lists, re-ordered by weighted
- * score — derived here at runtime instead of read from a separately-built
- * file. The old `top-rated-*.json` file was built from a much smaller scan
- * (1,050 movies / 488 shows against a 96,986-title library), which is why the
- * total count collapsed and almost every language filter returned 0–1 titles.
+ * Top Rated is derived from the same library index the Movies/Shows pages
+ * list, but restricted to titles that actually qualify:
+ *   - released (no upcoming / in-production cards),
+ *   - at least TOP_RATED_MIN_VOTES votes (3,000 films / 1,000 shows),
+ *   - a Bayesian weighted score of at least TOP_RATED_FLOOR (7.0).
+ * It used to sort the whole library without that gate, so the total reported
+ * the full catalogue (96,986 movies including unrated and unreleased rows) and
+ * unrated cards filled the tail. Rows are ordered by weighted rating (score
+ * plus vote count), which is why a 7.6 with many votes can sit above a 7.9
+ * with few — the page explains that right above the grid.
  */
 export function topRatedIndex(type: MediaType): RankedIndex {
   const cached = topRatedLibraries.get(type);
   if (cached) return cached;
   const library = libraryIndex(type);
-  const rows = library.items.map((card) => ({ card, item: rankedCardToMediaItem(card) }));
+  const today = new Date().toISOString().slice(0, 10);
+  const eligible = library.items.filter((card) => {
+    if (card.type !== type) return false;
+    if (!card.title.trim()) return false;
+    if (card.language === 'ja' && card.genres.includes('Animation')) return false;
+    return isTopRatedEligible(
+      {
+        type: card.type,
+        rating: card.rating > 0 ? card.rating : null,
+        voteCount: card.voteCount,
+        releaseDate: card.releaseDate,
+        status: card.status ?? '',
+        year: card.year,
+      },
+      today
+    );
+  });
+  const rows = eligible.map((card) => ({ card, item: rankedCardToMediaItem(card) }));
   rows.sort((a, b) => compareTopRated(a.item, b.item));
   const items = rows.map((row) => row.card);
   const index: RankedIndex = {
@@ -323,8 +345,8 @@ export function topRatedIndex(type: MediaType): RankedIndex {
     basis: null,
     total: items.length,
     items,
-    // The unpaged facet counts must describe the full catalogue, not the slice.
-    facets: library.facets,
+    // Facet counts describe the titles Top Rated actually lists.
+    facets: buildFacets(items),
   };
   topRatedLibraries.set(type, index);
   return index;
@@ -358,7 +380,19 @@ export function libraryIndex(type: MediaType): RankedIndex {
       country: item.country || '', runtime: item.runtime, seasons: item.numberOfSeasons ?? 0, rankScore: 0,
     });
   }
-  const cards = [...byId.values()].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.id - b.id);
+  // Released titles lead, newest first. Upcoming / in-production titles stay in
+  // the library (and remain reachable through ?release=upcoming and the
+  // calendar) but never fill the first page of the default Movies/Shows list.
+  const today = new Date().toISOString().slice(0, 10);
+  const upcomingRank = (card: RankedCard) =>
+    isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' }, today) ? 1 : 0;
+  const cards = [...byId.values()].sort((a, b) => {
+    const upcomingA = upcomingRank(a);
+    const upcomingB = upcomingRank(b);
+    if (upcomingA !== upcomingB) return upcomingA - upcomingB;
+    if (upcomingA === 1) return a.releaseDate.localeCompare(b.releaseDate) || a.id - b.id;
+    return b.releaseDate.localeCompare(a.releaseDate) || a.id - b.id;
+  });
   const index: RankedIndex = {
     version: 1, type, sort: 'latest', basis: null, previousSnapshotDate: null,
     generatedAt: statSync(file).mtime.toISOString(), snapshotDate: '', total: cards.length, items: cards,

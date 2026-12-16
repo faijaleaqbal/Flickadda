@@ -13,7 +13,7 @@ import {
 } from '@/lib/searchQuery';
 
 export const metadata = {
-  ...publicMetadata('/search', 'Search MovieDekho', 'Search the MovieDekho movie and TV catalogue.'),
+  ...publicMetadata('/search', 'Search | MovieDekho', 'Search the MovieDekho movie and TV catalogue.'),
   robots: { index: false, follow: true },
 };
 

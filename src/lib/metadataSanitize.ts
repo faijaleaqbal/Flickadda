@@ -9,6 +9,51 @@ const TRAILING_BARE_YEAR_RE = /\s+((?:18|19|20|21)\d{2})$/;
  * Strips provider year/series suffixes such as "(2018)", "(TV Series 2026– )",
  * or trailing bare years when they duplicate the release year.
  */
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  apos: "'",
+  quot: '"',
+  lt: '<',
+  gt: '>',
+  nbsp: ' ',
+  rsquo: '\u2019',
+  lsquo: '\u2018',
+  rdquo: '\u201d',
+  ldquo: '\u201c',
+  hellip: '\u2026',
+  ndash: '\u2013',
+  mdash: '\u2014',
+};
+
+/**
+ * Decodes HTML entities in upstream text. Feeds such as Cinemeta sometimes
+ * double-encode names ("Jack O&amp;apos;Connell"), which used to surface as a
+ * second, photo-less cast member next to the real TMDB row.
+ */
+export function decodeHtmlEntities(input: string): string {
+  let out = input;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = out.replace(/&(#[xX][0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (match, body: string) => {
+      if (body[0] === '#') {
+        const hex = body[1] === 'x' || body[1] === 'X';
+        const code = Number.parseInt(hex ? body.slice(2) : body.slice(1), hex ? 16 : 10);
+        if (Number.isFinite(code) && code > 0 && code <= 0x10ffff) {
+          try {
+            return String.fromCodePoint(code);
+          } catch {
+            return match;
+          }
+        }
+        return match;
+      }
+      return NAMED_HTML_ENTITIES[body.toLowerCase()] ?? match;
+    });
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
 export function cleanProviderTitle(
   rawTitle: string,
   knownYear?: number

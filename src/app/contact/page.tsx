@@ -4,7 +4,7 @@ import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { publicMetadata } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-export const metadata = publicMetadata('/contact', 'Contact MovieDekho', 'Email MovieDekho about a catalogue correction, privacy request, or copyright notice.');
+export const metadata = publicMetadata('/contact', 'Contact | MovieDekho', 'Email MovieDekho about a catalogue correction, privacy request, or copyright notice.');
 
 export default function ContactPage() {
   return (

@@ -60,7 +60,7 @@ export async function titleRouteMetadata(type: MediaType, segment: string): Prom
 
   return publicMetadata(
     titlePath(type, detail.id, detail.title),
-    `${detail.title}${detail.year ? ` (${detail.year})` : ''} — MovieDekho`,
+    `${detail.title}${detail.year ? ` (${detail.year})` : ''} | MovieDekho`,
     detail.overview || fallbackDescription(detail.title),
     detail.posterPath || detail.backdropPath,
     { openGraphType: type === 'movie' ? 'video.movie' : 'video.tv_show' }

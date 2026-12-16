@@ -31,7 +31,7 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob: https://image.tmdb.org https://images.metahub.space https://static.tvmaze.com https://upload.wikimedia.org https://accounts.google.com",
   "font-src 'self'",
   `connect-src 'self' https://accounts.google.com${isDev ? " ws: wss:" : ""}`,
-  "frame-src https://nxsha.space https://nhdapi.com https://vidsrc.sh https://accounts.google.com",
+  "frame-src https://nxsha.space https://nhdapi.com https://vidsrc.sh https://www.youtube-nocookie.com https://accounts.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

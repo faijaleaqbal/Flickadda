@@ -15,6 +15,7 @@ import { CloseIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
 import { formatRatingLabel } from './ratingLabel';
+import { TrailerButton } from './TrailerButton';
 
 export interface TitleModalTarget {
   id: number;
@@ -328,19 +329,7 @@ function TitleModalDialog({
                 </>
               )}
 
-              {current.trailerKey && /^[A-Za-z0-9_-]{4,32}$/.test(current.trailerKey) && (
-                <a
-                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(
-                    current.trailerKey
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="dialog-pill"
-                >
-                  <PlayArrowIcon size={18} />
-                  <span>Trailer</span>
-                </a>
-              )}
+              <TrailerButton trailerKey={current.trailerKey} />
 
               <Link
                 href={titlePath(current.type, current.id, current.title)}

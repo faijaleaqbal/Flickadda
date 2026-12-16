@@ -159,6 +159,13 @@ export function CatalogueGridClient({
       <p className="page-intro">
         <strong>{filters.release === 'upcoming' ? 'Upcoming' : SORT_LABELS[activeSort]}</strong>
         {activeSort === 'trending' && rankedBasis === 'delta' && ' · Daily change in popularity'}
+        {activeSort === 'top' && indexBacked && (
+          <>
+            {' '}· Released titles with at least 3,000 votes for films (1,000 for shows) and a
+            weighted score of 7.0 or higher. Ordered by weighted rating (score and vote count),
+            so a 7.6 with more votes can rank above a 7.9 with fewer.
+          </>
+        )}
       </p>
 
       {languageDiscovery && languageDiscovery.length > 0 && (

@@ -44,6 +44,24 @@ export function resolveDefaultAudioLanguage(originalLanguage?: string | null): A
   return 'auto';
 }
 
+/**
+ * Audio option a watch session starts with. A Hindi original always opens on
+ * its Hindi track, even when the viewer once saved a preference for English:
+ * a global preference must not replace the original language of Hindi films
+ * and shows. Other titles honour the saved preference, and English originals
+ * default to English.
+ */
+export function resolveInitialAudioPreference(
+  originalLanguage: string | null | undefined,
+  savedPreference: AudioLanguageOptionId | null | undefined
+): AudioLanguageOptionId {
+  const original = resolveDefaultAudioLanguage(originalLanguage);
+  if (original === 'hi') return 'hi';
+  if (savedPreference === 'en' || savedPreference === 'hi') return savedPreference;
+  if (original === 'en') return 'en';
+  return 'auto';
+}
+
 export function createNexusHistoryId(): string {
   const cryptoApi = globalThis.crypto;
   if (cryptoApi && typeof cryptoApi.randomUUID === 'function') return cryptoApi.randomUUID();

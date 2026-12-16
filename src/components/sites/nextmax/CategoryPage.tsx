@@ -153,7 +153,7 @@ export async function categoryMetadata(category: Category, { searchParams }: Cat
   const [kind, name, description] = categories[category];
   const page = await clampedListingPage(kind, requestedPage, query);
   const path = '/' + category + (page > 1 ? '?page=' + page : '');
-  const metadata = publicMetadata(path, name + (page > 1 ? ' · Page ' + page : '') + ' — MovieDekho', description);
+  const metadata = publicMetadata(path, name + (page > 1 ? ' · Page ' + page : '') + ' | MovieDekho', description);
   // Sorted or filtered views can have different members.
   if (query.sort && (page > 1 || (category === 'movies' && query.sort !== 'latest'))) {
     return { ...metadata, alternates: undefined, robots: { index: false, follow: true } };

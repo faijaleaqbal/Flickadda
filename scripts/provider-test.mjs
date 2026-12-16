@@ -164,3 +164,13 @@ for (const { type, oldId, newId, titles, status } of audit) {
     assert.equal(legacyCatalogueId(type === 'tv' ? 'movie' : 'tv', oldId, title), oldId);
   });
 }
+
+test('verified trailer keys exist for DDLJ and Dune Part Two', async () => {
+  const { VERIFIED_TRAILERS, verifiedTrailerKey } = await import('../src/data/trailers.ts');
+  assert.equal(verifiedTrailerKey('movie', 19404), 'Ya1lIMPmmzA');
+  assert.equal(verifiedTrailerKey('movie', 693134), 'Way9Dexny3w');
+  for (const [titleKey, trailer] of Object.entries(VERIFIED_TRAILERS)) {
+    assert.match(trailer.key, /^[A-Za-z0-9_-]{11}$/, titleKey);
+    assert.ok(trailer.videoTitle.length > 0 && trailer.channel.length > 0, titleKey);
+  }
+});

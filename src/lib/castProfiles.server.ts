@@ -1,5 +1,6 @@
 import https from 'node:https';
 import { BoundedTtlCache } from './serverCache';
+import { decodeHtmlEntities } from './metadataSanitize';
 import type { CastMember, MediaType, TitleDetail } from '@/types/nextmax';
 
 const TMDB_API = 'https://api.themoviedb.org/3';
@@ -10,23 +11,49 @@ const CREDITS_TTL_MS = 24 * 3600_000;
 const CREDITS_NEGATIVE_TTL_MS = 60_000;
 const MAX_CAST_MEMBERS = 12;
 
+/** Trims and decodes names coming from feeds (e.g. "Jack O&amp;apos;Connell"). */
+export function cleanCastName(name: string): string {
+  return decodeHtmlEntities(name).replace(/\s+/g, ' ').trim();
+}
+
 /**
- * Collapses duplicate people. Curated cast lists occasionally carry the same
- * actor twice under two names (a legal rename plus the old credit), and TMDB's
- * person id is the only stable way to see that it is one person.
+ * Collapses duplicate people. Curated cast lists and upstream feeds
+ * occasionally carry the same actor twice (a legal rename, an HTML-encoded
+ * spelling, or a provider list followed by TMDB's), and TMDB's person id or
+ * the normalised name is how we see that it is one person. The surviving row
+ * keeps whichever copy actually has a headshot or a character name.
  */
 export function dedupeCastMembers(cast: CastMember[]): CastMember[] {
-  const seenNames = new Set<string>();
-  const seenIds = new Set<number>();
   const out: CastMember[] = [];
-  for (const member of cast) {
-    const norm = normalizePersonName(member.name);
+  const indexByName = new Map<string, number>();
+  const indexById = new Map<number, number>();
+  for (const raw of cast) {
+    const name = cleanCastName(raw.name);
+    if (!name) continue;
+    const member: CastMember = name === raw.name ? raw : { ...raw, name };
+    const norm = normalizePersonName(name);
     const hasRealId = Number.isSafeInteger(member.id) && member.id >= 1000;
-    if (norm && seenNames.has(norm)) continue;
-    if (hasRealId && seenIds.has(member.id)) continue;
-    if (norm) seenNames.add(norm);
-    if (hasRealId) seenIds.add(member.id);
+    const existingIndex =
+      (norm ? indexByName.get(norm) : undefined) ??
+      (hasRealId ? indexById.get(member.id) : undefined);
+    if (existingIndex !== undefined) {
+      const existing = out[existingIndex];
+      const keepExistingId = existing.id >= 1000 || member.id < 1000;
+      const merged: CastMember = {
+        ...existing,
+        id: keepExistingId ? existing.id : member.id,
+        character: existing.character || member.character,
+        profilePath: existing.profilePath || member.profilePath,
+      };
+      out[existingIndex] = merged;
+      if (merged.id >= 1000) indexById.set(merged.id, existingIndex);
+      if (norm) indexByName.set(norm, existingIndex);
+      continue;
+    }
+    const at = out.length;
     out.push(member);
+    if (norm) indexByName.set(norm, at);
+    if (hasRealId) indexById.set(member.id, at);
   }
   return out;
 }
@@ -42,7 +69,7 @@ const creditsCache = new BoundedTtlCache<CreditsPayload>({
 });
 
 function normalizePersonName(value: string): string {
-  return value
+  return cleanCastName(value)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -310,14 +337,19 @@ export async function withTmdbCastProfiles(
   let changed = false;
   const existingNorms = new Set<string>();
   const cast: CastMember[] = detail.cast.map((member) => {
-    const norm = normalizePersonName(member.name);
+    const nextName = cleanCastName(member.name);
+    const norm = normalizePersonName(nextName);
     if (norm) existingNorms.add(norm);
     const matched = norm ? extraByNorm.get(norm) : undefined;
     const nextProfile = member.profilePath || (norm ? credits.profiles.get(norm) ?? null : null);
     const nextCharacter = member.character || matched?.character || '';
-    if (nextProfile !== member.profilePath || nextCharacter !== member.character) {
+    if (
+      nextName !== member.name ||
+      nextProfile !== member.profilePath ||
+      nextCharacter !== member.character
+    ) {
       changed = true;
-      return { ...member, profilePath: nextProfile, character: nextCharacter };
+      return { ...member, name: nextName, profilePath: nextProfile, character: nextCharacter };
     }
     return member;
   });
@@ -328,7 +360,7 @@ export async function withTmdbCastProfiles(
       const norm = normalizePersonName(extra.name);
       if (!norm || existingNorms.has(norm)) continue;
       existingNorms.add(norm);
-      cast.push(extra);
+      cast.push({ ...extra, name: cleanCastName(extra.name) });
       changed = true;
     }
   }

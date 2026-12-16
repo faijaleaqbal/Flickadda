@@ -3,7 +3,9 @@
 import { recordOpening } from '@/lib/accountClient';
 import {
   buildProgressKey,
+  getSavedAudioLanguage,
   rememberWatchTitleMeta,
+  saveAudioLanguage,
 } from '@/lib/profileStorage';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -25,6 +27,7 @@ import {
   formatPlayerTime,
   parseNexusHistoryMessage,
   resolveDefaultAudioLanguage,
+  resolveInitialAudioPreference,
   type AudioLanguageOptionId,
 } from '@/lib/nexusBridge';
 import { formatReleaseDate, isUpcomingItem } from '@/lib/titleAvailability';
@@ -203,7 +206,9 @@ function PlaybackStage({
       </div>
       <div className="player-controls">
         <span className="player-status" role="status">
-          {isNexus || !frameLoaded ? status : 'Filix opened. Use its controls to pause, seek and check available audio.'}
+          {isNexus || !frameLoaded
+            ? status
+            : 'Filix opened. Click the picture to play or pause; use its controls to seek and check available audio.'}
         </span>
         <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
           Open player in a new tab
@@ -301,6 +306,13 @@ function WatchSession({
     rememberWatchTitleMeta(detail.type, detail.id, { title: detail.title, posterPath: detail.posterPath ?? null });
   }, [detail.id, detail.type, detail.title, detail.posterPath]);
 
+  // Runs after hydration and before any Play click, so the first render stays
+  // 'Auto' on both server and client. A saved preference never overrides a
+  // Hindi original's own track.
+  useEffect(() => {
+    setAudio(resolveInitialAudioPreference(detail.originalLanguage, getSavedAudioLanguage()));
+  }, [detail.originalLanguage]);
+
   useEffect(() => {
     if (!profileReady || isUpcoming || !available || isGuestAccount) return;
     recordOpening(activeProfile.id, progressKey, detail.title);
@@ -349,11 +361,10 @@ function WatchSession({
     if (selectedProvider?.id === providerId && !failed) return;
     const position = playbackPosition();
     saveProgress(latestPlayback.current, true);
-    setAudio('auto');
     setNotice('');
     attemptedProviders.current.clear();
     if (launch && providerId !== 'vidsrc') {
-      startPlayer(providerId, position, 'auto');
+      startPlayer(providerId, position, audio);
     } else {
       switchingAudio.current = false;
       setManualProviderId(providerId);
@@ -403,9 +414,11 @@ function WatchSession({
     const position = latestPlayback.current?.currentTime ?? launch.position;
     saveProgress(latestPlayback.current, true);
     if (fallback) {
-      setAudio('auto');
+      // A failed source falls back on the title's own language, never a stale
+      // preference that may not exist on the backup player.
+      setAudio(originalAudio);
       setNotice(selectedProvider.label + ' did not start. Trying ' + fallback.label + ' automatically.');
-      startPlayer(fallback.id, position, 'auto');
+      startPlayer(fallback.id, position, originalAudio);
     } else {
       setFailed(true);
       setNotice('Playback could not start. Try again or choose another player.');
@@ -415,6 +428,7 @@ function WatchSession({
   function handleAudioSelect(option: AudioLanguageOptionId) {
     if (option === audio || switchingAudio.current) return;
     const position = playbackPosition();
+    saveAudioLanguage(option);
     setNotice('');
     if (selectedProvider?.id === 'nexus' && launch && !failed) {
       startPlayer('nexus', position, option, audio);
@@ -520,10 +534,19 @@ function WatchSession({
               {!profileReady ? (
                 <div className="player-frame player-placeholder" aria-label="Loading profile" aria-busy="true" />
               ) : selectedProvider.id === 'vidsrc' ? (
-                <div className="player-controls">
-                  <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                <div className="watch-unavailable external-player-panel">
+                  <p>
+                    <strong>VidSrc opens in a new tab, not inside MovieDekho.</strong>{' '}
+                    Its player refuses to run inside MovieDekho&apos;s sandboxed frame, so VidSrc&apos;s own page
+                    takes over. MovieDekho cannot see or save your progress while you watch there; Nexus does
+                    keep your place.
+                  </p>
+                  <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
                     Open VidSrc in a new tab
                   </a>
+                  <p className="player-status">
+                    Nothing happened? Allow pop-ups for MovieDekho, or pick another player above.
+                  </p>
                 </div>
               ) : launch && !failed ? (
                 <PlaybackStage

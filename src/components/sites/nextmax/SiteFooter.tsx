@@ -80,7 +80,7 @@ export function SiteFooter() {
             vary by provider and region.
           </p>
           <span className="footer-meta-line">
-            © 2026 MOVIDEKHO · GUEST LIBRARY IN BROWSER (30 DAYS) · ACCOUNT SYNC WHEN SIGNED IN
+            © 2026 MOVIEDEKHO · GUEST LIBRARY IN BROWSER (30 DAYS) · ACCOUNT SYNC WHEN SIGNED IN
           </span>
         </div>
       </div>

@@ -21,6 +21,7 @@ import { useProfile } from './ProfileProvider';
 import { cardRatingLabel, formatRatingLabel } from './ratingLabel';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
+import { TrailerButton } from './TrailerButton';
 
 interface TitleDetailClientProps {
   detail: TitleDetail;
@@ -308,17 +309,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
                 </>
               )}
 
-              {detail.trailerKey && /^[A-Za-z0-9_-]{4,32}$/.test(detail.trailerKey) && (
-                <a
-                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(detail.trailerKey)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="dialog-pill"
-                >
-                  <PlayArrowIcon size={18} />
-                  <span>Trailer</span>
-                </a>
-              )}
+              <TrailerButton trailerKey={detail.trailerKey} />
 
               <Link href={categoryHref} className="dialog-pill">
                 {categoryLabel}

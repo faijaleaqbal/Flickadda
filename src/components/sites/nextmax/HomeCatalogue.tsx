@@ -10,8 +10,10 @@ import { enforceRailTypePurity } from '@/lib/homeRails';
 import type { MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
+  'top-10':
+    'Released films with 3,000+ votes and a weighted score of 7.0 or higher. Ordered by weighted rating, so a 7.6 with more votes can sit above a 7.9.',
   'top-rated-shows':
-    'Ordered by weighted rating (score and vote count), so rank can differ from display rating.',
+    'Released shows with 1,000+ votes and a weighted score of 7.0 or higher. Ordered by weighted rating, so a 7.6 with more votes can sit above a 7.9.',
 };
 
 interface HomeCatalogueProps {
@@ -38,7 +40,7 @@ export function HomeCatalogue({
         <HeroCarousel slides={slides} />
 
         <section className="home-discovery" aria-labelledby="find-title">
-          <p className="eyebrow">MOVIDEKHO</p>
+          <p className="eyebrow">MOVIEDEKHO</p>
           <h2 id="find-title">Explore movies and web series</h2>
           <HomeSearchBox />
           <div className="home-discovery-links">

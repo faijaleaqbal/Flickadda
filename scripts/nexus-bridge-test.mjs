@@ -14,6 +14,7 @@ import {
   isAudioLanguageOptionId,
   parseNexusHistoryMessage,
   resolveDefaultAudioLanguage,
+  resolveInitialAudioPreference,
 } from '../src/lib/nexusBridge.ts';
 
 const nexus = STREAM_PROVIDERS.find((provider) => provider.id === 'nexus');
@@ -57,7 +58,7 @@ test('Nexus options add language, autoplay, and a validated history bridge', () 
 });
 
 test('Nexus options drop invalid languages, origins, and history ids', () => {
-  for (const audioLanguage of ['english', 'en;evil=1', '', null]) {
+  for (const audioLanguage of ['english', 'en;evil=1', 'auto', 'AUTO', '', null]) {
     const url = new URL(buildAllowedProviderEmbedUrl(
       nexus,
       { type: 'movie', id: 157336 },
@@ -173,6 +174,14 @@ test('history ids, audio labels, and clock formatting are stable', () => {
   assert.equal(resolveDefaultAudioLanguage('hi'), 'hi');
   assert.equal(resolveDefaultAudioLanguage('ja'), 'auto');
   assert.equal(resolveDefaultAudioLanguage(null), 'auto');
+  // A saved preference must never replace a Hindi original's own track.
+  assert.equal(resolveInitialAudioPreference('hi', 'en'), 'hi');
+  assert.equal(resolveInitialAudioPreference('hi-IN', null), 'hi');
+  assert.equal(resolveInitialAudioPreference('en', null), 'en');
+  assert.equal(resolveInitialAudioPreference('en', 'hi'), 'hi');
+  assert.equal(resolveInitialAudioPreference('ja', null), 'auto');
+  assert.equal(resolveInitialAudioPreference('ja', 'en'), 'en');
+  assert.equal(resolveInitialAudioPreference(null, null), 'auto');
   assert.equal(isAudioLanguageOptionId('en'), true);
   assert.equal(isAudioLanguageOptionId('hi'), true);
   assert.equal(isAudioLanguageOptionId('auto'), true);

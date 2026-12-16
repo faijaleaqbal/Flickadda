@@ -116,8 +116,8 @@ export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
     } else if (rail.sort === 'top-rated') {
       notes[rail.id] =
         rail.type === 'movie'
-          ? 'Bayesian weighted rating across the full movie catalogue — top-voted titles first.'
-          : 'Bayesian weighted rating across the full show catalogue — top-voted titles first.';
+          ? 'Released films with 3,000+ votes and a weighted score of 7.0 or higher — ordered by weighted rating, so a 7.6 with more votes can sit above a 7.9.'
+          : 'Released shows with 1,000+ votes and a weighted score of 7.0 or higher — ordered by weighted rating, so a 7.6 with more votes can sit above a 7.9.';
     } else {
       notes[rail.id] = 'Ranked by popularity and vote count.';
     }

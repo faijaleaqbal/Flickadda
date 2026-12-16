@@ -173,7 +173,9 @@ function applyNexusEmbedOptions(url: URL, options: ProviderEmbedOptions): void {
   if (options.autoplay === true) url.searchParams.set('autoplay', 'true');
 
   const audioLanguage = typeof options.audioLanguage === 'string' ? options.audioLanguage.trim().toLowerCase() : '';
-  if (audioLanguage && AUDIO_LANGUAGE_PATTERN.test(audioLanguage)) {
+  // 'auto' means "let the provider pick", so Nexus must not receive lang=auto.
+  // Nothing is appended in that case and the embed falls back to the title's own audio.
+  if (audioLanguage && audioLanguage !== 'auto' && AUDIO_LANGUAGE_PATTERN.test(audioLanguage)) {
     url.searchParams.set('lang', audioLanguage);
   }
 

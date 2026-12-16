@@ -28,6 +28,12 @@ export interface SearchOptions {
    * titles that exist but cannot be found by their exact name.
    */
   publishedOverrides?: ReadonlySet<string>;
+  /**
+   * The caller has already restricted the pool to searchable catalogue cards
+   * (used by the deterministic library-wide search pool), so the per-curated-
+   * record publication gate is skipped.
+   */
+  skipPublishedFilter?: boolean;
 }
 
 export interface SearchResult {
@@ -206,7 +212,7 @@ function filterItems(items: MediaItem[], options: SearchOptions): MediaItem[] {
   const type = options.type ?? 'all';
   return items.filter((item) => {
     if (!matchesCategory(item, type)) return false;
-    const overridden = options.publishedOverrides?.has(`${item.type}:${item.id}`);
+    const overridden = options.skipPublishedFilter === true || options.publishedOverrides?.has(`${item.type}:${item.id}`);
     if (!overridden && !isCataloguePublished(item)) return false;
     if (options.filters && !matchesFilters(item, options.filters)) return false;
     return true;
@@ -256,6 +262,14 @@ function rankedHits(items: MediaItem[], query: string, options: SearchOptions) {
   hits.sort(compareHits);
   const strong = hits.filter(({ score }) => score >= 600);
   return { pool, hits, strong };
+}
+
+/**
+ * Eagerly builds the per-item normalisation cache for a search pool so the
+ * first real query after server start does not pay for 100k+ title parses.
+ */
+export function warmSearchPool(items: MediaItem[]): void {
+  for (const item of items) getNormalizedItem(item);
 }
 
 function suggestionItems(items: MediaItem[], query: string, options: SearchOptions): MediaItem[] {

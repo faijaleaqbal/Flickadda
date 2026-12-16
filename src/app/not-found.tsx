@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <>
-      <SiteHeader />
+      <SiteHeader suppressActiveNav />
       <main className="page page-body">
         <div className="empty-state" role="status">
           <span className="empty-state-mark" aria-hidden="true">

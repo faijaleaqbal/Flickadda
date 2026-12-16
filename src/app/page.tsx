@@ -20,7 +20,7 @@ import type { MediaItem } from '@/types/nextmax';
 
 export const metadata = publicMetadata(
   '/',
-  `${SITE_NAME} — ${SITE_TAGLINE}`,
+  `${SITE_NAME} | ${SITE_TAGLINE}`,
   SITE_DESCRIPTION
 );
 

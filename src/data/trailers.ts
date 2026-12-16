@@ -18,6 +18,18 @@ export interface VerifiedTrailer {
 }
 
 export const VERIFIED_TRAILERS: Readonly<Record<string, VerifiedTrailer>> = {
+  // Dilwale Dulhania Le Jayenge (1995) — checked via YouTube oEmbed 2026-12-17.
+  'movie:19404': {
+    key: 'Ya1lIMPmmzA',
+    videoTitle: 'Dilwale Dulhania Le Jayenge | Official Trailer | Shah Rukh Khan | Kajol | YRF Trailers',
+    channel: 'YRF Trailers',
+  },
+  // Dune: Part Two (2024) — checked via YouTube oEmbed 2026-12-17.
+  'movie:693134': {
+    key: 'Way9Dexny3w',
+    videoTitle: 'Dune: Part Two | Official Trailer | Warner Bros.',
+    channel: 'Warner Bros.',
+  },
   // 3 Idiots (2009)
   'movie:20453': {
     key: 'K0eDlFX9GMc',

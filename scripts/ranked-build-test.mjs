@@ -35,23 +35,57 @@ test('server library filters include historical and Hindi records and paginate b
   }
   const historical = paginateRankedIndex(libraryIndex('movie'), { ...EMPTY_RANKED_FILTERS, decade: '1930' }, 1);
   assert.ok(historical.totalItems > 0);
+
+  // The default Movies/Shows list opens on released titles, newest first; upcoming
+  // and in-production cards stay in the library but never lead the first page.
+  const { isUpcomingItem } = await import('../src/lib/titleAvailability.ts');
+  const today = new Date().toISOString().slice(0, 10);
+  for (const type of ['movie', 'tv']) {
+    const library = libraryIndex(type);
+    const firstPage = paginateRankedIndex(library, EMPTY_RANKED_FILTERS, 1).items;
+    assert.ok(firstPage.length > 0);
+    assert.ok(
+      firstPage.every((card) => card.releaseDate && card.releaseDate <= today && !isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' }, today)),
+      `${type} library must not lead with unreleased titles`
+    );
+    const releasedTail = library.items.findLastIndex((card) => !isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' }, today));
+    const leftovers = library.items.slice(releasedTail + 1);
+    assert.ok(leftovers.every((card) => isUpcomingItem({ releaseDate: card.releaseDate, status: card.status ?? '' }, today)), `${type} upcoming titles sit after every released title`);
+  }
 });
 
 test('ranked pools stay unique, vote-qualified and in rail order', async () => {
   const { loadRankedIndex, libraryIndex, topRatedIndex } = await import('../src/lib/rankedIndexes.server.ts');
   const { buildRankedHomeRails } = await import('../src/lib/homeRankedRails.server.ts');
   const { isLowQualityShow } = await import('../src/lib/showGenres.ts');
-  const { compareTopRated } = await import('../src/lib/ranking.ts');
+  const { compareTopRated, isTopRatedEligible } = await import('../src/lib/ranking.ts');
   const { shelves } = await buildRankedHomeRails();
   for (const type of ['movie', 'tv']) {
     for (const sort of ['popular', 'trending', 'top-rated', 'latest']) {
-      // Top Rated is derived from the library index at runtime, so every other
-      // listing view and this one describe exactly the same catalogue.
+      // Top Rated is derived from the library index at runtime as an
+      // eligibility-gated subset (released, enough votes, weighted score).
       const { items, total } = sort === 'top-rated' ? topRatedIndex(type) : await loadRankedIndex(type, sort);
       assert.equal(new Set(items.map((card) => card.id)).size, total);
       assert.equal(items.length, total);
       if (sort === 'top-rated') {
-        assert.equal(total, libraryIndex(type).total, 'Top Rated must cover the whole library');
+        const libraryTotal = libraryIndex(type).total;
+        assert.ok(total > 0 && total < libraryTotal, 'Top Rated lists only eligible titles, not the whole library');
+        for (const card of items) {
+          assert.ok(
+            isTopRatedEligible(
+              {
+                type: card.type,
+                rating: card.rating > 0 ? card.rating : null,
+                voteCount: card.voteCount,
+                releaseDate: card.releaseDate,
+                status: card.status ?? '',
+                year: card.year,
+              },
+              new Date().toISOString().slice(0, 10)
+            ),
+            `Top Rated includes ineligible ${type}:${card.id}`
+          );
+        }
         for (let i = 1; i < items.length; i += 1) {
           // Ranked cards carry every field compareTopRated reads, so the order
           // is verified against the same comparator the index was built with.
@@ -63,15 +97,8 @@ test('ranked pools stay unique, vote-qualified and in rail order', async () => {
       }
       for (const card of items) {
         assert.equal(card.type, type);
-        // Top Rated mirrors the library catalogue exactly (anime included) so its
-        // counts match every other listing; the curated anime exclusion only
-        // applies to the home rails, which is asserted separately below.
-        if (sort !== 'top-rated') {
-          assert.ok(!(card.language === 'ja' && card.genres.includes('Animation')));
-        }
-        if (sort !== 'top-rated') {
-          assert.ok(card.releaseDate <= new Date().toISOString().slice(0, 10));
-        }
+        assert.ok(!(card.language === 'ja' && card.genres.includes('Animation')));
+        assert.ok(card.releaseDate <= new Date().toISOString().slice(0, 10));
         if (sort === 'popular' || sort === 'trending') {
           assert.ok(card.voteCount >= 25 && card.rating > 0 && !isLowQualityShow(card));
         }
@@ -175,4 +202,31 @@ test('show language facet counts match the filtered catalogue', async () => {
       }
     }
   }
+});
+
+test('search is deterministic and recommendations fill sparse curated titles', async () => {
+  const { executeSearch, getSearchPool } = await import('../src/lib/searchServer.ts');
+  const counts = [];
+  const orders = [];
+  for (let i = 0; i < 3; i += 1) {
+    const result = await executeSearch('3 Idiots');
+    counts.push(result.total);
+    orders.push(result.items.map((item) => `${item.type}:${item.id}`).join(','));
+  }
+  assert.deepEqual(counts, [1, 1, 1], 'the same query must return the same count every time');
+  assert.equal(new Set(orders).size, 1);
+  const pool = await getSearchPool();
+  assert.ok(pool.length > 100000, 'search covers the whole library snapshot');
+  const keys = new Set(pool.map((item) => `${item.type}:${item.id}`));
+  assert.equal(keys.size, pool.length, 'search pool has no duplicates');
+
+  const { libraryRecommendations } = await import('../src/lib/libraryRecommendations.server.ts');
+  const ddlj = libraryRecommendations({ id: 19404, type: 'movie', genres: ['Drama', 'Comedy', 'Romance'], originalLanguage: 'hi' }, new Set(), 12);
+  assert.ok(ddlj.length >= 6, `DDLJ should have a full More Like This rail, got ${ddlj.length}`);
+  assert.ok(ddlj.every((rec) => rec.id !== 19404 && rec.type === 'movie' && rec.posterPath));
+  assert.ok(ddlj.filter((rec) => rec.originalLanguage === 'hi').length >= Math.ceil(ddlj.length / 2), 'Hindi cinema leads DDLJ suggestions');
+  assert.ok(ddlj.some((rec) => rec.id === 19404) === false);
+  const dune = libraryRecommendations({ id: 693134, type: 'movie', genres: ['Science Fiction', 'Adventure'], originalLanguage: 'en' }, new Set(), 12);
+  assert.ok(dune.length >= 6, `Dune Part Two should have a full More Like This rail, got ${dune.length}`);
+  assert.ok(dune.every((rec) => rec.id !== 693134 && rec.posterPath));
 });

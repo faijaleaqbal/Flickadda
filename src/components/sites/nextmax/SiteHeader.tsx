@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'HOME' },
   { href: '/movies', label: 'MOVIES' },
   { href: '/shows', label: 'SHOWS' },
+  { href: '/calendar', label: 'CALENDAR' },
   { href: '/my-list', label: 'MY LIST' },
   { href: '/search', label: 'SEARCH' },
 ] as const;
@@ -38,7 +39,7 @@ function isNavItemActive(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SiteHeader() {
+export function SiteHeader({ suppressActiveNav = false }: { suppressActiveNav?: boolean } = {}) {
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -140,7 +141,9 @@ export function SiteHeader() {
 
         <nav className="nav-links" aria-label="Primary">
           {NAV_ITEMS.map((item) => {
-            const isActive = isNavItemActive(item.href, pathname ?? '/');
+            // A 404 keeps its URL (e.g. /movies/unknown), so the section nav must
+            // not stay highlighted on a page that does not exist.
+            const isActive = !suppressActiveNav && isNavItemActive(item.href, pathname ?? '/');
             return (
               <Link
                 key={item.href}
