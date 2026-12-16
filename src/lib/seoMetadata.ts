@@ -6,7 +6,7 @@ function siteOrigin() {
     const url = new URL(process.env.MOVIDEKHO_ORIGIN || '');
     if (url.protocol === 'https:' && !url.username && !url.password && url.href === url.origin + '/') return url.origin;
   } catch { /* Local development and existing deployments use the default canonical host. */ }
-  return 'https://moviedekho.me';
+  return 'https://flickadda.duckdns.org';
 }
 
 export const SITE_ORIGIN = siteOrigin();

@@ -17,7 +17,7 @@ sudo chmod 0600 /etc/moviedekho/app.env
 Set these values in the service environment file. Retain the host's existing auth and mail configuration where applicable.
 
 ```ini
-MOVIDEKHO_ORIGIN=https://moviedekho.me
+MOVIDEKHO_ORIGIN=https://flickadda.duckdns.org
 MOVIDEKHO_DATA_DIR=/var/lib/moviedekho/account
 MOVIDEKHO_TRUST_REAL_IP=1
 HOSTNAME=127.0.0.1
@@ -53,7 +53,7 @@ mkdir -p /srv/moviedekho/releases
 git worktree add --detach "$release" "$commit"
 cd "$release"
 npm ci --include=dev
-MOVIDEKHO_ORIGIN=https://moviedekho.me npm run build
+MOVIDEKHO_ORIGIN=https://flickadda.duckdns.org npm run build
 cp -a public .next/standalone/
 cp -a .next/static .next/standalone/.next/
 if [ -L /srv/moviedekho/current ]; then readlink -f /srv/moviedekho/current > /srv/moviedekho/previous-release; fi
@@ -62,7 +62,7 @@ mv -Tf "/srv/moviedekho/.next-$commit" /srv/moviedekho/current
 sudo systemctl daemon-reload
 sudo systemctl restart moviedekho.service
 curl -fsS --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/health
-curl -fsS https://moviedekho.me/health
+curl -fsS https://flickadda.duckdns.org/health
 ```
 
 Both endpoints must return HTTP 200 with status ok and the commit printed by git rev-parse HEAD. Check that all eight index counts meet the production minimums. Run the baseline checks in [production.md](production.md). If a check fails, review sudo journalctl -u moviedekho.service -n 100 --no-pager and roll back.
@@ -79,18 +79,18 @@ release="/srv/moviedekho/releases/rollback-$commit-$(date +%s)"
 git -C /srv/moviedekho/repo worktree add --detach "$release" "$commit"
 cd "$release"
 npm ci --include=dev
-MOVIDEKHO_ORIGIN=https://moviedekho.me npm run build
+MOVIDEKHO_ORIGIN=https://flickadda.duckdns.org npm run build
 cp -a public .next/standalone/
 cp -a .next/static .next/standalone/.next/
 ln -s "$release" "/srv/moviedekho/.rollback-$commit"
 mv -Tf "/srv/moviedekho/.rollback-$commit" /srv/moviedekho/current
 sudo systemctl restart moviedekho.service
 curl -fsS --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/health
-curl -fsS https://moviedekho.me/health
+curl -fsS https://flickadda.duckdns.org/health
 ```
 
-If the rollback predates /health, use curl -fsS https://moviedekho.me/api/list?type=movie instead and verify the expected commit on disk. Record the rollback commit in the deployment log.
+If the rollback predates /health, use curl -fsS https://flickadda.duckdns.org/api/list?type=movie instead and verify the expected commit on disk. Record the rollback commit in the deployment log.
 
 ## Migrating a host from the earlier brand name
 
-This release renames every environment variable, cookie, browser storage key, systemd unit, service account and data directory to the MovieDekho spelling. Before restarting the service on a host created with the earlier brand, update the environment file keys to MOVIDEKHO_ORIGIN, MOVIDEKHO_DATA_DIR, MOVIDEKHO_TRUST_REAL_IP and MOVIDEKHO_ALLOW_GUEST (plus MOVIDEKHO_BUILD_COMMIT or MOVIDEKHO_RANKED_STATE where used), and point MOVIDEKHO_DATA_DIR at the existing account directory so the existing accounts.sqlite stays in use. If MOVIDEKHO_DATA_DIR is unset, production logs a warning and falls back to ./.account-data, which starts an empty account database. Rename the corresponding /etc, /var/lib, /var/backups and /srv paths and the systemd unit and ranked timer to moviedekho as shown above, then run sudo systemctl daemon-reload. Browser-side session, locale and guest library keys are also renamed; because moviedekho.me is a new origin, old-origin guest storage would not have carried over regardless.
+This release renames every environment variable, cookie, browser storage key, systemd unit, service account and data directory to the MovieDekho spelling. Before restarting the service on a host created with the earlier brand, update the environment file keys to MOVIDEKHO_ORIGIN, MOVIDEKHO_DATA_DIR, MOVIDEKHO_TRUST_REAL_IP and MOVIDEKHO_ALLOW_GUEST (plus MOVIDEKHO_BUILD_COMMIT or MOVIDEKHO_RANKED_STATE where used), and point MOVIDEKHO_DATA_DIR at the existing account directory so the existing accounts.sqlite stays in use. If MOVIDEKHO_DATA_DIR is unset, production logs a warning and falls back to ./.account-data, which starts an empty account database. Rename the corresponding /etc, /var/lib, /var/backups and /srv paths and the systemd unit and ranked timer to moviedekho as shown above, then run sudo systemctl daemon-reload. Browser-side session, locale and guest library keys are also renamed.

@@ -38,7 +38,7 @@ sudo systemctl list-timers moviedekho-ranked.timer
 sudo journalctl -u moviedekho-ranked.service -n 100 --no-pager
 ```
 
-Add RANKED_INDEX_DIR=/var/lib/moviedekho/ranked/current to /etc/moviedekho/app.env after seeding. Restart moviedekho.service once and verify curl -fsS https://moviedekho.me/health. A failed generation leaves its staging directory for inspection.
+Add RANKED_INDEX_DIR=/var/lib/moviedekho/ranked/current to /etc/moviedekho/app.env after seeding. Restart moviedekho.service once and verify curl -fsS https://flickadda.duckdns.org/health. A failed generation leaves its staging directory for inspection.
 
 To revert only the ranked generation, validate and select the previous generation under the rebuild lock.
 
@@ -52,7 +52,7 @@ sudo -u moviedekho bash -euc '
   ln -s "$previous" "$root/.rollback-$$"
   mv -Tf "$root/.rollback-$$" "$root/current"
 '
-curl -fsS https://moviedekho.me/health
+curl -fsS https://flickadda.duckdns.org/health
 ```
 
 Use journalctl -u moviedekho-ranked.service for rebuild logs. Configure journald retention under [Journal] in /etc/systemd/journald.conf.d/90-retention.conf, for example SystemMaxUse=500M and MaxRetentionSec=14day. Keep current, previous, and any externally backed-up generations. Review disk usage weekly and prune older unreferenced generations and failed staging directories under the rebuild lock. Rotate the growing detail cache under the same lock when needed. Keep trending-snapshots.json so Trending can compute deltas.
@@ -90,29 +90,16 @@ Enable the CloudWatch Agent on the EC2 instance with the CloudWatchAgentServerPo
 
 ## Contact and canonical domain
 
-Set CONTACT_EMAIL to a monitored mailbox in /etc/moviedekho/app.env and restart moviedekho.service. Contact, DMCA, privacy, and terms use mailto. The former contact form and POST handler are retired. Open each page, check the address, then send an owner-run test email and confirm inbox delivery and replies. Until a mailbox exists on moviedekho.me, keep the working address the host already uses; switch CONTACT_EMAIL only once the new mailbox exists and has been tested.
+Set CONTACT_EMAIL to a monitored mailbox in /etc/moviedekho/app.env and restart moviedekho.service. Contact, DMCA, privacy, and terms use mailto. The former contact form and POST handler are retired. Open each page, check the address, then send an owner-run test email and confirm inbox delivery and replies.
 
-The canonical origin is https://moviedekho.me. siteOrigin() defaults to it, and robots.txt, sitemap.xml, canonical links and Open Graph tags all follow SITE_ORIGIN. DNS for moviedekho.me is managed at the domain's registrar or DNS provider, not in this repository:
-
-1. Associate a durable public IPv4 address, such as an EC2 Elastic IP. At the DNS provider for moviedekho.me, point the apex A record (@) to that IP and add www as a CNAME to moviedekho.me. Add an AAAA record only when the host has working public IPv6 on ports 80 and 443. Start with a 300-second TTL. Leave the legacy DuckDNS hostname pointing at the same host so the 301 redirect can be served.
-2. Confirm DNS with dig +short A moviedekho.me and dig +short CNAME www.moviedekho.me. Allow inbound 80 and 443 to Caddy and keep the Node port private.
-3. Set MOVIDEKHO_ORIGIN=https://moviedekho.me in /etc/moviedekho/app.env. Use the same value for the build command in deploy.md and rebuild main to update sitemap, robots and metadata. Add https://moviedekho.me (and https://www.moviedekho.me if the alias is used) to the authorized JavaScript origins of the Google OAuth client when Google sign-in is enabled.
-4. Update /etc/caddy/Caddyfile. Keep the new origin serving until its certificate, configuration and app health are verified. Then use a permanent 301 redirect on the legacy host and the www alias. The app itself also returns a 301 from the legacy hostname to the same path and query on https://moviedekho.me (see next.config.ts). Caddy obtains certificates and redirects HTTP automatically. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+The production origin is https://flickadda.duckdns.org. Keep the DuckDNS hostname pointed at the production host and serve it directly over HTTPS. Set MOVIDEKHO_ORIGIN=https://flickadda.duckdns.org for both the service and the build. Use the same authorized JavaScript origin for Google sign-in. Caddy handles the HTTPS upgrade. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
 
 ```caddyfile
-moviedekho.me {
+flickadda.duckdns.org {
     encode zstd gzip
     reverse_proxy 127.0.0.1:3000 {
         header_up X-Real-IP {remote_host}
     }
-}
-
-www.moviedekho.me {
-    redir https://moviedekho.me{uri} 301
-}
-
-flickadda.duckdns.org {
-    redir https://moviedekho.me{uri} 301
 }
 ```
 
@@ -120,7 +107,7 @@ flickadda.duckdns.org {
 sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 curl -fsSI http://moviedekho.me
-curl -fsS https://moviedekho.me/health
+curl -fsS https://flickadda.duckdns.org/health
 curl -fsSI 'https://flickadda.duckdns.org/movies?sort=top'
 curl -fsS https://moviedekho.me/robots.txt
 curl -fsS https://moviedekho.me/sitemap.xml
@@ -135,7 +122,7 @@ After deploying the merged main commit, compare the public /health commit and co
 ```sh
 git -C /srv/moviedekho/current rev-parse HEAD
 sudo systemctl status moviedekho.service --no-pager
-curl -fsS https://moviedekho.me/health
+curl -fsS https://flickadda.duckdns.org/health
 for type in movie tv; do
   for sort in popular trending top-rated latest; do
     curl -fsS "https://moviedekho.me/api/list?type=$type&sort=$sort" |
@@ -232,7 +219,7 @@ Merge the final gaps PR, then run the [main-only deploy sequence](deploy.md#depl
 ```sh
 sudoedit /etc/moviedekho/app.env
 sudo systemctl restart moviedekho.service
-curl -fsS https://moviedekho.me/health
+curl -fsS https://flickadda.duckdns.org/health
 for path in contact dmca privacy terms; do
   curl -fsS "https://moviedekho.me/$path" | grep -q 'href="mailto:' && printf '%s mailto OK\n' "$path"
 done

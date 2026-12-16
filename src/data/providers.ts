@@ -7,18 +7,18 @@ const NEXUS_HISTORY_ID_PATTERN = /^[\w:.-]{1,128}$/;
 /** Selectable stream providers in default-preference order. */
 export const STREAM_PROVIDERS = [
   {
+    id: 'filix',
+    label: 'Filix',
+    host: 'nhdapi.com',
+    movieUrlTemplate: 'https://nhdapi.com/movie/{id}?autoplay=0',
+    tvUrlTemplate: 'https://nhdapi.com/tv/{id}/{season}/{episode}?autoplay=0',
+  },
+  {
     id: 'nexus',
     label: 'Nexus',
     host: 'nxsha.space',
     movieUrlTemplate: 'https://nxsha.space/embed/movie/{id}?autoplay=false',
     tvUrlTemplate: 'https://nxsha.space/embed/tv/{id}/{season}/{episode}?autoplay=false',
-  },
-  {
-    id: 'filix',
-    label: 'Filix (backup)',
-    host: 'nhdapi.com',
-    movieUrlTemplate: 'https://nhdapi.com/movie/{id}?autoPlay=false',
-    tvUrlTemplate: 'https://nhdapi.com/tv/{id}/{season}/{episode}?autoPlay=false',
   },
   {
     id: 'vidsrc',
@@ -144,10 +144,11 @@ export function buildProviderEmbedUrl(
 }
 
 export interface ProviderEmbedOptions {
-  /** Nexus only: preferred audio-track language code (for example "en" or "hi"). */
+  /** Preferred language code. Filix accepts language names in its embed URL. */
   audioLanguage?: string | null;
   /** Nexus/Filix: let the embed start playing without a second click (used to resume after audio switches/reloads/fallbacks). */
   autoplay?: boolean;
+  startAt?: number;
   /** Nexus only: enables the embed's parent history/seek bridge for this iframe. */
   history?: { parentOrigin: string; historyId: string } | null;
 }
@@ -203,10 +204,16 @@ export function buildAllowedProviderEmbedUrl(
     target.season ?? 1,
     target.episode ?? 1
   );
-  if (provider.id === 'filix' && options.autoplay === true) {
+  if (provider.id === 'filix') {
     const url = new URL(raw);
     if (url.origin !== 'https://nhdapi.com') return raw;
-    url.searchParams.set('autoPlay', 'true');
+    if (options.autoplay) url.searchParams.set('autoplay', '1');
+    if (options.audioLanguage === 'hi') url.searchParams.set('lang', 'hindi');
+    if (options.audioLanguage === 'en') url.searchParams.set('lang', 'english');
+    if (typeof options.startAt === 'number' && Number.isFinite(options.startAt) && options.startAt >= 0) {
+      // Filix uses its own saved position when start is zero. One second is its earliest explicit seek.
+      url.searchParams.set('start', String(Math.max(1, Math.floor(options.startAt))));
+    }
     return url.toString();
   }
   if (provider.id !== 'nexus') return raw;

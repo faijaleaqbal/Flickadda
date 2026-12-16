@@ -24,12 +24,14 @@ export function WatchProgressEditor({
   type,
   season,
   episode,
+  tracksProgress = true,
 }: {
   id: number;
   type: MediaType;
   season?: number;
   episode?: number;
   runtimeMinutes?: number | null;
+  tracksProgress?: boolean;
 }) {
   const { authState, getProgressForTitle } = useProfile();
   const progress = getProgressForTitle(type, id, season, episode);
@@ -44,13 +46,15 @@ export function WatchProgressEditor({
   }
 
   if (!existing || existing.positionSeconds <= 0) {
+    if (!tracksProgress) {
+      return <p className="watch-disclosure">This player tracks playback separately from MovieDekho.</p>;
+    }
     return <p className="watch-disclosure">Your position is saved automatically while you watch.</p>;
   }
 
   return (
     <p className="watch-disclosure" data-resume-status="true">
-      Saved automatically · pressing Play resumes at {clock(existing.positionSeconds)}. Use “Start over” above to
-      begin again.
+      Saved at {clock(existing.positionSeconds)}. Use “Start over” above to begin again.
     </p>
   );
 }

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  DEFAULT_STREAM_PROVIDER,
   STREAM_PROVIDERS,
   buildAllowedProviderEmbedUrl,
 } from '../src/data/providers.ts';
@@ -17,11 +16,12 @@ import {
   resolveDefaultAudioLanguage,
 } from '../src/lib/nexusBridge.ts';
 
+const nexus = STREAM_PROVIDERS.find((provider) => provider.id === 'nexus');
 const filix = STREAM_PROVIDERS.find((provider) => provider.id === 'filix');
 const vidsrc = STREAM_PROVIDERS.find((provider) => provider.id === 'vidsrc');
 
 test('default Nexus URL keeps autoplay off and no language while hiding download/app prompts', () => {
-  const raw = buildAllowedProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, { type: 'movie', id: 157336 });
+  const raw = buildAllowedProviderEmbedUrl(nexus, { type: 'movie', id: 157336 });
   const url = new URL(raw);
   assert.equal(url.origin, NEXUS_EMBED_ORIGIN);
   assert.equal(url.pathname, '/embed/movie/157336');
@@ -32,19 +32,19 @@ test('default Nexus URL keeps autoplay off and no language while hiding download
   assert.equal(url.searchParams.has('history'), false);
   assert.equal(url.searchParams.has('history_id'), false);
 
-  const tv = new URL(buildAllowedProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, { type: 'tv', id: 1396, season: 1, episode: 1 }));
+  const tv = new URL(buildAllowedProviderEmbedUrl(nexus, { type: 'tv', id: 1396, season: 1, episode: 1 }));
   assert.equal(tv.pathname, '/embed/tv/1396/1/1');
 });
 
 test('Nexus options add language, autoplay, and a validated history bridge', () => {
   const raw = buildAllowedProviderEmbedUrl(
-    DEFAULT_STREAM_PROVIDER,
-    { type: 'tv', id: 1396, season: 1, episode: 1 },
+    nexus,
+      { type: 'tv', id: 1396, season: 1, episode: 1 },
     undefined,
     {
       audioLanguage: 'EN',
       autoplay: true,
-      history: { parentOrigin: 'https://moviedekho.me', historyId: 'history-123' },
+      history: { parentOrigin: 'https://flickadda.duckdns.org', historyId: 'history-123' },
     }
   );
   const url = new URL(raw);
@@ -52,23 +52,23 @@ test('Nexus options add language, autoplay, and a validated history bridge', () 
   assert.equal(url.searchParams.get('lang'), 'en');
   assert.equal(url.searchParams.get('autoplay'), 'true');
   assert.equal(url.searchParams.get('history'), '1');
-  assert.equal(url.searchParams.get('parent_origin'), 'https://moviedekho.me');
+  assert.equal(url.searchParams.get('parent_origin'), 'https://flickadda.duckdns.org');
   assert.equal(url.searchParams.get('history_id'), 'history-123');
 });
 
 test('Nexus options drop invalid languages, origins, and history ids', () => {
   for (const audioLanguage of ['english', 'en;evil=1', '', null]) {
     const url = new URL(buildAllowedProviderEmbedUrl(
-      DEFAULT_STREAM_PROVIDER,
+      nexus,
       { type: 'movie', id: 157336 },
       undefined,
       { audioLanguage }
     ));
     assert.equal(url.searchParams.has('lang'), false, String(audioLanguage));
   }
-  for (const parentOrigin of ['https://moviedekho.me/path', 'https://moviedekho.me/', 'javascript:alert(1)', '', 'null']) {
+  for (const parentOrigin of ['https://flickadda.duckdns.org/path', 'https://flickadda.duckdns.org/', 'javascript:alert(1)', '', 'null']) {
     const url = new URL(buildAllowedProviderEmbedUrl(
-      DEFAULT_STREAM_PROVIDER,
+      nexus,
       { type: 'movie', id: 157336 },
       undefined,
       { history: { parentOrigin, historyId: 'history-1' } }
@@ -79,26 +79,28 @@ test('Nexus options drop invalid languages, origins, and history ids', () => {
   for (const historyId of ['', 'has space', 'x'.repeat(129), 'bad/id']) {
     assert.equal(NEXUS_HISTORY_ID_PATTERN.test(historyId), false, historyId);
     const url = new URL(buildAllowedProviderEmbedUrl(
-      DEFAULT_STREAM_PROVIDER,
+      nexus,
       { type: 'movie', id: 157336 },
       undefined,
-      { history: { parentOrigin: 'https://moviedekho.me', historyId } }
+      { history: { parentOrigin: 'https://flickadda.duckdns.org', historyId } }
     ));
     assert.equal(url.searchParams.has('history_id'), false, historyId);
   }
 });
 
-test('autoplay applies to Filix only when requested and never adds Nexus bridge flags', () => {
+test('Filix accepts its own autoplay, language and start parameters without Nexus bridge flags', () => {
   const off = new URL(buildAllowedProviderEmbedUrl(filix, { type: 'movie', id: 20453 }));
-  assert.equal(off.searchParams.get('autoPlay'), 'false');
+  assert.equal(off.searchParams.get('autoplay'), '0');
   assert.equal(off.searchParams.has('history'), false);
   const on = new URL(buildAllowedProviderEmbedUrl(filix, { type: 'movie', id: 20453 }, undefined, {
     autoplay: true,
-    audioLanguage: 'en',
-    history: { parentOrigin: 'https://moviedekho.me', historyId: 'history-1' },
+    audioLanguage: 'hi',
+    startAt: 42.9,
+    history: { parentOrigin: 'https://flickadda.duckdns.org', historyId: 'history-1' },
   }));
-  assert.equal(on.searchParams.get('autoPlay'), 'true');
-  assert.equal(on.searchParams.has('lang'), false);
+  assert.equal(on.searchParams.get('autoplay'), '1');
+  assert.equal(on.searchParams.get('lang'), 'hindi');
+  assert.equal(on.searchParams.get('start'), '42');
   assert.equal(on.searchParams.has('history'), false);
 
   const external = new URL(buildAllowedProviderEmbedUrl(vidsrc, { type: 'movie', id: 20453 }, undefined, { autoplay: true }));

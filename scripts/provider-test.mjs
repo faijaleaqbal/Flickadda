@@ -19,17 +19,17 @@ import { slugifyTitle, titlePath, watchPath } from '../src/lib/slug.ts';
 
 const paths = [
   ['nxsha.space', '/embed/movie/969681', '/embed/tv/2734/2/3', { autoplay: 'false' }, { autoplay: 'false' }],
-  ['nhdapi.com', '/movie/969681', '/tv/2734/2/3', { autoPlay: 'false' }, { autoPlay: 'false' }],
+  ['nhdapi.com', '/movie/969681', '/tv/2734/2/3', { autoplay: '0' }, { autoplay: '0' }],
   ['vidsrc.sh', '/embed/movie/969681', '/embed/tv/2734/2/3', { autoplay: '0' }, { autoplay: '0' }],
 ];
 
-test('Nexus is the default and replaces a stored preference for Videasy', () => {
-  assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc']);
-  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'nexus');
-  assert.equal(resolveAllowedProvider('videasy', { type: 'movie', id: 157336 })?.id, 'nexus');
+test('Filix is the default and replaces a stored preference for Videasy', () => {
+  assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['filix', 'nexus', 'vidsrc']);
+  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'filix');
+  assert.equal(resolveAllowedProvider('videasy', { type: 'movie', id: 157336 })?.id, 'filix');
   const url = new URL(buildAllowedProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, { type: 'movie', id: 157336 }));
   assert.equal(url.searchParams.has('lang'), false);
-  assert.equal(url.searchParams.get('autoplay'), 'false');
+  assert.equal(url.searchParams.get('autoplay'), '0');
 });
 
 test('catalogue uses the verified trailer and artwork on Avengers: Doomsday', () => {
@@ -82,7 +82,7 @@ test('wrong-stream blocklist blocks only movie:438631 on Filix and supports opti
   assert.equal(resolveAllowedProvider('filix', tvSameId)?.id, 'filix');
   assert.deepEqual(
     getAllowedProvidersForTitle(tvSameId).map((p) => p.id),
-    ['nexus', 'filix', 'vidsrc']
+    ['filix', 'nexus', 'vidsrc']
   );
 
   // Optional TV season/episode matching
@@ -106,9 +106,9 @@ test('wrong-stream blocklist blocks only movie:438631 on Filix and supports opti
   assert.equal(getNextAllowedProvider('videasy', { type: 'movie', id: 999 }, allBlockedRules), null);
 });
 
-for (const [index, [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}]] of paths.entries()) {
+for (const [host, moviePath, tvPath, tvQuery = {}, movieQuery = {}] of paths) {
   test(host + ' translates movie and TV identifiers into the observed paths', () => {
-    const provider = STREAM_PROVIDERS[index];
+    const provider = STREAM_PROVIDERS.find((entry) => entry.host === host);
     const movie = new URL(buildProviderEmbedUrl(provider, 'movie', 969681));
     const tv = new URL(buildProviderEmbedUrl(provider, 'tv', 2734, 2, 3));
     for (const [url, path, query] of [[movie, moviePath, movieQuery], [tv, tvPath, tvQuery]]) {

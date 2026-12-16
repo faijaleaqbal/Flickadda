@@ -11,6 +11,17 @@ function buildCommit() {
   }
 }
 
+function sitemapModified() {
+  try {
+    // One timestamp for the sitemap generation. The bulk catalogue has no per-title timestamps.
+    return execFileSync('git', ['log', '-1', '--format=%cI', '--', 'src/app', 'src/data', 'src/lib/catalogueSitemap.server.ts'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
 const isDev = process.env.NODE_ENV === "development";
 
 const CONTENT_SECURITY_POLICY = [
@@ -46,7 +57,7 @@ const privateBuildFiles = [
 ];
 
 const nextConfig: NextConfig = {
-  env: { MOVIDEKHO_BUILD_COMMIT: buildCommit() },
+  env: { MOVIDEKHO_BUILD_COMMIT: buildCommit(), MOVIDEKHO_SITEMAP_MODIFIED: sitemapModified() },
   poweredByHeader: false,
   output: "standalone",
   /**
@@ -56,15 +67,6 @@ const nextConfig: NextConfig = {
    */
   async redirects() {
     return [
-      // Legacy host: permanent 301 to the same path and query on the canonical
-      // domain. Caddy normally answers this at the edge; this rule keeps old
-      // links working whenever the legacy hostname still reaches the app.
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "flickadda.duckdns.org" }],
-        destination: "https://moviedekho.me/:path*",
-        statusCode: 301,
-      },
       // 301 (not Next's default 308) so every retired URL reports a permanent
       // move to crawlers and to the SEO smoke test.
       { source: "/anime", destination: "/shows", statusCode: 301 },
@@ -72,6 +74,9 @@ const nextConfig: NextConfig = {
       { source: "/kids", destination: "/", statusCode: 301 },
       { source: "/kids/:path*", destination: "/", statusCode: 301 },
     ];
+  },
+  async rewrites() {
+    return [{ source: '/sitemap-:shard.xml', destination: '/sitemaps/:shard.xml' }];
   },
   outputFileTracingExcludes: {
     '/*': privateBuildFiles,
