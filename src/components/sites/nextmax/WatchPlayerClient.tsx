@@ -74,6 +74,13 @@ interface AudioSwitchState {
   at: number;
   /** True while a previously playing video is being reloaded at its timestamp. */
   playing: boolean;
+  /**
+   * First playback timestamp reported after the switch. A switch only counts as
+   * successful once the timeline moves *past* this frame: Nexus keeps posting
+   * the same frozen timestamp while it is stuck looking for a track it does not
+   * have, which is indistinguishable from playback by position alone.
+   */
+  firstFrame: number | null;
 }
 
 interface AutoFallbackState {
@@ -133,6 +140,8 @@ interface PlayerStageProps {
   historyId: string | null;
   autoPlay: boolean;
   initialSeekSeconds: number;
+  /** The viewer explicitly chose Start over, so 0 is a real target, not "none". */
+  explicitSeekZero?: boolean;
   contextHint: string | null;
   onPlayback: (playback: PlaybackSnapshot) => void;
   onFailed: (reason: PlayerFailureReason, canAutoResume: boolean) => void;
@@ -155,6 +164,7 @@ function PlayerStage({
   historyId,
   autoPlay,
   initialSeekSeconds,
+  explicitSeekZero = false,
   contextHint,
   onPlayback,
   onFailed,
@@ -172,6 +182,13 @@ function PlayerStage({
   const callbacksRef = useRef({ onPlayback, onFailed, onEngaged, onOpened });
   const [phase, setPhase] = useState<PlayerPhase>('loading');
   const [nexusReady, setNexusReady] = useState(false);
+  /**
+   * Live bridge state for this iframe mount. `initialSeekSeconds` can arrive
+   * after Nexus already reported `ready` (profile hydration, a saved resume
+   * point resolving late), and the old code only ever sent a seek from inside
+   * the `ready` handler — which meant that resume silently fell back to 0:00.
+   */
+  const bridgeRef = useRef({ ready: false, sessionId: '', canSeek: false, time: 0 });
   const [startedOnce, setStartedOnce] = useState(false);
   const [playbackView, setPlaybackView] = useState<PlaybackSnapshot | null>(null);
 
@@ -251,6 +268,9 @@ function PlayerStage({
       if (message.event === 'ready') {
         const wasStarted = started;
         ready = true;
+        bridgeRef.current.ready = true;
+        bridgeRef.current.sessionId = message.sessionId;
+        bridgeRef.current.canSeek = message.capabilities.seek;
         started = false;
         window.clearTimeout(readyTimer);
         readyTimer = 0;
@@ -261,7 +281,16 @@ function PlayerStage({
           setPhase('starting');
           if (lastPlaybackTime > 1) pendingSeek = lastPlaybackTime;
         }
-        if (message.capabilities.seek) requestSeek(message.sessionId);
+        if (message.capabilities.seek) {
+          if (explicitSeekZero) {
+            iframeRef.current?.contentWindow?.postMessage(
+              { type: 'nxsha:seek', version: 1, historyId, sessionId: message.sessionId, currentTime: 0 },
+              NEXUS_EMBED_ORIGIN
+            );
+          } else {
+            requestSeek(message.sessionId);
+          }
+        }
         armStartupTimer();
         return;
       }
@@ -269,6 +298,9 @@ function PlayerStage({
       const playback: NexusPlayback | null = message.playback;
       if (!playback) return;
       started = true;
+      bridgeRef.current.time = playback.currentTime;
+      if (message.sessionId) bridgeRef.current.sessionId = message.sessionId;
+      bridgeRef.current.canSeek = message.capabilities.seek;
       lastPlaybackTime = playback.currentTime;
       pendingSeek = null;
       clearStartupTimer();
@@ -298,7 +330,7 @@ function PlayerStage({
       window.removeEventListener('blur', handleBlur);
       if (engageRef.current === engage) engageRef.current = () => {};
     };
-  }, [safeUrl, isNexus, historyId, autoPlay, initialSeekSeconds]);
+  }, [safeUrl, isNexus, historyId, autoPlay, initialSeekSeconds, explicitSeekZero]);
 
   useEffect(() => {
     if (!safeUrl || isNexus) return;
@@ -314,6 +346,27 @@ function PlayerStage({
       window.clearTimeout(timer);
     };
   }, [safeUrl, isNexus]);
+
+  /**
+   * Re-applies a resume/late-arriving seek once the bridge is ready. Nexus only
+   * accepts seeks after `ready`, so a target that shows up later must be sent
+   * here instead of being dropped.
+   */
+  useEffect(() => {
+    if (!safeUrl || !isNexus || !historyId) return;
+    const bridge = bridgeRef.current;
+    if (!bridge.ready || !bridge.sessionId || !bridge.canSeek) return;
+    const target = Math.floor(initialSeekSeconds);
+    // Nexus remembers its own last position inside the embed, so "Start over"
+    // has to send a literal 0 instead of relying on a fresh mount.
+    if (!(target > 0.5) && !explicitSeekZero) return;
+    if (!explicitSeekZero && Math.abs(bridge.time - target) < 3) return;
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'nxsha:seek', version: 1, historyId, sessionId: bridge.sessionId, currentTime: target },
+      NEXUS_EMBED_ORIGIN
+    );
+  }, [safeUrl, isNexus, historyId, initialSeekSeconds, explicitSeekZero]);
+
 
   if (!safeUrl) {
     return (
@@ -417,6 +470,7 @@ function PlaybackStage({
   audioLanguage,
   autoPlay,
   initialSeekSeconds,
+  explicitSeekZero,
   contextHint,
   title,
   onPlayback,
@@ -433,6 +487,7 @@ function PlaybackStage({
   audioLanguage: AudioLanguageOptionId;
   autoPlay: boolean;
   initialSeekSeconds: number;
+  explicitSeekZero?: boolean;
   contextHint: string | null;
   title: string;
   onPlayback: (playback: PlaybackSnapshot) => void;
@@ -460,6 +515,7 @@ function PlaybackStage({
       historyId={provider.id === 'nexus' ? nexusHistoryId : null}
       autoPlay={autoPlay}
       initialSeekSeconds={initialSeekSeconds}
+      explicitSeekZero={explicitSeekZero}
       contextHint={contextHint}
       onPlayback={onPlayback}
       onFailed={onFailed}
@@ -475,6 +531,62 @@ function PlaybackStage({
 const PROVIDER_PREFERENCE_KEY = 'flickadda:stream-provider:v1';
 const AUTO_RECORD_INTERVAL_MS = 12_000;
 const MIN_AUTO_RECORD_SECONDS = 5;
+/**
+ * A language switch that has not produced playable audio in this window is
+ * treated as unavailable: the player rolls back instead of spinning forever.
+ * Nexus normally reports within a few seconds, so a longer wait only freezes
+ * the viewer in front of a stuck source.
+ */
+const AUDIO_SWITCH_TIMEOUT_MS = 10_000;
+/**
+ * Nexus can legitimately need 20-35 s to pick a source after a reload, so a
+ * switch that has reported nothing at all gets this single extension; once the
+ * embed has reported a frame, 10 s of no movement is a real failure.
+ */
+const AUDIO_SWITCH_EXTENDED_TIMEOUT_MS = 25_000;
+const AUDIO_UNAVAILABLE_KEY_PREFIX = 'flickadda:audio-unavailable:v1:';
+/** A transient provider hiccup should not disable a language forever. */
+const AUDIO_UNAVAILABLE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function audioUnavailableKey(type: string, id: number): string {
+  return `${AUDIO_UNAVAILABLE_KEY_PREFIX}${type}:${id}`;
+}
+
+/** Language codes this browser has seen fail for this exact title. */
+function readUnavailableAudio(type: string, id: number): AudioLanguageCode[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(audioUnavailableKey(type, id));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return [];
+    const now = Date.now();
+    const codes = Object.entries(parsed as Record<string, unknown>)
+      .filter(([code, at]) => (code === 'en' || code === 'hi') && typeof at === 'number' && now - at < AUDIO_UNAVAILABLE_TTL_MS)
+      .map(([code]) => code as AudioLanguageCode);
+    return codes;
+  } catch {
+    return [];
+  }
+}
+
+function writeUnavailableAudio(type: string, id: number, code: AudioLanguageCode, unavailable: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = readUnavailableAudio(type, id);
+    const next = unavailable
+      ? [...new Set([...current, code])]
+      : current.filter((entry) => entry !== code);
+    const payload = Object.fromEntries(next.map((entry) => [entry, Date.now()]));
+    if (next.length === 0) {
+      window.localStorage.removeItem(audioUnavailableKey(type, id));
+    } else {
+      window.localStorage.setItem(audioUnavailableKey(type, id), JSON.stringify(payload));
+    }
+  } catch {
+    // Storage disabled
+  }
+}
 
 function clearSavedProviderPreference(): void {
   if (typeof window === 'undefined') return;
@@ -550,7 +662,9 @@ function WatchSession({
   const [audioLanguage, setAudioLanguage] = useState<AudioLanguageOptionId>(
     () => getSavedAudioLanguage() ?? resolveDefaultAudioLanguage(detail.originalLanguage)
   );
-  const [unavailableAudio, setUnavailableAudio] = useState<AudioLanguageCode[]>([]);
+  const [unavailableAudio, setUnavailableAudio] = useState<AudioLanguageCode[]>(() =>
+    readUnavailableAudio(detail.type, detail.id)
+  );
   const [audioSwitch, setAudioSwitch] = useState<AudioSwitchState | null>(null);
   const [autoFallback, setAutoFallback] = useState<AutoFallbackState | null>(null);
   const [failure, setFailure] = useState<FailureState | null>(null);
@@ -566,6 +680,10 @@ function WatchSession({
   const lastSavedPositionRef = useRef(-1);
   const elapsedFallbackSecondsRef = useRef(0);
   const seededProgressRef = useRef(false);
+  /** Non-null while an audio switch is in flight; guards progress writes. */
+  const audioSwitchRef = useRef<AudioSwitchState | null>(null);
+  /** Progress as it stood before the switch, so a failure can restore it. */
+  const preSwitchProgressRef = useRef<{ positionSeconds: number; durationSeconds: number } | null>(null);
   const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
   const isUpcoming = isUpcomingItem(detail) || inProduction;
   const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
@@ -668,6 +786,10 @@ function WatchSession({
   const saveProgressSnapshot = useCallback(
     (positionSeconds: number, durationSeconds: number, force = false) => {
       if (!profileReady || isUpcoming || !available || authState === 'signed-out') return;
+      // Position reported while a language switch is still starting up describes
+      // the stalled old source, not real viewing. Writing it would destroy the
+      // saved resume point (the 5:14 -> 0:55 regression).
+      if (audioSwitchRef.current) return;
       if (!Number.isFinite(positionSeconds) || positionSeconds < MIN_AUTO_RECORD_SECONDS) return;
       const safeDuration = Math.max(1, durationSeconds);
       if (!force && Math.abs(positionSeconds - lastSavedPositionRef.current) < 1) return;
@@ -684,6 +806,63 @@ function WatchSession({
     },
     [profileReady, isUpcoming, available, authState, recordProgress, detail.id, detail.type, season, episode]
   );
+
+  /**
+   * One rollback path for a language switch that never produced audio: mark the
+   * language unavailable for this title, go back to the working source at the
+   * same timestamp, and restore the progress snapshot the switch inherited.
+   */
+  const revertAudioSwitch = useCallback((reason: 'timeout' | 'failed', canAutoResume = true) => {
+    const pending = audioSwitchRef.current;
+    if (!pending) return;
+    const { from, to, at } = pending;
+    const failedLabel = audioOptionLabel(to);
+    const restoredLabel = audioOptionLabel(from);
+    audioSwitchRef.current = null;
+    if (to !== 'auto') {
+      setUnavailableAudio((prev) => (prev.includes(to) ? prev : [...prev, to]));
+      writeUnavailableAudio(detail.type, detail.id, to, true);
+    }
+    setAudioSwitch(null);
+    setAudioLanguage(from);
+    if (getSavedAudioLanguage() === to) saveAudioLanguage(from);
+
+    const restore = preSwitchProgressRef.current;
+    preSwitchProgressRef.current = null;
+    if (restore && restore.positionSeconds >= MIN_AUTO_RECORD_SECONDS && profileReady && !isUpcoming && available) {
+      // Put the pre-switch resume point back even if a stale frame slipped a
+      // write through, so a failed switch can never shorten saved progress.
+      recordProgress({
+        id: detail.id,
+        type: detail.type,
+        season: detail.type === 'tv' ? season : undefined,
+        episode: detail.type === 'tv' ? episode : undefined,
+        positionSeconds: restore.positionSeconds,
+        durationSeconds: restore.durationSeconds,
+      });
+      lastSavedPositionRef.current = restore.positionSeconds;
+      lastSavedAtRef.current = Date.now();
+    }
+
+    const resumeAt = Math.max(at, restore?.positionSeconds ?? 0, lastPlaybackRef.current?.currentTime ?? 0);
+    const resumePlaying = at > 0.5 || canAutoResume;
+    setStageAutoplay(resumePlaying);
+    setStageSeek(resumeAt > 0.5 ? resumeAt : null);
+    setContextHint(
+      resumePlaying && resumeAt > 0.5
+        ? `Restoring ${restoredLabel} audio at ${formatPlayerTime(resumeAt)}…`
+        : `Restoring ${restoredLabel} audio…`
+    );
+    setNotice({
+      tone: 'warning',
+      text:
+        to !== 'auto'
+          ? `${failedLabel} audio is not available for this title${reason === 'timeout' ? ' (it did not start)' : ''}. Back on ${restoredLabel} at ${formatPlayerTime(resumeAt)} — your saved position is unchanged.`
+          : `The audio switch did not start, so playback was restored on ${restoredLabel}.`,
+    });
+    setReloadNonce((prev) => prev + 1);
+  }, [available, detail.id, detail.type, episode, isUpcoming, profileReady, recordProgress, season]);
+
 
   useEffect(() => {
     if (!profileReady || isUpcoming || !available || authState === 'signed-out') return;
@@ -754,11 +933,42 @@ function WatchSession({
     };
   }, [profileReady, isUpcoming, available, authState, effectiveDurationSeconds, saveProgressSnapshot]);
 
+  /**
+   * A switch that produces no playable audio is rolled back after
+   * AUDIO_SWITCH_TIMEOUT_MS even when the embed never reports a failure, so a
+   * viewer can never be left on an endless spinner.
+   */
+  useEffect(() => {
+    // Nothing can "fail to start" until playback is actually being attempted;
+    // a language picked while paused must not be marked unavailable by a timer.
+    if (!audioSwitch || !(audioSwitch.playing || stageAutoplay)) return;
+    const startedAt = Date.now();
+    let timer = 0;
+    const check = () => {
+      const pending = audioSwitchRef.current;
+      if (!pending) return;
+      const reportedSinceSwitch = lastNexusReportAtRef.current >= startedAt;
+      const elapsed = Date.now() - startedAt;
+      if (reportedSinceSwitch || elapsed >= AUDIO_SWITCH_EXTENDED_TIMEOUT_MS) {
+        revertAudioSwitch('timeout');
+        return;
+      }
+      setContextHint(`Starting ${audioOptionLabel(pending.to)} audio — the player is still picking a source…`);
+      timer = window.setTimeout(check, AUDIO_SWITCH_EXTENDED_TIMEOUT_MS - elapsed);
+    };
+    timer = window.setTimeout(check, AUDIO_SWITCH_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [audioSwitch, stageAutoplay, revertAudioSwitch]);
+
   function resetPlaybackHints() {
+    audioSwitchRef.current = null;
+    preSwitchProgressRef.current = null;
     setAudioSwitch(null);
     setContextHint(null);
     setStageAutoplay(false);
-    setStageSeek(0);
+    // null, not 0: the stage must fall back to the saved resume point instead
+    // of silently starting every reload at the beginning.
+    setStageSeek(null);
     setNexusEngaged(false);
     setFilixOpened(false);
     lastPlaybackRef.current = null;
@@ -810,19 +1020,30 @@ function WatchSession({
 
   function handleAudioSelect(optionId: AudioLanguageOptionId) {
     // While a playing video is being reloaded at its timestamp, wait for that switch to settle first.
-    if (audioSwitch?.playing) return;
+    if (audioSwitchRef.current?.playing) return;
     if (optionId === audioLanguage) return;
-    if (optionId !== 'auto' && unavailableAudio.includes(optionId)) return;
     const previous = audioLanguage;
     const playback = lastPlaybackRef.current;
-    const at = playback ? Math.max(0, playback.currentTime) : 0;
+    const at = playback ? Math.max(0, Math.round(playback.currentTime)) : 0;
     const resumePlaying = Boolean(playback && !playback.paused && !playback.ended);
     const label = audioOptionLabel(optionId);
-    setAudioSwitch({ from: previous, to: optionId, at, playing: resumePlaying });
+    preSwitchProgressRef.current = {
+      positionSeconds: matchingSavedProgress?.positionSeconds ?? Math.max(0, at),
+      durationSeconds:
+        matchingSavedProgress?.durationSeconds ?? playback?.duration ?? effectiveDurationSeconds,
+    };
+    const next: AudioSwitchState = { from: previous, to: optionId, at, playing: resumePlaying, firstFrame: null };
+    audioSwitchRef.current = next;
+    setAudioSwitch(next);
     setAudioLanguage(optionId);
     saveAudioLanguage(optionId);
+    // Choosing a language again is also the retry path: clear the old verdict.
+    if (optionId !== 'auto' && unavailableAudio.includes(optionId)) {
+      setUnavailableAudio((prev) => prev.filter((code) => code !== optionId));
+      writeUnavailableAudio(detail.type, detail.id, optionId, false);
+    }
     setStageAutoplay(resumePlaying);
-    setStageSeek(at);
+    setStageSeek(at > 0 ? at : null);
     setFailure(null);
     setAutoFallback(null);
     setNotice(null);
@@ -831,6 +1052,18 @@ function WatchSession({
         ? `Switching audio to ${label} and keeping your place at ${formatPlayerTime(at)}…`
         : `Selected ${label} audio${at > 1 ? ` at ${formatPlayerTime(at)}` : ''} — press Play to start.`
     );
+    setReloadNonce((prev) => prev + 1);
+  }
+
+  function handleStartOver() {
+    // Explicit choice beats the saved resume point for this mount only; the
+    // saved entry is replaced once real playback passes the save threshold.
+    setFailure(null);
+    setAutoFallback(null);
+    setNotice({ tone: 'warning', text: 'Starting from the beginning.' });
+    setContextHint(null);
+    setStageSeek(0);
+    setStageAutoplay(true);
     setReloadNonce((prev) => prev + 1);
   }
 
@@ -849,13 +1082,26 @@ function WatchSession({
     lastPlaybackRef.current = playback;
     lastNexusReportAtRef.current = Date.now();
     elapsedFallbackSecondsRef.current = playback.currentTime;
-    if (playback.paused || playback.ended) {
-      saveProgressSnapshot(playback.currentTime, playback.duration, true);
-    } else if (Date.now() - lastSavedAtRef.current >= AUTO_RECORD_INTERVAL_MS) {
-      saveProgressSnapshot(playback.currentTime, playback.duration, false);
-    }
-    if (audioSwitch) {
-      const label = audioOptionLabel(audioSwitch.to);
+
+    const pendingSwitch = audioSwitchRef.current;
+    if (pendingSwitch) {
+      /**
+       * A switch is only successful once the new language's timeline advances.
+       * Nexus reports a frozen timestamp while it cannot find the requested
+       * track, and the previous code accepted the first frame as success —
+       * which is how a stuck 0:54 replaced a real 5:14 resume point.
+       */
+      if (pendingSwitch.firstFrame === null) {
+        pendingSwitch.firstFrame = playback.currentTime;
+      }
+      const advanced = playback.currentTime - pendingSwitch.firstFrame >= 1.2;
+      // A viewer who paused mid-switch is settled at the position, not stuck.
+      const pausedInPlace =
+        playback.paused && Math.abs(playback.currentTime - pendingSwitch.at) <= 5;
+      if (!advanced && !pausedInPlace) return;
+      const label = audioOptionLabel(pendingSwitch.to);
+      audioSwitchRef.current = null;
+      preSwitchProgressRef.current = null;
       setAudioSwitch(null);
       setContextHint(null);
       setNotice({
@@ -865,41 +1111,20 @@ function WatchSession({
     } else if (contextHint) {
       setContextHint(null);
     }
+
+    if (playback.paused || playback.ended) {
+      saveProgressSnapshot(playback.currentTime, playback.duration, true);
+    } else if (Date.now() - lastSavedAtRef.current >= AUTO_RECORD_INTERVAL_MS) {
+      saveProgressSnapshot(playback.currentTime, playback.duration, false);
+    }
   }
 
   function handlePlayerFailed(reason: PlayerFailureReason, canAutoResume: boolean) {
     if (!selectedProvider) return;
 
     // A language switch that fails rolls back to the previous language at the same timestamp.
-    if (selectedProvider.id === 'nexus' && audioSwitch) {
-      const { from, to, at } = audioSwitch;
-      const failedLabel = audioOptionLabel(to);
-      const restoredLabel = audioOptionLabel(from);
-      if (to !== 'auto') {
-        setUnavailableAudio((prev) => (prev.includes(to) ? prev : [...prev, to]));
-      }
-      setAudioSwitch(null);
-      setAudioLanguage(from);
-      if (getSavedAudioLanguage() === to) {
-        saveAudioLanguage(from);
-      }
-      const resumeAt = Math.max(at, lastPlaybackRef.current?.currentTime ?? 0);
-      const resumePlaying = at > 0.5 || canAutoResume;
-      setStageAutoplay(resumePlaying);
-      setStageSeek(resumeAt);
-      setContextHint(
-        resumePlaying && resumeAt > 0.5
-          ? `Restoring ${restoredLabel} audio at ${formatPlayerTime(resumeAt)}…`
-          : `Restoring ${restoredLabel} audio…`
-      );
-      setNotice({
-        tone: 'warning',
-        text:
-          to !== 'auto'
-            ? `${failedLabel} audio didn't start, so ${restoredLabel} audio was restored${resumeAt > 0.5 ? ` at ${formatPlayerTime(resumeAt)}` : ''}. ${failedLabel} is disabled for this title.`
-            : `${failedLabel} audio didn't start, so ${restoredLabel} audio was restored.`,
-      });
-      setReloadNonce((prev) => prev + 1);
+    if (selectedProvider.id === 'nexus' && audioSwitchRef.current) {
+      revertAudioSwitch(reason === 'timeout' ? 'timeout' : 'failed', canAutoResume);
       return;
     }
 
@@ -1019,7 +1244,10 @@ function WatchSession({
                   <div className="audio-options" role="group" aria-label="Audio language">
                     {AUDIO_LANGUAGE_OPTIONS.map((option) => {
                       const unavailable = option.code !== null && unavailableAudio.includes(option.code);
-                      const disabled = unavailable || audioSwitch?.playing === true;
+                      // Only a switch in flight blocks input. A language known to
+                      // fail stays marked but is still selectable, so "unavailable"
+                      // can never become a dead end the viewer cannot retry.
+                      const disabled = audioSwitch?.playing === true;
                       return (
                         <button
                           key={option.id}
@@ -1028,7 +1256,7 @@ function WatchSession({
                           aria-pressed={audioLanguage === option.id}
                           disabled={disabled}
                           data-unavailable={unavailable ? 'true' : undefined}
-                          title={unavailable ? `${option.label} audio did not start for this title.` : undefined}
+                          title={unavailable ? `${option.label} audio is not available for this title — select it to try again.` : undefined}
                           onClick={() => handleAudioSelect(option.id)}
                         >
                           {unavailable ? `${option.label} (unavailable)` : option.label}
@@ -1038,6 +1266,19 @@ function WatchSession({
                   </div>
                 </div>
               )}
+
+              {profileReady &&
+                selectedProvider.id === 'nexus' &&
+                resumeSeekSeconds > 0 &&
+                !stageAutoplay &&
+                !nexusEngaged && (
+                  <p className="player-resume" role="status">
+                    <span>Resuming from {formatPlayerTime(resumeSeekSeconds)}.</span>
+                    <button type="button" className="btn btn-ghost" onClick={handleStartOver}>
+                      Start over
+                    </button>
+                  </p>
+                )}
 
               {profileReady && notice && (
                 <p className="player-notice" data-tone={notice.tone} role="status">
@@ -1076,6 +1317,7 @@ function WatchSession({
                   audioLanguage={audioLanguage}
                   autoPlay={stageAutoplay}
                   initialSeekSeconds={stageSeek ?? resumeSeekSeconds}
+                  explicitSeekZero={stageSeek === 0}
                   contextHint={contextHint}
                   title={`${detail.title} · ${selectedProvider.label}`}
                   onPlayback={handlePlayback}

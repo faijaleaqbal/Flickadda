@@ -1357,7 +1357,8 @@ main {
   font-weight: 700;
   color: rgb(234, 240, 246);
   letter-spacing: -0.01em;
-  line-height: 1.1;
+  line-height: 1.16;
+  padding-top: 0.03em;
 }
 
 .watch-shelf-more {
@@ -1998,8 +1999,8 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(18px, 3vw, 23px);
   font-weight: 800;
-  line-height: 1.4;
-  padding-top: 2px;
+  line-height: 1.5;
+  padding-top: 4px;
   overflow-wrap: anywhere;
   color: #fff;
 }
@@ -2190,10 +2191,15 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(42px, 6vw, 78px);
   font-weight: 800;
-  line-height: 1.1;
+  /* Syne's caps sit above the line box; 1.1 plus zero top padding clipped the
+     first pixel row of every large heading (and of the fallback font while the
+     webfont loaded). 1.15 with a hair of padding keeps the glyphs inside. */
+  line-height: 1.15;
+  padding-top: 0.04em;
   letter-spacing: -0.035em;
   text-transform: uppercase;
   color: #fff;
+  overflow: visible;
 }
 
 .page-intro {
@@ -2357,7 +2363,8 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(26px, 4vw, 48px);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.16;
+  padding-top: 0.03em;
   letter-spacing: -0.02em;
   color: #fff;
 }
@@ -2532,6 +2539,11 @@ main {
   align-items: flex-end;
   padding: 96px var(--gutter) 40px;
   overflow: hidden;
+  /* Colour behind the artwork: a title with no usable backdrop must still read
+     as a designed hero instead of a black band. */
+  background:
+    radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--ambient-poster-color) 42%, transparent), transparent 62%),
+    var(--surface-2);
 }
 
 .title-detail-hero::after {
@@ -2625,7 +2637,9 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(23px, 3vw, 40px);
   font-weight: 800;
-  line-height: 1.12;
+  line-height: 1.16;
+  padding-top: 0.03em;
+  overflow: visible;
   overflow-wrap: anywhere;
   letter-spacing: -0.03em;
   color: #fff;
@@ -3211,7 +3225,9 @@ main {
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
-  background: var(--surface-2);
+  /* A loading tile must read as artwork-in-progress, never as a blank black
+     box: the frame carries its own gradient until the image paints over it. */
+  background: linear-gradient(160deg, rgba(124, 58, 237, 0.22), rgba(12, 13, 20, 0.92) 62%), var(--surface-2);
 }
 
 .media-frame-poster {
@@ -4109,7 +4125,10 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(34px, 5.2vw, 68px);
   font-weight: 800;
-  line-height: 1.1;
+  /* Syne's caps overhang a 1.1 line box; the hero heading was losing its top
+     pixel row. */
+  line-height: 1.16;
+  padding-top: 0.03em;
   letter-spacing: -0.03em;
   text-transform: uppercase;
   color: #fff;

@@ -2,7 +2,7 @@ import { isUpcomingItem } from '@/lib/titleAvailability';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { cachedJsonResponse } from '@/lib/httpCache';
-import { isRankedSort, loadRankedIndex, paginateRankedIndex } from '@/lib/rankedIndexes.server';
+import { isRankedSort, loadRankedIndex, paginateRankedIndex, topRatedIndex } from '@/lib/rankedIndexes.server';
 import { rankedPosterSources } from '@/lib/rankedPoster';
 import type { MediaType } from '@/types/nextmax';
 import type { RankedSort } from '@/types/ranked';
@@ -68,7 +68,9 @@ export async function GET(request: NextRequest) {
       : '',
   };
 
-  const index = await loadRankedIndex(type, sort);
+  // Same source as the /movies and /shows pages: Top Rated covers the whole
+  // library catalogue instead of a separately built 1,050-title file.
+  const index = sort === 'top-rated' ? topRatedIndex(type) : await loadRankedIndex(type, sort);
   if (!index) {
     return NextResponse.json(
       { error: 'Ranked index is not available for this list yet.' },

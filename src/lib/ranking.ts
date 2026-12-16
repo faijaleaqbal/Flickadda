@@ -49,11 +49,13 @@ export function compareTopRated(a: MediaItem, b: MediaItem): number {
   const tierB = (b.voteCount ?? 0) >= minimumVotes(b) ? 0 : 1;
   if (tierA !== tierB) return tierA - tierB;
 
-  const byRating = (b.rating ?? 0) - (a.rating ?? 0);
-  if (byRating !== 0) return byRating;
-
+  // Weighted score leads inside a tier: one 10.0 rating on two votes must never
+  // outrank a proven 8.0 on 20k votes, which raw-score-first ordering allowed.
   const byWeighted = weightedRating(b) - weightedRating(a);
   if (byWeighted !== 0) return byWeighted;
+
+  const byRating = (b.rating ?? 0) - (a.rating ?? 0);
+  if (byRating !== 0) return byRating;
 
   const byVotes = (b.voteCount ?? 0) - (a.voteCount ?? 0);
   if (byVotes !== 0) return byVotes;

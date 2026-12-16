@@ -38,30 +38,54 @@ test('server library filters include historical and Hindi records and paginate b
 });
 
 test('ranked pools stay unique, vote-qualified and in rail order', async () => {
-  const { loadRankedIndex } = await import('../src/lib/rankedIndexes.server.ts');
+  const { loadRankedIndex, libraryIndex, topRatedIndex } = await import('../src/lib/rankedIndexes.server.ts');
   const { buildRankedHomeRails } = await import('../src/lib/homeRankedRails.server.ts');
   const { isLowQualityShow } = await import('../src/lib/showGenres.ts');
+  const { compareTopRated } = await import('../src/lib/ranking.ts');
   const { shelves } = await buildRankedHomeRails();
   for (const type of ['movie', 'tv']) {
     for (const sort of ['popular', 'trending', 'top-rated', 'latest']) {
-      const { items, total } = await loadRankedIndex(type, sort);
+      // Top Rated is derived from the library index at runtime, so every other
+      // listing view and this one describe exactly the same catalogue.
+      const { items, total } = sort === 'top-rated' ? topRatedIndex(type) : await loadRankedIndex(type, sort);
       assert.equal(new Set(items.map((card) => card.id)).size, total);
       assert.equal(items.length, total);
+      if (sort === 'top-rated') {
+        assert.equal(total, libraryIndex(type).total, 'Top Rated must cover the whole library');
+        for (let i = 1; i < items.length; i += 1) {
+          // Ranked cards carry every field compareTopRated reads, so the order
+          // is verified against the same comparator the index was built with.
+          assert.ok(
+            compareTopRated(items[i - 1], items[i]) <= 0,
+            `Top Rated order breaks at ${items[i - 1].id} -> ${items[i].id}`
+          );
+        }
+      }
       for (const card of items) {
         assert.equal(card.type, type);
-        assert.ok(!(card.language === 'ja' && card.genres.includes('Animation')));
-        assert.ok(card.releaseDate <= new Date().toISOString().slice(0, 10));
+        // Top Rated mirrors the library catalogue exactly (anime included) so its
+        // counts match every other listing; the curated anime exclusion only
+        // applies to the home rails, which is asserted separately below.
+        if (sort !== 'top-rated') {
+          assert.ok(!(card.language === 'ja' && card.genres.includes('Animation')));
+        }
+        if (sort !== 'top-rated') {
+          assert.ok(card.releaseDate <= new Date().toISOString().slice(0, 10));
+        }
         if (sort === 'popular' || sort === 'trending') {
           assert.ok(card.voteCount >= 25 && card.rating > 0 && !isLowQualityShow(card));
         }
         if (sort === 'latest') assert.ok(card.voteCount >= (type === 'movie' ? 150 : 75));
-        if (sort === 'top-rated') {
-          assert.ok(card.rating >= 7 && card.voteCount >= (type === 'movie' ? 3000 : 1000));
-        }
       }
       const href = '/' + (type === 'tv' ? 'shows' : 'movies') + '?sort=' + (sort === 'top-rated' ? 'top' : sort);
       const shelf = shelves.find((rail) => rail.moreHref === href);
-      if (sort !== 'latest') assert.deepEqual(shelf.items.map((x) => x.id), items.filter((x) => !isLowQualityShow(x)).slice(0, 20).map((x) => x.id));
+      if (sort !== 'latest') {
+        // Rails drop low-quality shows and anime; the index itself keeps them.
+        const railItems = items
+          .filter((x) => !isLowQualityShow(x) && !(x.language === 'ja' && x.genres.includes('Animation')))
+          .slice(0, 20);
+        assert.deepEqual(shelf.items.map((x) => x.id), railItems.map((x) => x.id));
+      }
     }
   }
 });

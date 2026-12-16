@@ -10,6 +10,27 @@ const CREDITS_TTL_MS = 24 * 3600_000;
 const CREDITS_NEGATIVE_TTL_MS = 60_000;
 const MAX_CAST_MEMBERS = 12;
 
+/**
+ * Collapses duplicate people. Curated cast lists occasionally carry the same
+ * actor twice under two names (a legal rename plus the old credit), and TMDB's
+ * person id is the only stable way to see that it is one person.
+ */
+export function dedupeCastMembers(cast: CastMember[]): CastMember[] {
+  const seenNames = new Set<string>();
+  const seenIds = new Set<number>();
+  const out: CastMember[] = [];
+  for (const member of cast) {
+    const norm = normalizePersonName(member.name);
+    const hasRealId = Number.isSafeInteger(member.id) && member.id >= 1000;
+    if (norm && seenNames.has(norm)) continue;
+    if (hasRealId && seenIds.has(member.id)) continue;
+    if (norm) seenNames.add(norm);
+    if (hasRealId) seenIds.add(member.id);
+    out.push(member);
+  }
+  return out;
+}
+
 export interface CreditsPayload {
   profiles: Map<string, string>;
   cast: CastMember[];

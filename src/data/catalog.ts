@@ -1,5 +1,6 @@
 import { EVOLUTION_ID } from '../lib/slug';
 import { TMDB_METRICS } from './tmdbMetrics.generated';
+import { verifiedTrailerKey } from './trailers';
 import type {
   CatalogueSort,
   CastMember,
@@ -2980,7 +2981,7 @@ export const ALL_MEDIA_ITEMS: MediaItem[] = RAW_CATALOG.map((item) => {
     backdropPath: assetPath(item.backdrop, 'backdrops'),
     logoPath: assetPath(item.logo, 'logos'),
     ambientColor: item.ambientColor ?? '#7c3aed',
-    trailerKey: item.trailerKey ?? (key === 'movie:157336' ? 'zSWdZVtXT7E' : null),
+    trailerKey: item.trailerKey ?? verifiedTrailerKey(item.type, item.id) ?? (key === 'movie:157336' ? 'zSWdZVtXT7E' : null),
     shelves: item.shelves,
     popularity: item.popularity ?? 700,
     numberOfSeasons: item.numberOfSeasons,

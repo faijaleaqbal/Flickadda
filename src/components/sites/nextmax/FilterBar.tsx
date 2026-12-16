@@ -128,7 +128,7 @@ export function FilterBar({
           {activeCount > 0 ? <span className="filter-count">{activeCount}</span> : null}
         </p>
         <p className="filter-bar-result" role="status">
-          {resultCount.toLocaleString('en-US')} {resultCount === 1 ? 'title' : 'titles'}
+          {`${resultCount.toLocaleString('en-US')} ${resultCount === 1 ? 'title' : 'titles'}`}
           {scopeLabel ? ` · ${scopeLabel}` : ''}
         </p>
       </div>

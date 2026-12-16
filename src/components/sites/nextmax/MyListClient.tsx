@@ -169,7 +169,7 @@ export function MyListClient() {
         {isGuestAccount
           ? totalSaved === 0
             ? 'Your guest library is saved in this browser for 30 days. Save titles from any card or detail page, and sign in later to keep them.'
-            : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved in this browser for your 30d guest session — sign in anytime to merge into your account.`
+            : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved in this browser for 30 days — sign in anytime to merge into your account.`
           : totalSaved === 0
             ? 'Titles you save and anything you start watching are saved to this profile.'
             : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved to this profile.`}

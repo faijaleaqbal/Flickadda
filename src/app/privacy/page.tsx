@@ -19,7 +19,7 @@ const PRIVACY_SECTIONS = [
   {
     heading: 'Guest Sessions & Browser Storage',
     paragraphs: [
-      'Continuing as a guest creates a 24-hour guest session. Your guest watchlists and Continue Watching resume points are stored locally in your browser (localStorage) for up to 24 hours so they persist across page reloads.',
+      'Continuing as a guest creates a guest session. Your guest watchlists and Continue Watching resume points are stored locally in your browser (localStorage) for up to 30 days so they persist across page reloads.',
       'If you sign in to an account before your guest session expires, your browser-stored guest library is automatically merged into your account library without duplicates.',
     ],
   },
@@ -39,11 +39,13 @@ export default function PrivacyPage() {
             <p className="eyebrow">{page.eyebrow}</p>
             <h1>{page.title}</h1>
             <p className="page-intro">
-              FlickAdda keeps your profiles, watchlists, and viewing history synced when signed in, and stores guest libraries locally in your browser for 24 hours.
+              FlickAdda keeps your profiles, watchlists, and viewing history synced when signed in, and stores guest libraries locally in your browser for up to 30 days.
             </p>
           </div>
 
-          <p className="watch-episode-sub">Updated {page.updatedAt}</p>
+          <p className="watch-episode-sub">
+            Updated · {page.updatedAt}
+          </p>
 
           {PRIVACY_SECTIONS.map((section) => (
             <section key={section.heading} className="legal-section">

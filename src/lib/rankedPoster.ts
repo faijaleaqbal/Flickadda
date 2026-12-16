@@ -16,6 +16,11 @@ export function rankedPosterSources(src: string | null | undefined): {
       mobileSrc: `${stem}-185.webp`,
     };
   }
+  if (src && /^https:\/\/images\.metahub\.space\/poster\//.test(src)) {
+    // Metahub's `small` poster is a thumbnail that looks like a blank tile at
+    // grid size; `medium` is the smallest size that fills a 200px card.
+    return { src: src.replace('/poster/small/', '/poster/medium/') };
+  }
   if (!src || !/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)\//.test(src)) return { src: src ?? null };
   const w185 = src.replace(/\/t\/p\/(?:w\d+|original)\//, '/t/p/w185/');
   const w342 = src.replace(/\/t\/p\/(?:w\d+|original)\//, '/t/p/w342/');

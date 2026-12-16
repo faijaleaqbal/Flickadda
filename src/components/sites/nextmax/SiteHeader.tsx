@@ -204,7 +204,7 @@ export function SiteHeader() {
                     className="profile-menu-manage"
                     onClick={closeMenu}
                   >
-                    24h session · saved in this browser · Sign in
+                    30-day guest library · saved in this browser · Sign in
                   </Link>
                 </>
               ) : (

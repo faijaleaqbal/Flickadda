@@ -19,6 +19,7 @@ import {
   loadRankedIndex,
   paginateRankedIndex,
   resolveRankedCard,
+  topRatedIndex,
 } from '@/lib/rankedIndexes.server';
 import { publicMetadata } from '@/lib/seo';
 import { withTmdbVotesAll } from '@/lib/tmdbVotes.server';
@@ -102,6 +103,20 @@ function indianLanguageDiscovery(
 }
 
 type Category = keyof typeof categories;
+
+/**
+ * One resolution point for every listing sort, so a page-level redirect, the
+ * document title and the rendered grid can never disagree about which
+ * catalogue they are describing. Top Rated is derived from the full library
+ * index rather than a separately-built file.
+ */
+async function indexForSort(kind: CatalogueCategory, sort: ListingSort | undefined) {
+  const rankedSort = sort ? RANKED_SORT_BY_LISTING[sort] : undefined;
+  if (!rankedSort) return libraryIndex(kind);
+  if (rankedSort === 'top-rated') return topRatedIndex(kind);
+  return loadRankedIndex(kind, rankedSort);
+}
+
 export type CategoryProps = {
   searchParams: Promise<{
     sort?: string | string[];
@@ -126,8 +141,7 @@ async function clampedListingPage(
   const rawSort = typeof query.sort === 'string' ? query.sort : undefined;
   const sort = rawSort === 'top-rated' ? 'top' : rawSort;
   const activeSort = SORTS_BY_CATEGORY[kind].find((option) => option.value === sort)?.value ?? 'latest';
-  const rankedSort = RANKED_SORT_BY_LISTING[activeSort];
-  const index = rankedSort ? await loadRankedIndex(kind, rankedSort) : libraryIndex(kind);
+  const index = await indexForSort(kind, activeSort);
   if (!index) return page;
   const filters = parseFilters(query as Parameters<typeof parseFilters>[0]);
   return paginateRankedIndex(index, filters, page, PAGE_SIZE).page;
@@ -167,7 +181,7 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   const activeSort = sorts.find(({ value }) => value === sort)?.value ?? defaultSort;
 
   const rankedSort = RANKED_SORT_BY_LISTING[activeSort] ?? null;
-  const activeIndex = rankedSort ? await loadRankedIndex(kind, rankedSort) : libraryIndex(kind);
+  const activeIndex = await indexForSort(kind, activeSort);
 
   const totalPages = getCataloguePage({ category: kind }).totalPages;
   const supportsProviderLibrary = kind === 'movie' || kind === 'tv';
@@ -217,7 +231,6 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
   };
   let options: FilterOptions;
   let indexBacked = false;
-  let chipFacets: RankedFacets | null = null;
   let rankedBasis: RankedIndex['basis'] = null;
   const catalogueSort: CatalogueSort = activeSort === 'library' ? 'latest' : activeSort;
 
@@ -230,9 +243,6 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
       totalItems: view.totalItems,
     };
     options = rankedFilterOptions(view.facets);
-    chipFacets = filters.language
-      ? paginateRankedIndex(activeIndex, { ...filters, language: '' }, 1).facets
-      : view.facets;
     indexBacked = true;
     rankedBasis = activeIndex.basis;
   } else {
@@ -263,21 +273,10 @@ export async function CategoryPage({ category, searchParams }: CategoryProps & {
     );
   }
 
-  let languageDiscovery;
-  if (chipFacets) {
-    languageDiscovery = indianLanguageDiscovery(chipFacets);
-  } else if (!providerView && !activeIndex) {
-    const publishedPool = filterItems(
-      getCataloguePool({ category: kind, sort: catalogueSort }),
-      { ...filters, language: '' }
-    );
-    const counts = new Map<string, number>();
-    for (const item of publishedPool) {
-      const code = (item.originalLanguage || '').toLowerCase();
-      counts.set(code, (counts.get(code) ?? 0) + 1);
-    }
-    languageDiscovery = indianLanguageDiscovery(null, counts);
-  }
+  // Language chips always describe the whole catalogue for this category, so a
+  // count never appears to shrink because another filter or sort is active.
+  const languageDiscovery = indianLanguageDiscovery(libraryIndex(kind).facets);
+
 
   return (
     <>
