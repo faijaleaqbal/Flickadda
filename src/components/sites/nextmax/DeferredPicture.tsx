@@ -1,65 +1,84 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 interface DeferredPictureProps {
   src: string;
   alt: string;
   width: number;
   height: number;
+  loading?: 'lazy' | 'eager';
+  fetchPriority?: 'high' | 'low' | 'auto';
   srcSet?: string;
   mobileSrc?: string;
   sizes?: string;
 }
 
 /**
- * Mounts the <img> only when within 200px of the viewport so Chromium's
- * generous native lazy-load margin doesn't prefetch offscreen rails on 4G.
+ * Renders a poster image immediately with native loading and swaps to a clean
+ * filmstrip fallback if the artwork fails to load.
  */
 export function DeferredPicture({
   src,
   alt,
   width,
   height,
+  loading = 'lazy',
+  fetchPriority,
   srcSet,
   mobileSrc,
   sizes,
 }: DeferredPictureProps) {
-  const anchorRef = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    if (visible || !anchorRef.current) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '200px 80px' }
+  // Hydration may attach after the browser has already reported a broken image.
+  const checkFailure = useCallback((img: HTMLImageElement | null) => {
+    if (img?.complete && img.naturalWidth === 0) setFailed(true);
+  }, []);
+
+  if (failed) {
+    return (
+      <span
+        className="media-fallback media-fallback-poster"
+        role="img"
+        aria-label={alt}
+        data-fallback="true"
+      >
+        <svg
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          style={{ opacity: 0.45 }}
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4" />
+        </svg>
+      </span>
     );
-    observer.observe(anchorRef.current);
-    return () => observer.disconnect();
-  }, [visible]);
-
-  if (!visible) {
-    return <span ref={anchorRef} aria-hidden="true" style={{ position: 'absolute', inset: 0 }} />;
   }
 
   const img = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={checkFailure}
       src={src}
       alt={alt}
       width={width}
       height={height}
       srcSet={srcSet}
       sizes={srcSet ? sizes : undefined}
-      loading="lazy"
+      loading={loading}
+      fetchPriority={fetchPriority ?? (loading === 'eager' ? 'high' : undefined)}
       decoding="async"
       className="media-frame-img"
       style={{ position: 'relative' }}
+      onError={() => setFailed(true)}
     />
   );
 

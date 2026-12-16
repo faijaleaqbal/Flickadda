@@ -61,7 +61,24 @@ function StaticFallback({
       data-placeholder={placeholder ? 'true' : undefined}
       style={backgroundColor ? { background: backgroundColor } : undefined}
     >
-      {(!decorative || label) && (
+      {ratio === 'poster' && !decorative && (
+        <svg
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          style={{ opacity: 0.45 }}
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4" />
+        </svg>
+      )}
+      {ratio !== 'poster' && (!decorative || label) && (
         <span className="media-fallback-mark" aria-hidden="true">
           {initials(label || alt)}
         </span>
@@ -107,7 +124,7 @@ export function StaticMediaImage({
   }
 
   const color = (posterColors as Record<string, string>)[src.split('/').at(-1) ?? ''];
-  const defer = ratio === 'poster' && loading === 'lazy' && !decorative;
+  const useClientImg = ratio === 'poster' && !decorative;
   const img = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -130,29 +147,18 @@ export function StaticMediaImage({
       style={color ? { backgroundColor: color } : undefined}
       className={`media-frame media-frame-${ratio}${className ? ` ${className}` : ''}`}
     >
-      {ratio === 'poster' && (
-        <StaticFallback
+      {useClientImg ? (
+        <DeferredPicture
+          src={src}
           alt={alt}
-          label={label}
-          decorative={decorative}
-          ratio={ratio}
-          backgroundColor={color}
-          placeholder
+          width={width}
+          height={height}
+          loading={loading}
+          fetchPriority={fetchPriority}
+          srcSet={srcSet}
+          mobileSrc={mobileSrc}
+          sizes={sizes}
         />
-      )}
-      {defer ? (
-        <>
-          <DeferredPicture
-            src={src}
-            alt={alt}
-            width={width}
-            height={height}
-            srcSet={srcSet}
-            mobileSrc={mobileSrc}
-            sizes={sizes}
-          />
-          <noscript>{img}</noscript>
-        </>
       ) : mobileSrc ? (
         <picture>
           <source media="(max-width: 640px)" srcSet={mobileSrc} />

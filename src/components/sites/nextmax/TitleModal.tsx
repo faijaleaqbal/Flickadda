@@ -167,6 +167,13 @@ function TitleModalDialog({
   const upcoming = isUpcomingItem(current);
   const inProduction = /^in production$/i.test(current.status?.trim() ?? '');
   const unreleased = upcoming || inProduction;
+  const checkingAvailability =
+    !detail &&
+    !fetchDone &&
+    !unreleased &&
+    !current.releaseDate &&
+    !current.status &&
+    (current.year === 0 || current.year >= new Date().getFullYear());
   const runtimeLabel = unreleased ? null : formatRuntime(current.runtime);
   const certification = unreleased ? '' : current.certification;
   const ratingLabel = unreleased ? null : formatRatingLabel(current);
@@ -284,6 +291,8 @@ function TitleModalDialog({
             <div className="title-dialog-actions">
               {unreleased ? (
                 <span className="dialog-pill">{inProduction ? 'In Production' : 'Upcoming'}</span>
+              ) : checkingAvailability ? (
+                <span className="dialog-pill" role="status">Checking availability…</span>
               ) : (
                 <Link
                   href={watchPath(current.status === LIVE_MOVIE_STATUS ? current : { type: current.type, id: current.id })}
@@ -493,13 +502,9 @@ function TitleModalDialog({
                           />
                         ) : (
                           <div className="cast-placeholder" aria-hidden="true">
-                            {member.name
-                              .split(' ')
-                              .filter(Boolean)
-                              .slice(0, 2)
-                              .map((part) => part[0] ?? '')
-                              .join('')
-                              .toUpperCase()}
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                              <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
+                            </svg>
                           </div>
                         )}
                         <div className="cast-card-text">

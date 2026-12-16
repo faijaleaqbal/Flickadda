@@ -305,7 +305,7 @@ export function SearchClient({
         })}
       </div>
 
-      {trimmedQuery && (
+      {trimmedQuery && !waitingForResults && (
         <FilterBar
           basePath="/search"
           filters={filters}

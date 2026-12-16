@@ -14,6 +14,25 @@ const MOBILE_ITEMS = [
 
 const HIDDEN_PREFIXES = ['/profiles', '/watch'];
 
+function isMobileNavActive(href: string, pathname: string): boolean {
+  if (href === '/') return pathname === '/';
+  if (href === '/movies') {
+    return (
+      pathname === '/movies' ||
+      pathname.startsWith('/movies/') ||
+      pathname.startsWith('/movie/')
+    );
+  }
+  if (href === '/shows') {
+    return (
+      pathname === '/shows' ||
+      pathname.startsWith('/shows/') ||
+      pathname.startsWith('/tv/')
+    );
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 /**
  * Bottom tab bar for small screens. Hidden on the profile gate and on the
  * full-screen player, where a persistent bar would fight the UI.
@@ -26,8 +45,7 @@ export function MobileNav() {
   return (
     <nav className="bottom-nav" aria-label="Primary mobile">
       {MOBILE_ITEMS.map(({ href, label, Icon }) => {
-        const isActive =
-          href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+        const isActive = isMobileNavActive(href, pathname);
         return (
           <Link
             key={href}
