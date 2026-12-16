@@ -6,7 +6,7 @@ import {
   rememberWatchTitleMeta,
 } from '@/lib/profileStorage';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BLOCKED_PROVIDER_STREAMS,
   buildAllowedProviderEmbedUrl,
@@ -65,7 +65,7 @@ interface Launch {
   rollback?: AudioLanguageOptionId;
 }
 
-const SAVE_INTERVAL_MS = 12_000;
+const SAVE_INTERVAL_SECONDS = 12;
 const FIRST_FRAME_TIMEOUT_MS = 15_000;
 const MIN_AUTO_RECORD_SECONDS = 5;
 const SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
@@ -276,7 +276,7 @@ function WatchSession({
   const [restart, setRestart] = useState(false);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const latestPlayback = useRef<PlaybackSnapshot | null>(null);
-  const lastSave = useRef({ time: 0, position: -1 });
+  const lastSavedPosition = useRef(-Infinity);
   const switchingAudio = useRef(false);
   const attemptedProviders = useRef(new Set<StreamProviderId>());
 
@@ -308,8 +308,8 @@ function WatchSession({
 
   function saveProgress(playback: PlaybackSnapshot | null, flush = false) {
     if (!playback || switchingAudio.current || playback.currentTime < MIN_AUTO_RECORD_SECONDS) return;
-    if (Math.floor(playback.currentTime) === Math.floor(lastSave.current.position)) return;
-    if (!flush && Date.now() - lastSave.current.time < SAVE_INTERVAL_MS) return;
+    if (Math.floor(playback.currentTime) === Math.floor(lastSavedPosition.current)) return;
+    if (!flush && Math.abs(playback.currentTime - lastSavedPosition.current) < SAVE_INTERVAL_SECONDS) return;
     recordProgress({
       id: detail.id,
       type: detail.type,
@@ -318,13 +318,14 @@ function WatchSession({
       positionSeconds: playback.currentTime,
       durationSeconds: playback.duration,
     });
-    lastSave.current = { time: Date.now(), position: playback.currentTime };
+    lastSavedPosition.current = playback.currentTime;
   }
 
   function handlePlayback(playback: PlaybackSnapshot) {
     latestPlayback.current = playback;
     if (switchingAudio.current) {
       switchingAudio.current = false;
+      setLaunch((current) => current ? { ...current, rollback: undefined } : current);
       setNotice('Playback resumed at ' + formatPlayerTime(playback.currentTime) + '. Check the active track in Nexus.');
     }
     saveProgress(playback);
@@ -376,7 +377,7 @@ function WatchSession({
 
   function handleStartOver() {
     removeProgress(progressKey);
-    lastSave.current = { time: 0, position: -1 };
+    lastSavedPosition.current = -Infinity;
     latestPlayback.current = null;
     switchingAudio.current = false;
     attemptedProviders.current.clear();
@@ -491,7 +492,7 @@ function WatchSession({
                       type="button"
                       className="provider-option audio-option"
                       aria-pressed={audio === option.id}
-                      disabled={Boolean(launch?.rollback && switchingAudio.current)}
+                      disabled={launch?.rollback !== undefined}
                       onClick={() => handleAudioSelect(option.id)}
                     >
                       {option.code === null ? option.label : option.label + ' (request)'}
