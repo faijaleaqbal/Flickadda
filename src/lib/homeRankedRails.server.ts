@@ -2,7 +2,7 @@ import type { MediaItem, MediaType, ShelfId, ShelfSection } from '@/types/nextma
 import type { RankedSort } from '@/types/ranked';
 import { enforceRailTypePurity, expectedShelfMediaType } from './homeRails';
 import { isLowQualityShow } from './showGenres';
-import { loadRankedIndex, resolveRankedCard } from './rankedIndexes.server';
+import { loadRankedIndex, resolveRankedCard, topRatedIndex } from './rankedIndexes.server';
 import { withCanonicalDisplayMetadata } from './titleAvailability';
 
 const PER_RAIL = 20;
@@ -73,7 +73,11 @@ export interface RankedHomeRails {
 }
 
 export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
-  const indexes = await Promise.all(RAILS.map((rail) => loadRankedIndex(rail.type, rail.sort)));
+  // Top Rated rails read the same derived-from-library index the listing pages
+  // use, so a rail and its "see all" page always show the same catalogue.
+  const indexes = await Promise.all(
+    RAILS.map((rail) => (rail.sort === 'top-rated' ? Promise.resolve(topRatedIndex(rail.type)) : loadRankedIndex(rail.type, rail.sort)))
+  );
   const shelves: ShelfSection[] = [];
   const notes: Partial<Record<ShelfId, string>> = {};
 
@@ -112,8 +116,8 @@ export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
     } else if (rail.sort === 'top-rated') {
       notes[rail.id] =
         rail.type === 'movie'
-          ? 'Bayesian weighted rating — movies with 3,000+ votes.'
-          : 'Bayesian weighted rating — shows with 1,000+ votes.';
+          ? 'Bayesian weighted rating across the full movie catalogue — top-voted titles first.'
+          : 'Bayesian weighted rating across the full show catalogue — top-voted titles first.';
     } else {
       notes[rail.id] = 'Ranked by popularity and vote count.';
     }

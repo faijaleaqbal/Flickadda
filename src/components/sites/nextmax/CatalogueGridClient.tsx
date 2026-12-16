@@ -59,7 +59,9 @@ const CATEGORY_META: Record<
 
 const PAGE_SIZE = 20;
 // Cover the first row of the full-width desktop grid as well as the mobile row.
-export const EAGER_GRID_POSTERS = 6;
+// Two full rows at desktop width: the whole first screen of a grid must be
+// painted from HTML, not discovered by the lazy loader after hydration.
+export const EAGER_GRID_POSTERS = 12;
 
 const SORT_LABELS: Record<ListingSort, string> = {
   library: 'Full library',

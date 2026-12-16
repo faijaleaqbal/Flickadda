@@ -31,7 +31,8 @@ import {
   normalizeMediaStatus,
   parseRuntimeMinutes,
 } from './metadataSanitize';
-import { prefetchTmdbCastProfiles, withTmdbCastProfiles } from './castProfiles.server';
+import { dedupeCastMembers, prefetchTmdbCastProfiles, withTmdbCastProfiles } from './castProfiles.server';
+import { verifiedTrailerKey } from '@/data/trailers';
 import { BoundedTtlCache } from './serverCache';
 import { withTmdbVotes, withTmdbVotesAll } from './tmdbVotes.server';
 import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
@@ -626,6 +627,11 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
   const catalogue = libraryCard(type, id);
   return withTmdbVotes({
     ...fallback,
+    // One row per person: curated lists can carry the same actor twice under
+    // two spellings ("Kareena Kapoor" / "Kareena Kapoor Khan").
+    cast: dedupeCastMembers(fallback.cast),
+    // A provider record never invents a trailer: only a verified key shows one.
+    trailerKey: verifiedTrailerKey(type, id) ?? fallback.trailerKey,
     genres: catalogue?.genres.length ? catalogue.genres : fallback.genres,
     country: catalogue?.country || fallback.country,
     recommendations: await withTmdbVotesAll(fallback.recommendations),

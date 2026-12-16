@@ -88,7 +88,7 @@ export function ContinueWatching({
       <div className="watch-shelf-head">
         <h2 id="continue-title">{heading}</h2>
         <span className="watch-shelf-more">
-          {isGuestAccount ? 'Saved in this browser (30d)' : 'Saved to your profile'}
+          {isGuestAccount ? 'Saved in this browser · kept 30 days' : 'Saved to your profile'}
         </span>
       </div>
 

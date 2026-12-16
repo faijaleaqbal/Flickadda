@@ -375,7 +375,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
                 <p className="watchlist-note">
                   {isGuestAccount
-                    ? 'Lists are saved in this browser for your 24h guest session.'
+                    ? 'Lists are saved in this browser for your 30-day guest library.'
                     : 'Lists are saved to your profile.'}
                 </p>
               </div>

@@ -23,7 +23,9 @@ export default function TermsPage() {
             <p className="page-intro">{page.lead}</p>
           </div>
 
-          <p className="watch-episode-sub">Updated {page.updatedAt}</p>
+          <p className="watch-episode-sub">
+            Updated · {page.updatedAt}
+          </p>
 
           {page.sections.map((section) => (
             <section key={section.heading} className="legal-section">

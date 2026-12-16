@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import { COUNTRY_OVERRIDES_BY_KEY } from './countries';
 import { ALL_MEDIA_ITEMS, getMediaItem } from '@/data/catalog';
+import { compareTopRated } from './ranking';
 import { normalizeTitle } from './classification';
 import type { MediaItem, MediaType } from '@/types/nextmax';
 import {
@@ -300,6 +301,35 @@ export function libraryCard(type: MediaType, id: number) {
 }
 
 const libraries = new Map<MediaType, RankedIndex>();
+const topRatedLibraries = new Map<MediaType, RankedIndex>();
+
+/**
+ * Top Rated is the *same* catalogue the Library lists, re-ordered by weighted
+ * score — derived here at runtime instead of read from a separately-built
+ * file. The old `top-rated-*.json` file was built from a much smaller scan
+ * (1,050 movies / 488 shows against a 96,986-title library), which is why the
+ * total count collapsed and almost every language filter returned 0–1 titles.
+ */
+export function topRatedIndex(type: MediaType): RankedIndex {
+  const cached = topRatedLibraries.get(type);
+  if (cached) return cached;
+  const library = libraryIndex(type);
+  const rows = library.items.map((card) => ({ card, item: rankedCardToMediaItem(card) }));
+  rows.sort((a, b) => compareTopRated(a.item, b.item));
+  const items = rows.map((row) => row.card);
+  const index: RankedIndex = {
+    ...library,
+    sort: 'top-rated',
+    basis: null,
+    total: items.length,
+    items,
+    // The unpaged facet counts must describe the full catalogue, not the slice.
+    facets: library.facets,
+  };
+  topRatedLibraries.set(type, index);
+  return index;
+}
+
 
 export function libraryIndex(type: MediaType): RankedIndex {
   const cached = libraries.get(type);
