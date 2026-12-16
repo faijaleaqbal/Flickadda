@@ -15,7 +15,7 @@ All ten live GETs returned HTTP 200. Ranked totals came from /api/list and Full 
 
 The timer builds into a private generation, logs the funnel to journald, validates all eight files, and swaps a symlink. The application reads the selected generation from disk. The timer never commits or pushes. A failed rebuild leaves the previous generation selected. Full Library and curated fallback metrics ship with the application release.
 
-After [deploying from main](deploy.md), run sudoedit /etc/flickadda/ranked.env and configure TMDB_API_KEY out of band. The service uses that file independently of the application environment.
+After [deploying from main](deploy.md), run sudoedit /etc/flickadda/ranked.env and configure TMDB_API_KEY out of band. The ranked service uses that file independently of the application environment. For cast headshot enrichment, also configure the same TMDB_API_KEY in /etc/flickadda/app.env so the application can make its server-side credits requests.
 
 ```sh
 sudo chmod 0600 /etc/flickadda/ranked.env
