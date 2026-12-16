@@ -140,6 +140,8 @@ interface PlayerStageProps {
   historyId: string | null;
   autoPlay: boolean;
   initialSeekSeconds: number;
+  /** The viewer explicitly chose Start over, so 0 is a real target, not "none". */
+  explicitSeekZero?: boolean;
   contextHint: string | null;
   onPlayback: (playback: PlaybackSnapshot) => void;
   onFailed: (reason: PlayerFailureReason, canAutoResume: boolean) => void;
@@ -162,6 +164,7 @@ function PlayerStage({
   historyId,
   autoPlay,
   initialSeekSeconds,
+  explicitSeekZero = false,
   contextHint,
   onPlayback,
   onFailed,
@@ -278,7 +281,16 @@ function PlayerStage({
           setPhase('starting');
           if (lastPlaybackTime > 1) pendingSeek = lastPlaybackTime;
         }
-        if (message.capabilities.seek) requestSeek(message.sessionId);
+        if (message.capabilities.seek) {
+          if (explicitSeekZero) {
+            iframeRef.current?.contentWindow?.postMessage(
+              { type: 'nxsha:seek', version: 1, historyId, sessionId: message.sessionId, currentTime: 0 },
+              NEXUS_EMBED_ORIGIN
+            );
+          } else {
+            requestSeek(message.sessionId);
+          }
+        }
         armStartupTimer();
         return;
       }
@@ -318,7 +330,7 @@ function PlayerStage({
       window.removeEventListener('blur', handleBlur);
       if (engageRef.current === engage) engageRef.current = () => {};
     };
-  }, [safeUrl, isNexus, historyId, autoPlay, initialSeekSeconds]);
+  }, [safeUrl, isNexus, historyId, autoPlay, initialSeekSeconds, explicitSeekZero]);
 
   useEffect(() => {
     if (!safeUrl || isNexus) return;
@@ -345,13 +357,15 @@ function PlayerStage({
     const bridge = bridgeRef.current;
     if (!bridge.ready || !bridge.sessionId || !bridge.canSeek) return;
     const target = Math.floor(initialSeekSeconds);
-    if (!(target > 0.5)) return;
-    if (Math.abs(bridge.time - target) < 3) return;
+    // Nexus remembers its own last position inside the embed, so "Start over"
+    // has to send a literal 0 instead of relying on a fresh mount.
+    if (!(target > 0.5) && !explicitSeekZero) return;
+    if (!explicitSeekZero && Math.abs(bridge.time - target) < 3) return;
     iframeRef.current?.contentWindow?.postMessage(
       { type: 'nxsha:seek', version: 1, historyId, sessionId: bridge.sessionId, currentTime: target },
       NEXUS_EMBED_ORIGIN
     );
-  }, [safeUrl, isNexus, historyId, initialSeekSeconds]);
+  }, [safeUrl, isNexus, historyId, initialSeekSeconds, explicitSeekZero]);
 
 
   if (!safeUrl) {
@@ -456,6 +470,7 @@ function PlaybackStage({
   audioLanguage,
   autoPlay,
   initialSeekSeconds,
+  explicitSeekZero,
   contextHint,
   title,
   onPlayback,
@@ -472,6 +487,7 @@ function PlaybackStage({
   audioLanguage: AudioLanguageOptionId;
   autoPlay: boolean;
   initialSeekSeconds: number;
+  explicitSeekZero?: boolean;
   contextHint: string | null;
   title: string;
   onPlayback: (playback: PlaybackSnapshot) => void;
@@ -499,6 +515,7 @@ function PlaybackStage({
       historyId={provider.id === 'nexus' ? nexusHistoryId : null}
       autoPlay={autoPlay}
       initialSeekSeconds={initialSeekSeconds}
+      explicitSeekZero={explicitSeekZero}
       contextHint={contextHint}
       onPlayback={onPlayback}
       onFailed={onFailed}
@@ -922,7 +939,9 @@ function WatchSession({
    * viewer can never be left on an endless spinner.
    */
   useEffect(() => {
-    if (!audioSwitch) return;
+    // Nothing can "fail to start" until playback is actually being attempted;
+    // a language picked while paused must not be marked unavailable by a timer.
+    if (!audioSwitch || !(audioSwitch.playing || stageAutoplay)) return;
     const startedAt = Date.now();
     let timer = 0;
     const check = () => {
@@ -939,7 +958,7 @@ function WatchSession({
     };
     timer = window.setTimeout(check, AUDIO_SWITCH_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [audioSwitch, revertAudioSwitch]);
+  }, [audioSwitch, stageAutoplay, revertAudioSwitch]);
 
   function resetPlaybackHints() {
     audioSwitchRef.current = null;
@@ -1298,6 +1317,7 @@ function WatchSession({
                   audioLanguage={audioLanguage}
                   autoPlay={stageAutoplay}
                   initialSeekSeconds={stageSeek ?? resumeSeekSeconds}
+                  explicitSeekZero={stageSeek === 0}
                   contextHint={contextHint}
                   title={`${detail.title} · ${selectedProvider.label}`}
                   onPlayback={handlePlayback}
