@@ -4125,7 +4125,10 @@ main {
   font-family: var(--font-display), "Syne", sans-serif;
   font-size: clamp(34px, 5.2vw, 68px);
   font-weight: 800;
-  line-height: 1.1;
+  /* Syne's caps overhang a 1.1 line box; the hero heading was losing its top
+     pixel row. */
+  line-height: 1.16;
+  padding-top: 0.03em;
   letter-spacing: -0.03em;
   text-transform: uppercase;
   color: #fff;
