@@ -37,7 +37,9 @@ CLAUDE.md
 
 # Docs / research (large, not needed at runtime)
 docs
-scripts
+scripts/*
+!scripts/check-ranked-release.mjs
+!scripts/check-standalone.mjs
 
 # Docker files themselves (no need to copy into image)
 Dockerfile
