@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import type { WatchProgress } from '@/types/nextmax';
 import { hasLegacyCatalogueId } from '@/lib/legacyCatalogue';
+import { getWatchTitleMeta } from '@/lib/profileStorage';
+import { rankedPosterSources } from '@/lib/rankedPoster';
 import { MediaImage } from './MediaImage';
 import { PlayArrowIcon, TrashIcon } from './icons';
 import { useProfile } from './ProfileProvider';
@@ -86,7 +88,7 @@ export function ContinueWatching({
       <div className="watch-shelf-head">
         <h2 id="continue-title">{heading}</h2>
         <span className="watch-shelf-more">
-          {isGuestAccount ? 'Saved in this browser (24h)' : 'Saved to your profile'}
+          {isGuestAccount ? 'Saved in this browser (30d)' : 'Saved to your profile'}
         </span>
       </div>
 
@@ -101,13 +103,29 @@ export function ContinueWatching({
 
 function ContinueCard({ entry, onRemove }: { entry: WatchProgress; onRemove: () => void }) {
   const unresolved = hasLegacyCatalogueId(entry.type, entry.id);
-  const item = useSavedTitle(unresolved ? undefined : entry.type, entry.id);
-  const title = item?.title ?? 'Unavailable title';
+  const cachedMeta = unresolved ? null : getWatchTitleMeta(entry.type, entry.id);
+  const item = useSavedTitle(
+    unresolved ? undefined : entry.type,
+    entry.id,
+    Boolean(cachedMeta?.title && cachedMeta?.posterPath)
+  );
+  const title = item?.title ?? cachedMeta?.title ?? (unresolved ? 'Unavailable title' : 'Loading title…');
+  const posterSource = rankedPosterSources(item?.posterPath ?? cachedMeta?.posterPath);
   const percent = Math.min(99, Math.max(1, Math.round(entry.progressRatio * 100)));
   const episode = episodeLabel(entry);
   const poster = (
     <>
-      <MediaImage src={item?.posterPath} alt={title} label={title} width={200} height={300} />
+      <MediaImage
+        src={posterSource.src}
+        srcSet={posterSource.srcSet}
+        mobileSrc={posterSource.mobileSrc}
+        sizes="(max-width: 640px) 42vw, 200px"
+        loading="eager"
+        alt={title}
+        label={title}
+        width={200}
+        height={300}
+      />
       <span className="watch-progress-track" aria-hidden="true">
         <span className="watch-progress-bar" style={{ width: `${percent}%` }} />
       </span>

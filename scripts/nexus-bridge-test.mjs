@@ -12,7 +12,9 @@ import {
   audioOptionLabel,
   createNexusHistoryId,
   formatPlayerTime,
+  isAudioLanguageOptionId,
   parseNexusHistoryMessage,
+  resolveDefaultAudioLanguage,
 } from '../src/lib/nexusBridge.ts';
 
 const filix = STREAM_PROVIDERS.find((provider) => provider.id === 'filix');
@@ -164,4 +166,13 @@ test('history ids, audio labels, and clock formatting are stable', () => {
   assert.equal(formatPlayerTime(10142), '2:49:02');
   assert.equal(formatPlayerTime(-5), '0:00');
   assert.equal(formatPlayerTime(Number.NaN), '0:00');
+  assert.equal(resolveDefaultAudioLanguage('en'), 'en');
+  assert.equal(resolveDefaultAudioLanguage('en-US'), 'en');
+  assert.equal(resolveDefaultAudioLanguage('hi'), 'hi');
+  assert.equal(resolveDefaultAudioLanguage('ja'), 'auto');
+  assert.equal(resolveDefaultAudioLanguage(null), 'auto');
+  assert.equal(isAudioLanguageOptionId('en'), true);
+  assert.equal(isAudioLanguageOptionId('hi'), true);
+  assert.equal(isAudioLanguageOptionId('auto'), true);
+  assert.equal(isAudioLanguageOptionId('fr'), false);
 });

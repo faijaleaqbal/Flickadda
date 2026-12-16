@@ -1,9 +1,14 @@
 'use client';
 
 import { recordOpening } from '@/lib/accountClient';
-import { buildProgressKey } from '@/lib/profileStorage';
+import {
+  buildProgressKey,
+  getSavedAudioLanguage,
+  rememberWatchTitleMeta,
+  saveAudioLanguage,
+} from '@/lib/profileStorage';
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BLOCKED_PROVIDER_STREAMS,
   STREAM_PROVIDERS,
@@ -22,6 +27,7 @@ import {
   createNexusHistoryId,
   formatPlayerTime,
   parseNexusHistoryMessage,
+  resolveDefaultAudioLanguage,
   type AudioLanguageCode,
   type AudioLanguageOptionId,
   type NexusPlayback,
@@ -36,7 +42,12 @@ import { SiteHeader } from './SiteHeader';
 import { WatchProgressEditor } from './WatchProgressEditor';
 
 interface WatchPlayerClientProps {
-  detail: Pick<TitleDetail, 'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime' | 'streamQuality'> & {
+  detail: Pick<
+    TitleDetail,
+    'type' | 'id' | 'title' | 'releaseDate' | 'status' | 'ambientColor' | 'runtime' | 'streamQuality'
+  > & {
+    originalLanguage?: string;
+    posterPath?: string | null;
     seasons: Pick<TitleDetail['seasons'][number], 'seasonNumber' | 'episodes'>[];
   };
   available: boolean;
@@ -128,6 +139,8 @@ interface PlayerStageProps {
   onStartPlayback: () => void;
   onTryAnother: () => void;
   onReload: () => void;
+  onEngaged?: () => void;
+  onOpened?: () => void;
 }
 
 /**
@@ -148,21 +161,23 @@ function PlayerStage({
   onStartPlayback,
   onTryAnother,
   onReload,
+  onEngaged,
+  onOpened,
 }: PlayerStageProps) {
   const safeUrl = isAllowedProviderUrl(url) ? url : '';
   const isNexus = provider.id === 'nexus';
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const engageRef = useRef<() => void>(() => {});
   const filixDoneRef = useRef(false);
-  const callbacksRef = useRef({ onPlayback, onFailed });
+  const callbacksRef = useRef({ onPlayback, onFailed, onEngaged, onOpened });
   const [phase, setPhase] = useState<PlayerPhase>('loading');
   const [nexusReady, setNexusReady] = useState(false);
   const [startedOnce, setStartedOnce] = useState(false);
   const [playbackView, setPlaybackView] = useState<PlaybackSnapshot | null>(null);
 
   useEffect(() => {
-    callbacksRef.current = { onPlayback, onFailed };
-  }, [onPlayback, onFailed]);
+    callbacksRef.current = { onPlayback, onFailed, onEngaged, onOpened };
+  }, [onPlayback, onFailed, onEngaged, onOpened]);
 
   useEffect(() => {
     if (!safeUrl || !isNexus || !historyId) return;
@@ -205,6 +220,7 @@ function PlayerStage({
     function engage() {
       if (!active) return;
       engaged = true;
+      callbacksRef.current.onEngaged?.();
       if (ready) armStartupTimer();
     }
 
@@ -351,6 +367,7 @@ function PlayerStage({
             if (isNexus || filixDoneRef.current) return;
             filixDoneRef.current = true;
             setPhase('opened');
+            callbacksRef.current.onOpened?.();
           }}
           onError={() => {
             if (isNexus || filixDoneRef.current) return;
@@ -407,6 +424,8 @@ function PlaybackStage({
   onStartPlayback,
   onTryAnother,
   onReload,
+  onEngaged,
+  onOpened,
 }: {
   provider: ProviderConfig;
   target: StreamTarget;
@@ -421,6 +440,8 @@ function PlaybackStage({
   onStartPlayback: () => void;
   onTryAnother: () => void;
   onReload: () => void;
+  onEngaged?: () => void;
+  onOpened?: () => void;
 }) {
   // Remounted for every provider/reload/audio generation, so each mount gets its own bridge id.
   const [nexusHistoryId] = useState(() => (provider.id === 'nexus' ? createNexusHistoryId() : ''));
@@ -445,28 +466,22 @@ function PlaybackStage({
       onStartPlayback={onStartPlayback}
       onTryAnother={onTryAnother}
       onReload={onReload}
+      onEngaged={onEngaged}
+      onOpened={onOpened}
     />
   );
 }
 
 const PROVIDER_PREFERENCE_KEY = 'flickadda:stream-provider:v1';
-const noopSubscribe = () => () => {};
+const AUTO_RECORD_INTERVAL_MS = 12_000;
+const MIN_AUTO_RECORD_SECONDS = 5;
 
-function readSavedProviderPreference(): string | null {
-  if (typeof window === 'undefined') return null;
+function clearSavedProviderPreference(): void {
+  if (typeof window === 'undefined') return;
   try {
-    const preference = window.localStorage.getItem(PROVIDER_PREFERENCE_KEY);
-    return preference === 'filix' ? null : preference;
+    window.localStorage.removeItem(PROVIDER_PREFERENCE_KEY);
   } catch {
-    return null;
-  }
-}
-
-function persistProviderPreference(providerId: StreamProviderId): void {
-  try {
-    window.localStorage.setItem(PROVIDER_PREFERENCE_KEY, providerId);
-  } catch {
-    // Storage disabled — the choice still applies to this page view.
+    // Storage disabled
   }
 }
 
@@ -520,7 +535,8 @@ function WatchSession({
   blockedRules = BLOCKED_PROVIDER_STREAMS,
   profileReady,
 }: WatchPlayerClientProps & { profileReady: boolean }) {
-  const { setAmbientColor, activeProfile, isGuestAccount } = useProfile();
+  const { setAmbientColor, activeProfile, isGuestAccount, authState, getProgressForTitle, recordProgress } =
+    useProfile();
 
   const streamTarget = {
     type: detail.type,
@@ -529,10 +545,11 @@ function WatchSession({
     episode: detail.type === 'tv' ? episode : undefined,
   };
   const allowedProviders = getAllowedProvidersForTitle(streamTarget, blockedRules);
-  const savedProvider = useSyncExternalStore(noopSubscribe, readSavedProviderPreference, () => null);
   const [manualProviderId, setManualProviderId] = useState<StreamProviderId | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [audioLanguage, setAudioLanguage] = useState<AudioLanguageOptionId>('auto');
+  const [audioLanguage, setAudioLanguage] = useState<AudioLanguageOptionId>(
+    () => getSavedAudioLanguage() ?? resolveDefaultAudioLanguage(detail.originalLanguage)
+  );
   const [unavailableAudio, setUnavailableAudio] = useState<AudioLanguageCode[]>([]);
   const [audioSwitch, setAudioSwitch] = useState<AudioSwitchState | null>(null);
   const [autoFallback, setAutoFallback] = useState<AutoFallbackState | null>(null);
@@ -540,8 +557,15 @@ function WatchSession({
   const [notice, setNotice] = useState<PlayerNotice | null>(null);
   const [contextHint, setContextHint] = useState<string | null>(null);
   const [stageAutoplay, setStageAutoplay] = useState(false);
-  const [stageSeek, setStageSeek] = useState(0);
+  const [stageSeek, setStageSeek] = useState<number | null>(null);
+  const [nexusEngaged, setNexusEngaged] = useState(false);
+  const [filixOpened, setFilixOpened] = useState(false);
   const lastPlaybackRef = useRef<PlaybackSnapshot | null>(null);
+  const lastNexusReportAtRef = useRef(0);
+  const lastSavedAtRef = useRef(0);
+  const lastSavedPositionRef = useRef(-1);
+  const elapsedFallbackSecondsRef = useRef(0);
+  const seededProgressRef = useRef(false);
   const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
   const isUpcoming = isUpcomingItem(detail) || inProduction;
   const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
@@ -551,10 +575,76 @@ function WatchSession({
       : undefined;
   const currentEpisode = currentSeason?.episodes?.find((ep) => ep.episodeNumber === episode);
 
+  const runtimeMinutes =
+    (currentEpisode?.runtime && currentEpisode.runtime > 0
+      ? currentEpisode.runtime
+      : null) ?? detail.runtime;
+  const effectiveDurationSeconds =
+    runtimeMinutes && runtimeMinutes > 0
+      ? Math.round(runtimeMinutes * 60)
+      : detail.type === 'tv'
+        ? 45 * 60
+        : 120 * 60;
+
+  useEffect(() => {
+    if (detail.title) {
+      rememberWatchTitleMeta(detail.type, detail.id, {
+        title: detail.title,
+        posterPath: detail.posterPath ?? null,
+      });
+    }
+    if (detail.posterPath !== undefined && detail.originalLanguage !== undefined) return;
+    let active = true;
+    fetch(`/api/title/${detail.type}/${detail.id}?view=card`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((card: { posterPath?: string | null; originalLanguage?: string } | null) => {
+        if (!active || !card) return;
+        rememberWatchTitleMeta(detail.type, detail.id, {
+          title: detail.title,
+          posterPath: card.posterPath ?? null,
+        });
+        if (!getSavedAudioLanguage() && card.originalLanguage && !lastPlaybackRef.current) {
+          const resolved = resolveDefaultAudioLanguage(card.originalLanguage);
+          setAudioLanguage((prev) => (prev === resolved ? prev : resolved));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [detail.id, detail.type, detail.title, detail.posterPath, detail.originalLanguage]);
+
+  const savedProgress = profileReady
+    ? getProgressForTitle(
+        detail.type,
+        detail.id,
+        detail.type === 'tv' ? season : undefined,
+        detail.type === 'tv' ? episode : undefined
+      )
+    : null;
+  const matchingSavedProgress =
+    savedProgress &&
+    (detail.type === 'movie' || (savedProgress.season === season && savedProgress.episode === episode))
+      ? savedProgress
+      : null;
+  const resumeSeekSeconds =
+    matchingSavedProgress &&
+    matchingSavedProgress.positionSeconds > MIN_AUTO_RECORD_SECONDS &&
+    matchingSavedProgress.progressRatio < 0.98
+      ? matchingSavedProgress.positionSeconds
+      : 0;
+
+  useEffect(() => {
+    if (!profileReady || seededProgressRef.current) return;
+    seededProgressRef.current = true;
+    if (resumeSeekSeconds > 0) {
+      elapsedFallbackSecondsRef.current = resumeSeekSeconds;
+      lastSavedPositionRef.current = resumeSeekSeconds;
+    }
+  }, [profileReady, resumeSeekSeconds]);
+
   useEffect(() => {
     if (!profileReady || isUpcoming || !available || isGuestAccount) return;
-    // History records only that this page was opened. Playback percentage is
-    // saved explicitly by the viewer; iframes cannot report it cross-origin.
     recordOpening(activeProfile.id, buildProgressKey(detail.type, detail.id, season, episode), detail.title);
   }, [
     available,
@@ -570,22 +660,114 @@ function WatchSession({
   ]);
 
   const selectedProvider = resolveAllowedProvider(
-    manualProviderId ?? allowedProviders.find((provider) => provider.id === initialProvider)?.id ?? savedProvider,
+    manualProviderId ?? allowedProviders.find((provider) => provider.id === initialProvider)?.id,
     streamTarget,
     blockedRules
   );
+
+  const saveProgressSnapshot = useCallback(
+    (positionSeconds: number, durationSeconds: number, force = false) => {
+      if (!profileReady || isUpcoming || !available || authState === 'signed-out') return;
+      if (!Number.isFinite(positionSeconds) || positionSeconds < MIN_AUTO_RECORD_SECONDS) return;
+      const safeDuration = Math.max(1, durationSeconds);
+      if (!force && Math.abs(positionSeconds - lastSavedPositionRef.current) < 1) return;
+      recordProgress({
+        id: detail.id,
+        type: detail.type,
+        season: detail.type === 'tv' ? season : undefined,
+        episode: detail.type === 'tv' ? episode : undefined,
+        positionSeconds,
+        durationSeconds: safeDuration,
+      });
+      lastSavedAtRef.current = Date.now();
+      lastSavedPositionRef.current = positionSeconds;
+    },
+    [profileReady, isUpcoming, available, authState, recordProgress, detail.id, detail.type, season, episode]
+  );
+
+  useEffect(() => {
+    if (!profileReady || isUpcoming || !available || authState === 'signed-out') return;
+    const providerId = selectedProvider?.id;
+    const isNexusActive = providerId === 'nexus' && (stageAutoplay || nexusEngaged);
+    const isFilixActive = providerId === 'filix' && filixOpened;
+    if (!isNexusActive && !isFilixActive) return;
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const recentNexusReport = Date.now() - lastNexusReportAtRef.current <= 15_000;
+      const playback = lastPlaybackRef.current;
+      if (recentNexusReport && playback) {
+        if (!playback.paused && !playback.ended && Date.now() - lastSavedAtRef.current >= AUTO_RECORD_INTERVAL_MS) {
+          saveProgressSnapshot(playback.currentTime, playback.duration, false);
+        }
+        return;
+      }
+      if (playback?.paused || playback?.ended) return;
+      elapsedFallbackSecondsRef.current = Math.min(
+        effectiveDurationSeconds,
+        elapsedFallbackSecondsRef.current + 1
+      );
+      if (Date.now() - lastSavedAtRef.current >= AUTO_RECORD_INTERVAL_MS) {
+        saveProgressSnapshot(elapsedFallbackSecondsRef.current, effectiveDurationSeconds, false);
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [
+    profileReady,
+    isUpcoming,
+    available,
+    authState,
+    selectedProvider?.id,
+    stageAutoplay,
+    nexusEngaged,
+    filixOpened,
+    effectiveDurationSeconds,
+    saveProgressSnapshot,
+  ]);
+
+  useEffect(() => {
+    if (!profileReady || isUpcoming || !available || authState === 'signed-out') return;
+    function flushProgress() {
+      const playback = lastPlaybackRef.current;
+      const position = playback ? playback.currentTime : elapsedFallbackSecondsRef.current;
+      const duration = playback ? playback.duration : effectiveDurationSeconds;
+      if (position >= MIN_AUTO_RECORD_SECONDS) {
+        saveProgressSnapshot(position, duration, true);
+      }
+    }
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'hidden') {
+        flushProgress();
+      }
+    }
+    window.addEventListener('pagehide', flushProgress);
+    window.addEventListener('beforeunload', flushProgress);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushProgress);
+      window.removeEventListener('beforeunload', flushProgress);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      flushProgress();
+    };
+  }, [profileReady, isUpcoming, available, authState, effectiveDurationSeconds, saveProgressSnapshot]);
+
   function resetPlaybackHints() {
     setAudioSwitch(null);
     setContextHint(null);
     setStageAutoplay(false);
     setStageSeek(0);
+    setNexusEngaged(false);
+    setFilixOpened(false);
     lastPlaybackRef.current = null;
   }
 
-  // Filix is chosen for this watch session so it stays a backup on other titles.
+  // Provider selection applies to this watch session only so Nexus remains the global default.
   function chooseProvider(providerId: StreamProviderId) {
     setManualProviderId(providerId);
-    if (providerId !== 'filix') persistProviderPreference(providerId);
+    if (providerId === 'nexus') clearSavedProviderPreference();
     setFailure(null);
     setAutoFallback(null);
     setNotice(null);
@@ -638,6 +820,7 @@ function WatchSession({
     const label = audioOptionLabel(optionId);
     setAudioSwitch({ from: previous, to: optionId, at, playing: resumePlaying });
     setAudioLanguage(optionId);
+    saveAudioLanguage(optionId);
     setStageAutoplay(resumePlaying);
     setStageSeek(at);
     setFailure(null);
@@ -664,6 +847,13 @@ function WatchSession({
 
   function handlePlayback(playback: PlaybackSnapshot) {
     lastPlaybackRef.current = playback;
+    lastNexusReportAtRef.current = Date.now();
+    elapsedFallbackSecondsRef.current = playback.currentTime;
+    if (playback.paused || playback.ended) {
+      saveProgressSnapshot(playback.currentTime, playback.duration, true);
+    } else if (Date.now() - lastSavedAtRef.current >= AUTO_RECORD_INTERVAL_MS) {
+      saveProgressSnapshot(playback.currentTime, playback.duration, false);
+    }
     if (audioSwitch) {
       const label = audioOptionLabel(audioSwitch.to);
       setAudioSwitch(null);
@@ -690,6 +880,9 @@ function WatchSession({
       }
       setAudioSwitch(null);
       setAudioLanguage(from);
+      if (getSavedAudioLanguage() === to) {
+        saveAudioLanguage(from);
+      }
       const resumeAt = Math.max(at, lastPlaybackRef.current?.currentTime ?? 0);
       const resumePlaying = at > 0.5 || canAutoResume;
       setStageAutoplay(resumePlaying);
@@ -764,11 +957,6 @@ function WatchSession({
     : null;
   const hasUsableSource = available && Boolean(selectedProvider && externalEmbedUrl);
   const showEpisodes = !isUpcoming && Boolean(currentSeason?.episodes.length);
-
-  const runtimeMinutes =
-    (currentEpisode?.runtime && currentEpisode.runtime > 0
-      ? currentEpisode.runtime
-      : null) ?? detail.runtime;
 
   useEffect(() => {
     setAmbientColor(detail.ambientColor || '#7c3aed');
@@ -858,9 +1046,16 @@ function WatchSession({
               )}
 
               {profileReady && selectedProvider.id === 'vidsrc' ? (
-                <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
-                  Open VidSrc in a new tab
-                </a>
+                <div className="player-controls">
+                  <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                    Open VidSrc in a new tab
+                  </a>
+                  {allowedProviders.some((p) => p.id === 'nexus') && (
+                    <button type="button" className="btn btn-ghost" onClick={() => chooseProvider('nexus')}>
+                      Switch back to Nexus
+                    </button>
+                  )}
+                </div>
               ) : !profileReady ? (
                 <div className="player-frame player-placeholder" aria-label="Loading profile" aria-busy="true" />
               ) : failure ? (
@@ -880,7 +1075,7 @@ function WatchSession({
                   rules={blockedRules}
                   audioLanguage={audioLanguage}
                   autoPlay={stageAutoplay}
-                  initialSeekSeconds={stageSeek}
+                  initialSeekSeconds={stageSeek ?? resumeSeekSeconds}
                   contextHint={contextHint}
                   title={`${detail.title} · ${selectedProvider.label}`}
                   onPlayback={handlePlayback}
@@ -888,6 +1083,8 @@ function WatchSession({
                   onStartPlayback={handleStartPlayback}
                   onTryAnother={tryAnotherProvider}
                   onReload={handleReload}
+                  onEngaged={() => setNexusEngaged(true)}
+                  onOpened={() => setFilixOpened(true)}
                 />
               )}
               {selectedProvider.id === 'vidsrc' && detail.streamQuality ? (
@@ -897,10 +1094,10 @@ function WatchSession({
               ) : null}
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
-                  ? 'VidSrc opens in its own tab for playback.'
+                  ? 'VidSrc opens in its own tab for this watch session. Nexus remains your default player on other titles.'
                   : selectedProvider.id === 'nexus'
-                    ? 'Play starts Nexus on its default source. Audio buttons apply to this title only and reload Nexus at your timestamp. If Nexus cannot start or its selected source stops playing, FlickAdda switches to Filix (backup).'
-                    : 'Use the player’s controls for playback and audio. FlickAdda cannot remember the chosen language across titles.'}
+                    ? 'Play starts Nexus on its default source. Your audio choice is remembered across titles and reloads Nexus at your timestamp. Progress is saved automatically while watching. If Nexus cannot start or its selected source stops playing, FlickAdda switches to Filix (backup).'
+                    : 'Use the player’s controls for playback and audio. Elapsed watch time is saved automatically while this tab is open.'}
               </p>
               {selectedProvider.id === 'filix' && (
                 <p className="watch-disclosure">Filix is a backup player. If it stays on “Connecting” or “Buffering”, use Try another player.</p>

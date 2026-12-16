@@ -1,4 +1,5 @@
 import { accountRead, accountWrite, accountWritesSucceeded, currentAccount, isGuestAccount, selectionKey } from './accountClient';
+import { isAudioLanguageOptionId, type AudioLanguageOptionId } from './nexusBridge';
 import type {
   MediaType,
   UserProfile,
@@ -18,8 +19,10 @@ export const LOCALE_COOKIE = 'flickadda_locale';
 export const GUEST_WATCHLISTS_KEY = 'flickadda:guest:watchlists:v1';
 export const GUEST_PROGRESS_KEY = 'flickadda:guest:progress:v1';
 export const GUEST_LIKES_KEY = 'flickadda:guest:likes:v1';
-export const GUEST_LIBRARY_TTL_MS = 24 * 60 * 60 * 1000;
+export const GUEST_LIBRARY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const GUEST_PROFILE_ID = 'guest';
+export const AUDIO_LANGUAGE_PREFERENCE_KEY = 'flickadda:audio-language:v1';
+export const WATCH_TITLE_META_KEY = 'flickadda:watch-title-meta:v1';
 
 export const DEFAULT_PROFILE: UserProfile = {
   id: 'default',
@@ -69,14 +72,7 @@ function readGuestStorage<T>(key: string): T | null {
 function writeGuestStorage<T>(key: string, data: T): void {
   if (!isBrowser()) return;
   try {
-    let expiresAt = Date.now() + GUEST_LIBRARY_TTL_MS;
-    const existingRaw = window.localStorage.getItem(key);
-    if (existingRaw) {
-      const existing = JSON.parse(existingRaw) as Partial<GuestStorageEnvelope<unknown>>;
-      if (typeof existing.expiresAt === 'number' && existing.expiresAt > Date.now()) {
-        expiresAt = existing.expiresAt;
-      }
-    }
+    const expiresAt = Date.now() + GUEST_LIBRARY_TTL_MS;
     const payload: GuestStorageEnvelope<T> = { expiresAt, data };
     window.localStorage.setItem(key, JSON.stringify(payload));
   } catch {
@@ -623,4 +619,72 @@ export async function mergeGuestLibraryIntoAccount(): Promise<boolean> {
   if (!(await accountWritesSucceeded(owner))) return false;
   clearGuestStorage();
   return true;
+}
+
+export function getSavedAudioLanguage(): AudioLanguageOptionId | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = window.localStorage.getItem(AUDIO_LANGUAGE_PREFERENCE_KEY);
+    return isAudioLanguageOptionId(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAudioLanguage(language: AudioLanguageOptionId): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(AUDIO_LANGUAGE_PREFERENCE_KEY, language);
+  } catch {
+    // Storage disabled
+  }
+}
+
+export interface WatchTitleMeta {
+  title: string;
+  posterPath: string | null;
+}
+
+const MAX_WATCH_TITLE_META_ENTRIES = 100;
+
+export function getWatchTitleMeta(type: MediaType, id: number): WatchTitleMeta | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = window.localStorage.getItem(WATCH_TITLE_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const entry = parsed[`${type}:${id}`];
+    if (!entry || typeof entry !== 'object') return null;
+    const record = entry as Record<string, unknown>;
+    if (typeof record.title !== 'string' || !record.title) return null;
+    const posterPath = typeof record.posterPath === 'string' ? record.posterPath : null;
+    return { title: record.title, posterPath };
+  } catch {
+    return null;
+  }
+}
+
+export function rememberWatchTitleMeta(type: MediaType, id: number, meta: WatchTitleMeta): void {
+  if (!isBrowser() || !meta.title) return;
+  try {
+    const raw = window.localStorage.getItem(WATCH_TITLE_META_KEY);
+    const current = raw ? (JSON.parse(raw) as Record<string, WatchTitleMeta>) : {};
+    const safeCurrent = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
+    const key = `${type}:${id}`;
+    const existing = safeCurrent[key];
+    const nextMeta: WatchTitleMeta = {
+      title: meta.title,
+      posterPath: meta.posterPath ?? existing?.posterPath ?? null,
+    };
+    delete safeCurrent[key];
+    const entries = Object.entries(safeCurrent);
+    while (entries.length >= MAX_WATCH_TITLE_META_ENTRIES) {
+      entries.shift();
+    }
+    entries.push([key, nextMeta]);
+    window.localStorage.setItem(WATCH_TITLE_META_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // Storage disabled
+  }
 }

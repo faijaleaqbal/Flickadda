@@ -87,7 +87,7 @@ function WatchlistSection({
       <div className="my-list-head">
         <h2 id={`list-${list.id}`}>{list.name}</h2>
         <span className="my-list-count">
-          {list.items.length} {list.items.length === 1 ? 'title' : 'titles'}
+          {`${list.items.length} ${list.items.length === 1 ? 'title' : 'titles'}`}
         </span>
         {canDelete && (
           <button type="button" className="my-list-delete" onClick={onDelete}>
@@ -148,7 +148,7 @@ export function MyListClient() {
       <div className="page-head">
         <div>
           <p className="eyebrow">
-            {isGuestAccount ? 'GUEST SESSION · 24H' : `PROFILE · ${activeProfile.name.toUpperCase()}`}
+            {isGuestAccount ? 'GUEST SESSION · 30D' : `PROFILE · ${activeProfile.name.toUpperCase()}`}
           </p>
           <h1>MY LIST</h1>
         </div>
@@ -168,8 +168,8 @@ export function MyListClient() {
       <p className="page-intro">
         {isGuestAccount
           ? totalSaved === 0
-            ? 'Your guest library is saved in this browser for 24 hours. Save titles from any card or detail page, and sign in later to keep them.'
-            : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved in this browser for your 24h guest session — sign in anytime to merge into your account.`
+            ? 'Your guest library is saved in this browser for 30 days. Save titles from any card or detail page, and sign in later to keep them.'
+            : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved in this browser for your 30d guest session — sign in anytime to merge into your account.`
           : totalSaved === 0
             ? 'Titles you save and anything you start watching are saved to this profile.'
             : `${totalSaved} saved ${totalSaved === 1 ? 'title' : 'titles'} across ${watchlists.length} ${watchlists.length === 1 ? 'list' : 'lists'}. Saved to this profile.`}

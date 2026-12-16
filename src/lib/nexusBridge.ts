@@ -32,6 +32,18 @@ export function audioOptionLabel(id: AudioLanguageOptionId): string {
   return AUDIO_LANGUAGE_OPTIONS.find((option) => option.id === id)?.label ?? 'Auto';
 }
 
+export function isAudioLanguageOptionId(value: unknown): value is AudioLanguageOptionId {
+  return value === 'auto' || value === 'en' || value === 'hi';
+}
+
+/** Maps a title's original language code to the matching Nexus audio option, or 'auto'. */
+export function resolveDefaultAudioLanguage(originalLanguage?: string | null): AudioLanguageOptionId {
+  const normalized = typeof originalLanguage === 'string' ? originalLanguage.trim().toLowerCase() : '';
+  if (normalized === 'en' || normalized.startsWith('en-')) return 'en';
+  if (normalized === 'hi' || normalized.startsWith('hi-')) return 'hi';
+  return 'auto';
+}
+
 export function createNexusHistoryId(): string {
   const cryptoApi = globalThis.crypto;
   if (cryptoApi && typeof cryptoApi.randomUUID === 'function') return cryptoApi.randomUUID();

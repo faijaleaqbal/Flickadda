@@ -76,10 +76,11 @@ export function WatchProgressEditor({
         <button type="submit" className="btn btn-ghost">Save progress</button>
       </div>
       <p className="watch-disclosure">
-        {existing && existing.positionSeconds > 0
-          ? `Last saved at ${Math.floor(existing.positionSeconds / 60)}:${String(Math.floor(existing.positionSeconds % 60)).padStart(2, '0')}. Seek to that time in the player to resume.`
-          : 'Save your position to continue from it later. Seek to the saved time in the player when you return.'}
-        {saved ? ' Progress saved.' : ''}
+        {saved && existing && existing.positionSeconds > 0
+          ? `Progress saved at ${Math.floor(existing.positionSeconds / 60)}:${String(Math.floor(existing.positionSeconds % 60)).padStart(2, '0')}. Seek to that time in the player to resume.`
+          : existing && existing.positionSeconds > 0
+            ? `Last saved at ${Math.floor(existing.positionSeconds / 60)}:${String(Math.floor(existing.positionSeconds % 60)).padStart(2, '0')}. Seek to that time in the player to resume.`
+            : 'Save your position to continue from it later. Seek to the saved time in the player when you return.'}
       </p>
     </form>
   );
