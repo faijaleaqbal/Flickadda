@@ -1,6 +1,6 @@
 # Metadata validation
 
-Two server-side validators audit FlickAdda metadata:
+Two server-side validators audit MovieDekho metadata:
 
 | Script | Scope | Titles |
 | --- | --- | --- |

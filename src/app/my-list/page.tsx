@@ -5,7 +5,7 @@ import { SiteFooter, SiteHeader } from '@/components/sites/nextmax';
 export const metadata: Metadata = {
   robots: { index: false, follow: true },
   title: 'My List',
-  description: 'Your saved titles and resume points on FlickAdda.',
+  description: 'Your saved titles and resume points on MovieDekho.',
 };
 
 export default function MyListPage() {

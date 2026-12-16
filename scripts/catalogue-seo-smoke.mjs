@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ headless: true });
-const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
-const origin = 'https://flickadda.duckdns.org';
+const base = process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3117';
+const origin = 'https://moviedekho.me';
 const categories = ['/movies', '/shows'];
 const movie = '/title/movie/693134';
 const show = '/title/tv/2734';
@@ -89,7 +89,7 @@ try {
     assert.equal(new URL(url).origin, origin);
     assert.doesNotMatch(url, /sort=|\/(profiles|search|watch|api)(?:[/?]|$)/);
   }
-  assert.match(await (await context.request.get(base + '/robots.txt')).text(), /Sitemap: https:\/\/flickadda.duckdns.org\/sitemap.xml/);
+  assert.match(await (await context.request.get(base + '/robots.txt')).text(), /Sitemap: https:\/\/moviedekho.me\/sitemap.xml/);
   for (const path of ['/', ...categories, '/shows?page=2', movie, show, '/privacy', '/credits', '/terms', '/dmca']) {
     assert.ok(urls.includes(origin + path));
     const response = await page.goto(base + path);

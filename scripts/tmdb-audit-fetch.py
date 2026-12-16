@@ -27,7 +27,7 @@ def get(url, interval):
     time.sleep(delay)
     request = Request(url, headers={
         'Accept-Language': 'en-US', 'Accept-Encoding': 'gzip',
-        'User-Agent': 'FlickAdda catalogue metadata audit',
+        'User-Agent': 'MovieDekho catalogue metadata audit',
     })
     try:
         with urlopen(request, timeout=12) as response:

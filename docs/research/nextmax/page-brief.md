@@ -1,7 +1,7 @@
 # NextMax (`https://www.nextmax.me/`) — Comprehensive Inspection & Clone Blueprint
 
 **Inspected:** 2026-12-09 (Live site at Desktop `1440×900` and Mobile `390×844`)  
-**Target Project:** `D:\FlickAdda\FlickAdda` (Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS v4)  
+**Target Project:** `D:\MovieDekho\MovieDekho` (Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS v4)  
 **Asset Manifest:** [asset-manifest.json](./asset-manifest.json)
 
 ---

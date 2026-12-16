@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FlickAdda raw data integrity validation: title / cover / ID matching.
+// MovieDekho raw data integrity validation: title / cover / ID matching.
 //
 // READ-ONLY against the catalogue: imports the data layer, never writes to
 // src/ or .account-data. All failures are reported; obvious fixes are listed
@@ -67,9 +67,9 @@ const PROJECT_ROOT = path.resolve(process.cwd(), argValue('--project-root', proc
 const TMDB_PAGE_URL = (type, id) => `https://www.themoviedb.org/${type}/${id}?language=en-US`;
 const PROVIDER_INFO_URL = (type, id) => `https://vidsrc.sh/info/${type}/${id}.json`;
 const LATEST_FEED = { movie: 'https://vidsrc.sh/movies/latest/page-1.json', tv: 'https://vidsrc.sh/tvshows/latest/page-1.json' };
-const UA = 'FlickAdda catalogue metadata audit';
+const UA = 'MovieDekho catalogue metadata audit';
 
-// Site counts measured on 2026-12-13 from https://flickadda.duckdns.org HTML
+// Site counts measured on 2026-12-13 from https://moviedekho.me HTML
 // (Pagination totals) and the provider ID lists behind them. Used for the
 // count-reconciliation section only.
 const SITE_COUNTS_MEASURED = {
@@ -1307,7 +1307,7 @@ async function main() {
   ].join('\n') + '\n';
 
   const summaryLines = [
-    'FlickAdda raw data integrity report',
+    'MovieDekho raw data integrity report',
     `Generated: ${report.generatedAt} (${report.durationSec}s)`,
     '',
     `Stored records checked: ${checkedRecords} | failing ${storedFailing} | clean ${report.totals.storedClean} (${report.totals.storedPassRate}%)`,

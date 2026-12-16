@@ -3,6 +3,7 @@ import { AccountBoundary } from '@/components/sites/nextmax/AccountBoundary';
 import { ScrollToTop } from '@/components/sites/nextmax/ScrollToTop';
 import { cookies } from 'next/headers';
 import { SITE_ORIGIN } from '@/lib/seo';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from '@/lib/siteConfig';
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ProfileProvider } from "@/components/sites/nextmax/ProfileProvider";
@@ -36,15 +37,25 @@ const yesevaOne = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
+  applicationName: SITE_NAME,
   title: {
-    default: "FlickAdda",
-    template: "%s — FlickAdda",
+    default: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    template: `%s — ${SITE_NAME}`,
   },
-  description:
-    "FlickAdda — A live cinema and TV series streaming catalogue.",
+  description: SITE_DESCRIPTION,
   icons: {
-    icon: "/assets/brand/flickadda-mark.svg",
+    icon: [
+      { url: "/assets/brand/moviedekho-mark.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "black-translucent",
+  },
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {

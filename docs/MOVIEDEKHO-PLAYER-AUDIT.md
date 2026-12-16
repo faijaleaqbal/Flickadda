@@ -1,13 +1,13 @@
-# FlickAdda player and release audit
+# MovieDekho player and release audit
 
-Baseline: `32e92fb` on `main`. This checkout integrates the eleven NextMax player slots on the existing FlickAdda watch page. It does not download, proxy, or host video.
+Baseline: `32e92fb` on `main`. This checkout integrates the eleven NextMax player slots on the existing MovieDekho watch page. It does not download, proxy, or host video.
 
 ## Findings and fixes
 
 | Finding | Result |
 | --- | --- |
 | All 11 buttons rendered the same local demo with a fake time counter | Removed the demo route and wired one on-demand third-party iframe to the selected provider. The UI never claims the video is playing based on iframe load. |
-| Several movie and TV templates did not match the reference | Compared all 11 movie and all 11 TV iframe paths against the public NextMax watch UI. Kept FlickAdda colors and disabled autoplay/auto-next flags where the reference exposed relevant parameters. |
+| Several movie and TV templates did not match the reference | Compared all 11 movie and all 11 TV iframe paths against the public NextMax watch UI. Kept MovieDekho colors and disabled autoplay/auto-next flags where the reference exposed relevant parameters. |
 | Visiting a watch page fabricated 12% watch progress | Removed automatic writes. Previous local records are left intact. Third-party playback is not reported as local resume progress. |
 | Invalid seasons and episode numbers fell back to episode 1 silently | Explicit invalid or duplicate TV parameters now return 404. Changing a valid episode/season closes the previous embed. |
 | Kids profiles could reach unrestricted external embeds | The local Kids profile no longer renders external players or provider buttons, including from direct watch links. This is a display rule, not parental authentication. |
@@ -18,7 +18,7 @@ Baseline: `32e92fb` on `main`. This checkout integrates the eleven NextMax playe
 ## Verification
 
 - `npm ci`, `npm run check` (lint, typecheck, 12 mapping tests and production build), `npm audit`, and `npm audit --omit=dev`.
-- Browser smoke uses a running FlickAdda production build and intercepts provider traffic with a fixture. Run `node scripts/player-browser-smoke.mjs` with Playwright and Chromium available (set `PLAYWRIGHT_MODULE` if installed outside the project; set `FLICKADDA_URL` to the local server URL, default `http://127.0.0.1:3117`). The smoke covers all 11 movie and TV switches at 390px and 1440px, reload, close, episode navigation, invalid URLs, local progress, and Kids mode.
+- Browser smoke uses a running MovieDekho production build and intercepts provider traffic with a fixture. Run `node scripts/player-browser-smoke.mjs` with Playwright and Chromium available (set `PLAYWRIGHT_MODULE` if installed outside the project; set `MOVIDEKHO_URL` to the local server URL, default `http://127.0.0.1:3117`). The smoke covers all 11 movie and TV switches at 390px and 1440px, reload, close, episode navigation, invalid URLs, local progress, and Kids mode.
 - Reference: [NextMax movie](https://www.nextmax.me/watch/movie/969681) and [NextMax TV](https://www.nextmax.me/watch/tv/2734?season=1&episode=1). Reference checks verified embed URL shapes, not actual video delivery.
 
 ## Open before a public release

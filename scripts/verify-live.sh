@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Verifies the 2026-12-13 fix pass against a DEPLOYED origin.
-# Usage: ./scripts/verify-live.sh [origin]      (default https://flickadda.duckdns.org)
+# Usage: ./scripts/verify-live.sh [origin]      (default https://moviedekho.me)
 # Exits non-zero if any check fails, so it can gate a deploy.
 set -u
 
-ORIGIN="${1:-https://flickadda.duckdns.org}"
+ORIGIN="${1:-https://moviedekho.me}"
 fail=0
 pass() { printf '  ok   %s\n' "$1"; }
 bad()  { printf '  FAIL %s\n' "$1"; fail=$((fail + 1)); }
@@ -23,7 +23,7 @@ done
 
 echo "== metadata"
 title=$(curl -s --max-time 25 "$ORIGIN/" | grep -o '<title>[^<]*</title>' | head -1)
-case "$title" in *Anime*) bad "home title still says Anime: $title" ;; *"Web Series Catalogue"*|*"Movies &"*) pass "home title: $title" ;; *) bad "unexpected home title: $title" ;; esac
+case "$title" in *Anime*) bad "home title still says Anime: $title" ;; *"MovieDekho — film, series, sab yahin."*) pass "home title: $title" ;; *) bad "unexpected home title: $title" ;; esac
 
 echo "== no anime/kids copy on public pages"
 for path in "/" "/movies" "/shows" "/search?q=Inception" "/privacy"; do
@@ -34,7 +34,7 @@ done
 echo "== sitemap"
 sitemap=$(curl -s --max-time 40 "$ORIGIN/sitemap.xml")
 count=$(printf '%s' "$sitemap" | grep -c '<loc>' | tr -d ' ')
-retired=$(printf '%s' "$sitemap" | grep -c 'duckdns.org/anime\|duckdns.org/kids' | tr -d ' ')
+retired=$(printf '%s' "$sitemap" | grep -c 'moviedekho.me/anime\|moviedekho.me/kids' | tr -d ' ')
 [ "$retired" = "0" ] && pass "sitemap has $count URLs, no /anime or /kids" || bad "sitemap still lists $retired retired URLs"
 
 echo "== search"

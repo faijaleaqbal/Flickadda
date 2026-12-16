@@ -9,6 +9,7 @@ import { buildRankedHomeRails } from '@/lib/homeRankedRails.server';
 import { enforceRailTypePurity, expectedShelfMediaType, titleKey } from '@/lib/homeRails';
 import { loadRankedIndex, resolveRankedCard } from '@/lib/rankedIndexes.server';
 import { JsonLd, publicMetadata, SITE_ORIGIN } from '@/lib/seo';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from '@/lib/siteConfig';
 import { titlePath } from '@/lib/slug';
 import {
   getCardDateLabel,
@@ -19,8 +20,8 @@ import type { MediaItem } from '@/types/nextmax';
 
 export const metadata = publicMetadata(
   '/',
-  'FlickAdda | Movies & Web Series Catalogue',
-  'Explore movies and web series on FlickAdda. Browse featured titles, discover series and save favourites to your watchlist.'
+  `${SITE_NAME} — ${SITE_TAGLINE}`,
+  SITE_DESCRIPTION
 );
 
 /** Fallback used only before the first ranked index exists. */
@@ -97,7 +98,15 @@ export default async function HomePage() {
 
   return (
     <>
-      <JsonLd data={{ '@type': 'WebSite', name: 'FlickAdda', url: SITE_ORIGIN + '/' }} />
+      <JsonLd
+        data={{
+          '@type': 'WebSite',
+          name: SITE_NAME,
+          alternateName: `${SITE_NAME} — ${SITE_TAGLINE}`,
+          description: SITE_DESCRIPTION,
+          url: SITE_ORIGIN + '/',
+        }}
+      />
       <HomeCatalogue
         slides={slides}
         latestItems={latestItems}

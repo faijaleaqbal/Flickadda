@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { BrandWordmark } from './BrandWordmark';
 
 export function SiteFooter() {
   return (
@@ -8,15 +9,19 @@ export function SiteFooter() {
         <div className="footer-top">
           <div className="footer-brand">
             <Image
-              src="/assets/brand/flickadda-mark.svg"
-              alt="FlickAdda"
+              src="/assets/brand/moviedekho-mark.svg"
+              alt="MovieDekho"
               width={56}
               height={56}
             />
-            <p>
-              A catalogue of films and series. Open any poster for
-              the full record, then play it in a third-party player.
-            </p>
+            <div>
+              <BrandWordmark className="footer-wordmark" />
+              <p className="footer-tagline">film, series, sab yahin.</p>
+              <p>
+                A catalogue of films and series. Open any poster for
+                the full record, then play it in a third-party player.
+              </p>
+            </div>
           </div>
 
           <div className="footer-columns">
@@ -71,11 +76,11 @@ export function SiteFooter() {
             back to TVmaze.
           </p>
           <p>
-            FlickAdda hosts no media. Availability, advertising and content rights
+            MovieDekho hosts no media. Availability, advertising and content rights
             vary by provider and region.
           </p>
           <span className="footer-meta-line">
-            © 2026 FLICKADDA · GUEST LIBRARY IN BROWSER (30 DAYS) · ACCOUNT SYNC WHEN SIGNED IN
+            © 2026 MOVIDEKHO · GUEST LIBRARY IN BROWSER (30 DAYS) · ACCOUNT SYNC WHEN SIGNED IN
           </span>
         </div>
       </div>

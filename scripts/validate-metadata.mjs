@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Server-side metadata validation for the FlickAdda catalogue.
+// Server-side metadata validation for the MovieDekho catalogue.
 //
 // Reads the catalogue data layer directly (no live scraping) and reports every
 // title that fails one or more metadata checks, split by curated vs catalogue tier.
@@ -430,7 +430,7 @@ function buildFailureDetailCsv(failures) {
 
 function buildSummaryText(report) {
   const lines = [];
-  lines.push('FlickAdda metadata validation');
+  lines.push('MovieDekho metadata validation');
   lines.push(`Generated: ${report.generatedAt}`);
   lines.push('');
   lines.push(`Total titles:      ${report.totalTitles}`);

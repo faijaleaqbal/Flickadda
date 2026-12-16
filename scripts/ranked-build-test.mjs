@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 test('a short pool leaves the previous ranked indexes intact', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'flickadda-ranked-'));
+  const dir = await mkdtemp(join(tmpdir(), 'moviedekho-ranked-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'popular-movie.json');
   const id = Number((await readFile('src/data/provider-index/movie.txt', 'utf8')).trim().split(/\s+/)[0]);
@@ -133,7 +133,7 @@ test('historical provider cache gaps have typed library metadata and curated P0 
 test('production health rejects a missing or undersized ranked generation', async (t) => {
   const { inspectRankedDirectory } = await import('../src/lib/rankedRelease.ts');
   const { GET } = await import('../src/app/health/route.ts');
-  const dir = await mkdtemp(join(tmpdir(), 'flickadda-health-'));
+  const dir = await mkdtemp(join(tmpdir(), 'moviedekho-health-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const healthy = GET();
   assert.equal(healthy.status, 200);

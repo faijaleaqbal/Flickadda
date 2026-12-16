@@ -10,7 +10,7 @@ interface GoogleIdentity {
 function sanitizeNextPath(raw: string | undefined): string {
   if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
   if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
-  const base = 'https://flickadda.invalid';
+  const base = 'https://moviedekho.invalid';
   try {
     const target = new URL(raw, base);
     if (target.origin !== base || /^\/{2,}/.test(target.pathname)) return '/';
@@ -53,7 +53,7 @@ export function GoogleLogin({ clientId, next }: { clientId: string; next: string
         try {
           const response = await fetch('/api/auth/google', {
             method: 'POST',
-            headers: { 'X-FlickAdda-Login': '1' },
+            headers: { 'X-MovieDekho-Login': '1' },
             body: credential,
             signal: controller.signal,
           });

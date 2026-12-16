@@ -8,7 +8,7 @@ const packaged = process.env.CHROMIUM_MODULE
 const browser = await chromium.launch(packaged
   ? { args: packaged.args, executablePath: await packaged.executablePath() }
   : { headless: true });
-const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3118';
+const base = process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3118';
 const origin = new URL(base).origin;
 const fixture = normalizeLiveMoviePage({
   result: [{ tmdb_id: 1141595, title: 'Aurora Catalogue Fixture 2022' }],

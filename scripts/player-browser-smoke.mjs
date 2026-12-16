@@ -8,7 +8,7 @@ const packaged = process.env.CHROMIUM_MODULE
 const browser = await chromium.launch(packaged
   ? { args: packaged.args, executablePath: await packaged.executablePath() }
   : { executablePath: process.env.PLAYWRIGHT_EXECUTABLE, channel: process.env.PLAYWRIGHT_CHANNEL });
-const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
+const base = process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3117';
 const origin = new URL(base).origin;
 const sandbox = 'allow-scripts allow-same-origin allow-presentation';
 const embedUrl = (provider, type, id, season, episode) =>
@@ -108,9 +108,9 @@ async function waitForSeek(page, fixture, historyId, expectedTime) {
 }
 
 async function guest(context) {
-  const response = await context.request.post(base + '/api/auth/guest', { headers: { origin, 'x-flickadda-login': '1' } });
+  const response = await context.request.post(base + '/api/auth/guest', { headers: { origin, 'x-moviedekho-login': '1' } });
   assert.ok(response.ok(), 'local guest authentication');
-  await context.addInitScript(() => sessionStorage.setItem('flickadda:profile-session:v1', '1'));
+  await context.addInitScript(() => sessionStorage.setItem('moviedekho:profile-session:v1', '1'));
 }
 
 try {
@@ -220,7 +220,7 @@ try {
     await mock.waitFor();
     expectNexusSrc(await frame.getAttribute('src'), 'tv', 2734, 2, 1);
     assert.equal(await page.evaluate(() => Object.keys(localStorage)
-      .some((key) => key.startsWith('flickadda:progress:') || key === 'flickadda:guest:progress:v1')), false);
+      .some((key) => key.startsWith('moviedekho:progress:') || key === 'moviedekho:guest:progress:v1')), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
     // Dune (2021) movie:438631 must block Filix across default load, reload, Try another player, saved preference, and deep link
@@ -238,12 +238,12 @@ try {
     await page.getByRole('button', { name: 'Try another player', exact: true }).click();
     await page.getByRole('link', { name: 'Open VidSrc in a new tab' }).waitFor();
     assert.equal(await frame.count(), 0);
-    await page.evaluate(() => localStorage.setItem('flickadda:stream-provider:v1', 'filix'));
+    await page.evaluate(() => localStorage.setItem('moviedekho:stream-provider:v1', 'filix'));
     await page.goto(base + '/watch/movie/438631');
     await mock.waitFor();
     expectNexusSrc(await frame.getAttribute('src'), 'movie', 438631);
     assert.equal(await page.locator('a[href*="nhdapi.com"]').count(), 0);
-    await page.evaluate(() => localStorage.removeItem('flickadda:stream-provider:v1'));
+    await page.evaluate(() => localStorage.removeItem('moviedekho:stream-provider:v1'));
     await page.goto(base + '/watch/movie/438631?provider=filix');
     await mock.waitFor();
     expectNexusSrc(await frame.getAttribute('src'), 'movie', 438631);
@@ -360,7 +360,7 @@ try {
       assert.deepEqual(await audioGroup.getByRole('button').allTextContents(), ['Auto', 'English', 'Hindi']);
       assert.equal(await audioGroup.getByRole('button', { name: 'Auto', exact: true }).getAttribute('aria-pressed'), 'true');
       assert.equal(await playOverlay.isVisible(), true);
-      // FlickAdda's own Play control remounts Nexus with autoplay so the embed's ad click handler never sees the start click.
+      // MovieDekho's own Play control remounts Nexus with autoplay so the embed's ad click handler never sees the start click.
       const beforeStart = external.length;
       await playOverlay.click();
       await changedFrom(idleSrc);
@@ -421,7 +421,7 @@ try {
       assert.equal(await group.getByRole('button', { name: 'Filix (backup)', exact: true }).getAttribute('aria-pressed'), 'true');
       assert.equal(await frame.getAttribute('src'), filixEmbedUrl(true));
       await mock.waitFor();
-      await page.getByText('Nexus handed this title to an external player it cannot control, so FlickAdda switched to Filix (backup).', { exact: true }).waitFor();
+      await page.getByText('Nexus handed this title to an external player it cannot control, so MovieDekho switched to Filix (backup).', { exact: true }).waitFor();
       assert.equal(await audioGroup.count(), 0);
       console.log('Nexus bridge: playback status, audio switch en/auto with timestamp, rollback and Filix fallback passed');
 
@@ -446,9 +446,9 @@ try {
   }
 
   const ctx = await browser.newContext();
-  assert.ok(process.env.FLICKADDA_SMOKE_ACCOUNT_SESSION, 'use the local browser smoke runner for the profile fixture');
+  assert.ok(process.env.MOVIDEKHO_SMOKE_ACCOUNT_SESSION, 'use the local browser smoke runner for the profile fixture');
   await ctx.addCookies([{
-    name: 'flickadda_session', value: process.env.FLICKADDA_SMOKE_ACCOUNT_SESSION,
+    name: 'moviedekho_session', value: process.env.MOVIDEKHO_SMOKE_ACCOUNT_SESSION,
     url: origin, httpOnly: true, sameSite: 'Lax',
   }]);
   const externalNavigation = [];

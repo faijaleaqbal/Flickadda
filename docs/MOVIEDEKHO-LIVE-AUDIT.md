@@ -1,8 +1,8 @@
-# FlickAdda live audit — 9 Dec 2026
+# MovieDekho live audit — 9 Dec 2026
 
 ## What the live site did
 
-Production: [flickadda.duckdns.org](https://flickadda.duckdns.org/). At a 1363×936 Chrome viewport, both reported pages showed eleven stream buttons on two rows and required a second “Open” action. The movie player ended at y=1140 (204 px below the viewport); Chibi ended at y=1239 (303 px below it). Neither had horizontal overflow at that size. The user’s Brave screenshots showed the same fit issue and Vidy’s sandbox warning. A warning on one provider is not evidence that all providers fail.
+Production: [moviedekho.me](https://moviedekho.me/). At a 1363×936 Chrome viewport, both reported pages showed eleven stream buttons on two rows and required a second “Open” action. The movie player ended at y=1140 (204 px below the viewport); Chibi ended at y=1239 (303 px below it). Neither had horizontal overflow at that size. The user’s Brave screenshots showed the same fit issue and Vidy’s sandbox warning. A warning on one provider is not evidence that all providers fail.
 
 The home page advertised Dune: Part Three as “Now Streaming” and “In Cinemas Now,” but its own detail said “Post Production”; [Warner Bros.](https://www.dunemovie.com/?stream=top) had not yet released it theatrically. Home, Movies, Shows, Anime, Kids, search, title pages, profiles, and legal pages loaded in the audit. Guest profile continuation preserved the requested watch link. Search returned relevant results for “Dune” and had a no-results state.
 

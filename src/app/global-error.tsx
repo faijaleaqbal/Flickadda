@@ -36,7 +36,7 @@ export default function GlobalErrorPage({
             textAlign: 'center',
           }}
         >
-          <h1 style={{ margin: '0 0 10px', fontSize: '1.4rem' }}>FlickAdda could not load</h1>
+          <h1 style={{ margin: '0 0 10px', fontSize: '1.4rem' }}>MovieDekho could not load</h1>
           <p style={{ margin: '0 0 18px', color: '#b7bcd0', lineHeight: 1.55 }}>
             An unexpected error interrupted this page. Try again, or go back to the homepage.
           </p>

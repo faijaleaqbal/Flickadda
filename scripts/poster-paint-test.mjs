@@ -9,10 +9,10 @@ import { chromium } from 'playwright';
  * must fill the card frame (overlap ~100%) and be opaque. Natural size alone is
  * not enough — the bug shipped with naturalWidth > 0 and zero painted cards.
  *
- * Usage: FLICKADDA_URL=http://127.0.0.1:3117 node scripts/poster-paint-test.mjs
+ * Usage: MOVIDEKHO_URL=http://127.0.0.1:3117 node scripts/poster-paint-test.mjs
  */
 
-const BASE = (process.env.FLICKADDA_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
+const BASE = (process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
 assert.ok(
   ['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname),
   'Run against a local server; this test writes screenshots and needs no credentials.'

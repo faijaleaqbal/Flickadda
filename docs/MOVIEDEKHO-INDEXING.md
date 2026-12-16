@@ -1,6 +1,6 @@
-# FlickAdda indexing
+# MovieDekho indexing
 
-The canonical origin is https://flickadda.duckdns.org. Guests use the existing browser-local default profile. A selected Kids profile uses its mode cookie for the first render and its stored profile after hydration.
+The canonical origin is https://moviedekho.me. Guests use the existing browser-local default profile. A selected Kids profile uses its mode cookie for the first render and its stored profile after hydration.
 
 | Route | Indexing and discovery |
 | --- | --- |

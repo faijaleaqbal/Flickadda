@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AVATAR_STYLES, buildAvatarUrl } from '@/data/avatars';
+import { BrandWordmark } from './BrandWordmark';
 import { AddIcon, CheckIcon, ChevronDownIcon } from './icons';
 import { useProfile } from './ProfileProvider';
 
@@ -100,7 +101,7 @@ export function SiteHeader() {
     try {
       const response = await fetch('/api/auth/guest', {
         method: 'POST',
-        headers: { 'X-FlickAdda-Login': '1' },
+        headers: { 'X-MovieDekho-Login': '1' },
       });
       if (response.ok) {
         location.reload();
@@ -124,16 +125,17 @@ export function SiteHeader() {
   return (
     <header className="site-header" data-solid={isSolid ? 'true' : 'false'}>
       <div className="header-inner">
-        <Link href="/" className="brand brand-logo-only" aria-label="Home">
+        <Link href="/" className="brand" aria-label="MovieDekho home">
           <span className="brand-mark">
             <Image
-              src="/assets/brand/flickadda-mark.svg"
-              alt="FlickAdda"
+              src="/assets/brand/moviedekho-mark.svg"
+              alt="MovieDekho"
               width={40}
               height={40}
               loading="eager"
             />
           </span>
+          <BrandWordmark className="header-wordmark" />
         </Link>
 
         <nav className="nav-links" aria-label="Primary">
@@ -290,7 +292,7 @@ export function SiteHeader() {
                           updateProfileAvatar(
                             activeProfile.id,
                             style.id,
-                            activeProfile.avatarSeed === 'flickadda-default'
+                            activeProfile.avatarSeed === 'moviedekho-default'
                               ? style.id
                               : activeProfile.avatarSeed
                           )
@@ -298,7 +300,7 @@ export function SiteHeader() {
                       >
                         <Image
                           src={buildAvatarUrl(
-                            activeProfile.avatarSeed === 'flickadda-default'
+                            activeProfile.avatarSeed === 'moviedekho-default'
                               ? style.id
                               : activeProfile.avatarSeed,
                             style.id

@@ -36,7 +36,7 @@ const OUT_DIR = path.resolve(process.cwd(), argValue('--out', 'reports/metadata-
 const CACHE_PATH = path.resolve(process.cwd(), argValue('--cache', 'temp/bulk-provider-cache.jsonl'));
 
 const PROVIDER = 'https://vidsrc.sh';
-const USER_AGENT = 'FlickAdda catalogue metadata audit';
+const USER_AGENT = 'MovieDekho catalogue metadata audit';
 
 async function loadIndex() {
   const root = path.resolve(process.cwd(), 'src/data/provider-index');
@@ -256,7 +256,7 @@ async function main() {
   ].join('\n') + '\n';
 
   const summary = [
-    'FlickAdda bulk provider-catalogue validation',
+    'MovieDekho bulk provider-catalogue validation',
     `Generated: ${report.generatedAt}`,
     `Scope:      ${report.scope}`,
     '',

@@ -11,7 +11,7 @@ import type { MediaType, RecommendationItem, TitleDetail } from '@/types/nextmax
 import { TitleDetailClient } from './TitleDetailClient';
 
 function fallbackDescription(title: string): string {
-  return `Explore ${title} on FlickAdda: cast, release details, genres and related titles.`;
+  return `Explore ${title} on MovieDekho: cast, release details, genres and related titles.`;
 }
 
 function enrichRecommendationPosters(items: RecommendationItem[]): RecommendationItem[] {
@@ -60,7 +60,7 @@ export async function titleRouteMetadata(type: MediaType, segment: string): Prom
 
   return publicMetadata(
     titlePath(type, detail.id, detail.title),
-    `${detail.title}${detail.year ? ` (${detail.year})` : ''} — FlickAdda`,
+    `${detail.title}${detail.year ? ` (${detail.year})` : ''} — MovieDekho`,
     detail.overview || fallbackDescription(detail.title),
     detail.posterPath || detail.backdropPath,
     { openGraphType: type === 'movie' ? 'video.movie' : 'video.tv_show' }

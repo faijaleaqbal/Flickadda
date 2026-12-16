@@ -378,7 +378,7 @@ function PlayerStage({
 
   const busy = phase === 'loading' || phase === 'starting';
   /**
-   * FlickAdda's own Play control starts Nexus with `autoplay=true`. Nexus's embed
+   * MovieDekho's own Play control starts Nexus with `autoplay=true`. Nexus's embed
    * injects a pop-under ad script whose click handler can swallow the first click
    * inside the iframe, so the start action must never be handled by the embed.
    */
@@ -528,7 +528,7 @@ function PlaybackStage({
   );
 }
 
-const PROVIDER_PREFERENCE_KEY = 'flickadda:stream-provider:v1';
+const PROVIDER_PREFERENCE_KEY = 'moviedekho:stream-provider:v1';
 const AUTO_RECORD_INTERVAL_MS = 12_000;
 const MIN_AUTO_RECORD_SECONDS = 5;
 /**
@@ -544,7 +544,7 @@ const AUDIO_SWITCH_TIMEOUT_MS = 10_000;
  * embed has reported a frame, 10 s of no movement is a real failure.
  */
 const AUDIO_SWITCH_EXTENDED_TIMEOUT_MS = 25_000;
-const AUDIO_UNAVAILABLE_KEY_PREFIX = 'flickadda:audio-unavailable:v1:';
+const AUDIO_UNAVAILABLE_KEY_PREFIX = 'moviedekho:audio-unavailable:v1:';
 /** A transient provider hiccup should not disable a language forever. */
 const AUDIO_UNAVAILABLE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -1068,7 +1068,7 @@ function WatchSession({
   }
 
   function handleStartPlayback() {
-    // The viewer pressed FlickAdda's Play control: remount Nexus with autoplay and the pending seek.
+    // The viewer pressed MovieDekho's Play control: remount Nexus with autoplay and the pending seek.
     if (!selectedProvider || selectedProvider.id !== 'nexus' || stageAutoplay) return;
     setFailure(null);
     setAutoFallback(null);
@@ -1144,12 +1144,12 @@ function WatchSession({
         tone: 'warning',
         text:
           reason === 'unsupported'
-            ? 'Nexus handed this title to an external player it cannot control, so FlickAdda switched to Filix (backup).'
+            ? 'Nexus handed this title to an external player it cannot control, so MovieDekho switched to Filix (backup).'
             : reason === 'timeout'
               ? hadPlayback && resume
-                ? `Nexus stopped playing, so FlickAdda switched to Filix (backup). Your last position was ${formatPlayerTime(resume.currentTime)}.`
-                : 'Nexus did not start playback, so FlickAdda switched to Filix (backup).'
-              : 'Nexus did not load, so FlickAdda switched to Filix (backup).',
+                ? `Nexus stopped playing, so MovieDekho switched to Filix (backup). Your last position was ${formatPlayerTime(resume.currentTime)}.`
+                : 'Nexus did not start playback, so MovieDekho switched to Filix (backup).'
+              : 'Nexus did not load, so MovieDekho switched to Filix (backup).',
       });
       setReloadNonce((prev) => prev + 1);
       return;
@@ -1338,7 +1338,7 @@ function WatchSession({
                 {selectedProvider.id === 'vidsrc'
                   ? 'VidSrc opens in its own tab for this watch session. Nexus remains your default player on other titles.'
                   : selectedProvider.id === 'nexus'
-                    ? 'Play starts Nexus on its default source. Your audio choice is remembered across titles and reloads Nexus at your timestamp. Progress is saved automatically while watching. If Nexus cannot start or its selected source stops playing, FlickAdda switches to Filix (backup).'
+                    ? 'Play starts Nexus on its default source. Your audio choice is remembered across titles and reloads Nexus at your timestamp. Progress is saved automatically while watching. If Nexus cannot start or its selected source stops playing, MovieDekho switches to Filix (backup).'
                     : 'Use the player’s controls for playback and audio. Elapsed watch time is saved automatically while this tab is open.'}
               </p>
               {selectedProvider.id === 'filix' && (

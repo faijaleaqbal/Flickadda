@@ -16,7 +16,7 @@ rm -- "$stage/.env.example"
 git rev-parse HEAD > "$stage/COMMIT"
 mkdir "$stage/ranked-active"
 cp -- "$ranked"/*-movie.json "$ranked"/*-tv.json "$stage/ranked-active/"
-archive="$dest/flickadda-catalogue-$(date -u +%Y%m%dT%H%M%SZ)-${stage##*.}.tar.gz"
+archive="$dest/moviedekho-catalogue-$(date -u +%Y%m%dT%H%M%SZ)-${stage##*.}.tar.gz"
 tar -czf "$archive.part" -C "$stage" COMMIT env.template src ranked-active
 tar -tzf "$archive.part" >/dev/null
 mv -- "$archive.part" "$archive"

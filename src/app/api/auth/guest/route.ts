@@ -4,10 +4,10 @@ import { guestAccessEnabled, isHttpsRequest, isSameOriginPost, rateLimited, setS
 
 export async function POST(request: Request) {
   if (!guestAccessEnabled()) return new Response(null, { status: 403 });
-  if (!isSameOriginPost(request) || request.headers.get('x-flickadda-login') !== '1') {
+  if (!isSameOriginPost(request) || request.headers.get('x-moviedekho-login') !== '1') {
     return new Response(null, { status: 403 });
   }
-  const ip = process.env.FLICKADDA_TRUST_REAL_IP === '1' && request.headers.get('x-real-ip');
+  const ip = process.env.MOVIDEKHO_TRUST_REAL_IP === '1' && request.headers.get('x-real-ip');
   if (rateLimited('guest:' + (ip || 'shared'), ip ? 20 : 120)) {
     return NextResponse.json({ error: 'Too many attempts. Try again in a minute.' }, { status: 429, headers: { 'Retry-After': '60' } });
   }

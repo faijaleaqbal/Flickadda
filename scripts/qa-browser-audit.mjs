@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_STREAM_PROVIDER, STREAM_PROVIDERS, buildProviderEmbedUrl } from '../src/data/providers.ts';
 
-const BASE = (process.env.FLICKADDA_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
+const BASE = (process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
 const ORIGIN = new URL(BASE).origin;
 
 async function loadPlaywright() {
@@ -84,7 +84,7 @@ async function createAuthenticatedContext(browser, opts = {}) {
 
   // Obtain guest session cookie via API
   const res = await context.request.post(`${BASE}/api/auth/guest`, {
-    headers: { Origin: BASE, 'x-flickadda-login': '1' },
+    headers: { Origin: BASE, 'x-moviedekho-login': '1' },
   });
   assert.equal(res.status(), 200, `Guest auth failed with ${res.status()}`);
 
@@ -286,7 +286,7 @@ async function runSecondProfileWatchCheck(browser) {
 
   // Register a throwaway account (non-guest) so secondary profile playback can be verified
   const regRes = await context.request.post(`${BASE}/api/auth/password`, {
-    headers: { Origin: BASE, 'x-flickadda-login': '1', 'Content-Type': 'application/json' },
+    headers: { Origin: BASE, 'x-moviedekho-login': '1', 'Content-Type': 'application/json' },
     data: { mode: 'register', email: `qa_profile_${Date.now().toString(36)}@gmail.com`, password: 'qa_password_123' },
   });
   assert.equal(regRes.status(), 200, `Password register failed with ${regRes.status()}`);

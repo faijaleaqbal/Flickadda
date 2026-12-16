@@ -22,7 +22,7 @@ type GalleryFilter = 'All' | AvatarStyleCategory;
 function sanitizeNextPath(raw: string | undefined): string {
   if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
   if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
-  const base = 'https://flickadda.invalid';
+  const base = 'https://moviedekho.invalid';
   try {
     const target = new URL(raw, base);
     if (target.origin !== base || /^\/{2,}/.test(target.pathname) || target.pathname === '/profiles') {
@@ -113,8 +113,8 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
         <div className="profile-entry-top">
           <span className="profile-entry-brand">
             <Image
-              src="/assets/brand/flickadda-mark.svg"
-              alt="FlickAdda"
+              src="/assets/brand/moviedekho-mark.svg"
+              alt="MovieDekho"
               width={42}
               height={42}
             />
@@ -276,7 +276,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
               {filteredStyles.map((style) => {
                 const isCurrent = activeProfile.avatarStyle === style.id;
                 const previewSeed =
-                  activeProfile.avatarSeed === 'flickadda-default' &&
+                  activeProfile.avatarSeed === 'moviedekho-default' &&
                   style.id !== 'lorelei'
                     ? style.id
                     : activeProfile.avatarSeed;
@@ -293,7 +293,7 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
                         style.id,
                         style.id === 'lorelei' &&
                           activeProfile.id === 'default'
-                          ? 'flickadda-default'
+                          ? 'moviedekho-default'
                           : style.id
                       )
                     }

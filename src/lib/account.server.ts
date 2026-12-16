@@ -8,7 +8,7 @@ import type { NextResponse } from 'next/server';
 let connection: DatabaseSync | undefined;
 export function db() {
   if (connection) return connection;
-  const dir = process.env.FLICKADDA_DATA_DIR || '.account-data';
+  const dir = process.env.MOVIDEKHO_DATA_DIR || '.account-data';
   // Account state belongs to the host, never the application build.
   mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
   const database = new DatabaseSync(/*turbopackIgnore: true*/ join(dir, 'accounts.sqlite'));
@@ -29,7 +29,7 @@ export function db() {
 }
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
-export const SESSION = 'flickadda_session';
+export const SESSION = 'moviedekho_session';
 export const SESSION_SECONDS = 30 * 86400;
 export const GUEST_SESSION_SECONDS = 24 * 3600;
 
@@ -47,13 +47,13 @@ export function createSession(sub: string, isGuest = false) {
 }
 
 export function guestAccessEnabled() {
-  return process.env.FLICKADDA_ALLOW_GUEST !== '0';
+  return process.env.MOVIDEKHO_ALLOW_GUEST !== '0';
 }
 
 const TRUSTED_IP_HEADER_MAX = 128;
 
 function extractClientIp(request: Request): string | null {
-  if (process.env.FLICKADDA_TRUST_REAL_IP !== '1') return null;
+  if (process.env.MOVIDEKHO_TRUST_REAL_IP !== '1') return null;
 
   const realIp = request.headers.get('x-real-ip')?.trim();
   if (realIp && realIp.length <= TRUSTED_IP_HEADER_MAX) {
@@ -112,11 +112,11 @@ function isValidForwardedHost(value: string): boolean {
 }
 
 export function appOrigin(request: Request) {
-  if (process.env.FLICKADDA_ORIGIN) {
-    return process.env.FLICKADDA_ORIGIN.replace(/\/+$/, '');
+  if (process.env.MOVIDEKHO_ORIGIN) {
+    return process.env.MOVIDEKHO_ORIGIN.replace(/\/+$/, '');
   }
   const parsed = new URL(request.url);
-  if (process.env.FLICKADDA_TRUST_REAL_IP === '1') {
+  if (process.env.MOVIDEKHO_TRUST_REAL_IP === '1') {
     const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
     const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
     if (forwardedHost && isValidForwardedHost(forwardedHost)) {
@@ -152,14 +152,14 @@ export function setSessionCookies(response: NextResponse, subject: string, secur
     path: '/',
     maxAge,
   });
-  response.cookies.delete('flickadda_profile_mode');
-  response.cookies.delete('flickadda_locale');
+  response.cookies.delete('moviedekho_profile_mode');
+  response.cookies.delete('moviedekho_locale');
 }
 
 export function sanitizeAuthNext(raw: string | undefined): string {
   if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
   if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
-  const base = 'https://flickadda.invalid';
+  const base = 'https://moviedekho.invalid';
   try {
     const target = new URL(raw, base);
     if (target.origin !== base || /^\/{2,}/.test(target.pathname) || target.pathname === '/login') return '/';

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
 
 function buildCommit() {
-  const provided = process.env.FLICKADDA_BUILD_COMMIT;
+  const provided = process.env.MOVIDEKHO_BUILD_COMMIT;
   if (provided && /^[a-f0-9]{40}$/.test(provided)) return provided;
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -46,7 +46,7 @@ const privateBuildFiles = [
 ];
 
 const nextConfig: NextConfig = {
-  env: { FLICKADDA_BUILD_COMMIT: buildCommit() },
+  env: { MOVIDEKHO_BUILD_COMMIT: buildCommit() },
   poweredByHeader: false,
   output: "standalone",
   /**
@@ -56,6 +56,15 @@ const nextConfig: NextConfig = {
    */
   async redirects() {
     return [
+      // Legacy host: permanent 301 to the same path and query on the canonical
+      // domain. Caddy normally answers this at the edge; this rule keeps old
+      // links working whenever the legacy hostname still reaches the app.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "flickadda.duckdns.org" }],
+        destination: "https://moviedekho.me/:path*",
+        statusCode: 301,
+      },
       // 301 (not Next's default 308) so every retired URL reports a permanent
       // move to crawlers and to the SEO smoke test.
       { source: "/anime", destination: "/shows", statusCode: 301 },

@@ -8,7 +8,7 @@ import { isUpcomingItem } from '@/lib/titleAvailability';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
 
-export const metadata = publicMetadata('/calendar', 'Release calendar | FlickAdda', 'Upcoming films and series in the FlickAdda catalogue, grouped by release month.');
+export const metadata = publicMetadata('/calendar', 'Release calendar | MovieDekho', 'Upcoming films and series in the MovieDekho catalogue, grouped by release month.');
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

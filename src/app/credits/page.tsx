@@ -5,7 +5,7 @@ import { LEGAL_PAGES } from '@/data/legal';
 
 const page = LEGAL_PAGES.credits;
 
-export const metadata = publicMetadata('/credits', 'Credits | FlickAdda', page.lead);
+export const metadata = publicMetadata('/credits', 'Credits | MovieDekho', page.lead);
 
 export default function CreditsPage() {
   return (

@@ -38,7 +38,7 @@ export function HomeCatalogue({
         <HeroCarousel slides={slides} />
 
         <section className="home-discovery" aria-labelledby="find-title">
-          <p className="eyebrow">FLICKADDA</p>
+          <p className="eyebrow">MOVIDEKHO</p>
           <h2 id="find-title">Explore movies and web series</h2>
           <HomeSearchBox />
           <div className="home-discovery-links">
@@ -109,7 +109,7 @@ export function HomeCatalogue({
           <details>
             <summary>Where are my profiles and watchlists saved?</summary>
             <p>
-              In your FlickAdda profile, accessible when you sign in on another device.
+              In your MovieDekho profile, accessible when you sign in on another device.
             </p>
           </details>
         </section>

@@ -22,7 +22,7 @@ export function accountRead(key: string) {
   if (!account || guest) return null;
   return values[key] ?? null;
 }
-export function selectionKey() { return 'flickadda:selection:' + account; }
+export function selectionKey() { return 'moviedekho:selection:' + account; }
 function enqueue(body: object) {
   if (guest) return;
   const owner = account;

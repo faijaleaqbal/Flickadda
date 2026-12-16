@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const page = LEGAL_PAGES.dmca;
 
-export const metadata = publicMetadata('/dmca', 'DMCA | FlickAdda', page.lead);
+export const metadata = publicMetadata('/dmca', 'DMCA | MovieDekho', page.lead);
 
 export default function DmcaPage() {
   return (

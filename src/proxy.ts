@@ -73,7 +73,7 @@ function rateLimitResponse(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Too Many Requests — FlickAdda</title>
+  <title>Too Many Requests — MovieDekho</title>
   <style>
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #06070c; color: #f7f7fb; font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
     main { max-width: 460px; background: #121521; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 28px; text-align: center; }
@@ -145,7 +145,7 @@ function applySecurityHeaders(request: NextRequest, response: NextResponse, path
   }
 
   // Retire the old fingerprint cookie without using its value or touching the session cookie.
-  const retiredDeviceCookie = 'flickadda_device';
+  const retiredDeviceCookie = 'moviedekho_device';
   if (request.cookies.has(retiredDeviceCookie)) {
     response.cookies.set(retiredDeviceCookie, '', {
       path: '/',
@@ -171,7 +171,7 @@ function isValidHostHeader(host: string): boolean {
 }
 
 function safeRedirectOrigin(request: NextRequest): string {
-  if (process.env.FLICKADDA_ORIGIN) return appOrigin(request);
+  if (process.env.MOVIDEKHO_ORIGIN) return appOrigin(request);
   const host = request.headers.get('host')?.trim();
   if (host && isValidHostHeader(host)) {
     const proto = isHttpsRequest(request) ? 'https:' : 'http:';

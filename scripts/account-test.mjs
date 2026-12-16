@@ -13,15 +13,15 @@ import { initializeAccount } from '../src/lib/accountClient.ts';
 import { getWatchlists, GUEST_WATCHLISTS_KEY, mergeGuestLibraryIntoAccount, saveWatchlists } from '../src/lib/profileStorage.ts';
 
 test('password session, guest migration, reload, logout and expiry use an isolated database', async (t) => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'flickadda-auth-'));
-  process.env.FLICKADDA_DATA_DIR = dir;
-  process.env.FLICKADDA_ORIGIN = 'https://flickadda.example.test';
+  const dir = await mkdtemp(path.join(tmpdir(), 'moviedekho-auth-'));
+  process.env.MOVIDEKHO_DATA_DIR = dir;
+  process.env.MOVIDEKHO_ORIGIN = 'https://moviedekho.example.test';
   t.after(async () => {
     db().close();
     await rm(dir, { force: true, recursive: true });
   });
 
-  const origin = process.env.FLICKADDA_ORIGIN;
+  const origin = process.env.MOVIDEKHO_ORIGIN;
   const request = (route, options) => new NextRequest(origin + route, options);
   const password = randomBytes(20).toString('hex');
   const salt = randomBytes(16).toString('hex');
@@ -30,7 +30,7 @@ test('password session, guest migration, reload, logout and expiry use an isolat
 
   const login = (passwordValue) => signIn(request('/api/auth/password', {
     method: 'POST',
-    headers: { origin, 'x-flickadda-login': '1' },
+    headers: { origin, 'x-moviedekho-login': '1' },
     body: JSON.stringify({ mode: 'login', email, password: passwordValue }),
   }));
   assert.equal((await login('wrong password')).status, 401);
@@ -82,12 +82,12 @@ test('password session, guest migration, reload, logout and expiry use an isolat
 
 test('public search, ranked and auth routes return 429 with a retry window', async () => {
   const { proxy } = await import('../src/proxy.ts');
-  process.env.FLICKADDA_TRUST_REAL_IP = '1';
+  process.env.MOVIDEKHO_TRUST_REAL_IP = '1';
   for (const [route, limit, method] of [
     ['/api/search', 60, 'GET'], ['/api/list', 60, 'GET'], ['/health', 60, 'GET'],
     ['/api/auth/password', 20, 'POST'], ['/api/auth/guest', 25, 'POST'],
   ]) {
-    const call = () => proxy(new NextRequest('https://flickadda.example.test' + route, {
+    const call = () => proxy(new NextRequest('https://moviedekho.example.test' + route, {
       method, headers: { 'x-real-ip': '192.0.2.2', Accept: 'application/json' },
     }));
     for (let n = 0; n < limit; n++) assert.equal(call().status, 200, route);
@@ -99,5 +99,5 @@ test('public search, ranked and auth routes return 429 with a retry window', asy
     assert.equal(blocked.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     assert.match(blocked.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   }
-  delete process.env.FLICKADDA_TRUST_REAL_IP;
+  delete process.env.MOVIDEKHO_TRUST_REAL_IP;
 });

@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh FlickAdda ranked indexes daily
+Description=Refresh MovieDekho ranked indexes daily
 
 [Timer]
 OnCalendar=*-*-* 04:15:00 UTC

@@ -1,4 +1,4 @@
-// Pure, side-effect-free metadata checks for the FlickAdda catalogue.
+// Pure, side-effect-free metadata checks for the MovieDekho catalogue.
 //
 // This module never touches the filesystem, so it can be unit tested in
 // isolation. scripts/validate-metadata.mjs builds the dataset from the

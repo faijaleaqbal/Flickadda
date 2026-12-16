@@ -8,26 +8,26 @@ import type {
   WatchlistItem,
 } from '@/types/nextmax';
 
-export const PROFILE_SESSION_KEY = 'flickadda:profile-session:v1';
-export const PROFILES_STORAGE_KEY = 'flickadda:profiles:v1';
-export const ACTIVE_PROFILE_KEY = 'flickadda:active-profile:v1';
-export const WATCHLISTS_STORAGE_PREFIX = 'flickadda:watchlists:v1:';
-export const PROGRESS_STORAGE_PREFIX = 'flickadda:progress:v1:';
-export const LIKES_STORAGE_PREFIX = 'flickadda:likes:v1:';
-export const PROFILE_SKIP_KEY = 'flickadda:profile-skip:v1';
-export const LOCALE_COOKIE = 'flickadda_locale';
-export const GUEST_WATCHLISTS_KEY = 'flickadda:guest:watchlists:v1';
-export const GUEST_PROGRESS_KEY = 'flickadda:guest:progress:v1';
-export const GUEST_LIKES_KEY = 'flickadda:guest:likes:v1';
+export const PROFILE_SESSION_KEY = 'moviedekho:profile-session:v1';
+export const PROFILES_STORAGE_KEY = 'moviedekho:profiles:v1';
+export const ACTIVE_PROFILE_KEY = 'moviedekho:active-profile:v1';
+export const WATCHLISTS_STORAGE_PREFIX = 'moviedekho:watchlists:v1:';
+export const PROGRESS_STORAGE_PREFIX = 'moviedekho:progress:v1:';
+export const LIKES_STORAGE_PREFIX = 'moviedekho:likes:v1:';
+export const PROFILE_SKIP_KEY = 'moviedekho:profile-skip:v1';
+export const LOCALE_COOKIE = 'moviedekho_locale';
+export const GUEST_WATCHLISTS_KEY = 'moviedekho:guest:watchlists:v1';
+export const GUEST_PROGRESS_KEY = 'moviedekho:guest:progress:v1';
+export const GUEST_LIKES_KEY = 'moviedekho:guest:likes:v1';
 export const GUEST_LIBRARY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const GUEST_PROFILE_ID = 'guest';
-export const AUDIO_LANGUAGE_PREFERENCE_KEY = 'flickadda:audio-language:v1';
-export const WATCH_TITLE_META_KEY = 'flickadda:watch-title-meta:v1';
+export const AUDIO_LANGUAGE_PREFERENCE_KEY = 'moviedekho:audio-language:v1';
+export const WATCH_TITLE_META_KEY = 'moviedekho:watch-title-meta:v1';
 
 export const DEFAULT_PROFILE: UserProfile = {
   id: 'default',
   name: 'You',
-  avatarSeed: 'flickadda-default',
+  avatarSeed: 'moviedekho-default',
   avatarStyle: 'lorelei',
   preferences: {
     locale: 'en-US',
@@ -37,7 +37,7 @@ export const DEFAULT_PROFILE: UserProfile = {
 export const GUEST_PROFILE: UserProfile = {
   id: GUEST_PROFILE_ID,
   name: 'Guest',
-  avatarSeed: 'flickadda-guest',
+  avatarSeed: 'moviedekho-guest',
   avatarStyle: 'lorelei',
   preferences: {
     locale: 'en-US',
@@ -267,7 +267,7 @@ export function createNewProfile(input: {
   return {
     id,
     name: cleanName,
-    avatarSeed: input.avatarSeed?.trim() || `${slug || 'flickadda'}-${Math.floor(Math.random() * 10000)}`,
+    avatarSeed: input.avatarSeed?.trim() || `${slug || 'moviedekho'}-${Math.floor(Math.random() * 10000)}`,
     avatarStyle: input.avatarStyle?.trim() || 'lorelei',
     preferences: {
       locale: input.locale || getStoredLocale(),

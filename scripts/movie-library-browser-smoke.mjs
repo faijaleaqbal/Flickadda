@@ -6,11 +6,11 @@ const packaged = process.env.CHROMIUM_MODULE
 const browser = await chromium.launch(packaged
   ? { args: packaged.args, executablePath: await packaged.executablePath() }
   : { headless: true });
-const base = process.env.FLICKADDA_URL || 'http://127.0.0.1:3117';
+const base = process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3117';
 
 async function start(page) {
   await page.addInitScript(() => {
-    sessionStorage.setItem('flickadda:profile-session:v1', '1');
+    sessionStorage.setItem('moviedekho:profile-session:v1', '1');
   });
 }
 try {
@@ -21,7 +21,7 @@ try {
   assert.equal(bad.status(), 400);
 
   const response = await context.request.get(base + '/api/movies/latest?page=1');
-  assert.equal(response.status(), 200, 'live feed reached through FlickAdda API');
+  assert.equal(response.status(), 200, 'live feed reached through MovieDekho API');
   const feed = await response.json();
   assert.ok(feed.items.length > 0 && feed.items.length <= 50);
   assert.ok(feed.items.every(({ status }) => status === 'Catalogue listing'));

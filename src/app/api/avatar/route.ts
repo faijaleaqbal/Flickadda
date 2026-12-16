@@ -197,7 +197,7 @@ function renderCharacterSvg(style: string, rng: () => number, palette: readonly 
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
-  const seed = (searchParams.get('seed')?.trim() || 'flickadda-default').slice(0, 100);
+  const seed = (searchParams.get('seed')?.trim() || 'moviedekho-default').slice(0, 100);
   const style = (searchParams.get('style')?.trim() || 'lorelei').slice(0, 64);
   const cacheKey = `${style}\0${seed}`;
 

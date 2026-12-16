@@ -98,9 +98,9 @@ export const AVATAR_STYLES: AvatarStyleOption[] = [
 export const DEFAULT_AVATAR_PATH = '/assets/avatars/default-lorelei.svg';
 
 export function buildAvatarUrl(seed: string, style: string): string {
-  const cleanSeed = seed.trim() || 'flickadda-default';
+  const cleanSeed = seed.trim() || 'moviedekho-default';
   const cleanStyle = style.trim() || 'lorelei';
-  if (cleanSeed === 'flickadda-default' && cleanStyle === 'lorelei') {
+  if (cleanSeed === 'moviedekho-default' && cleanStyle === 'lorelei') {
     return DEFAULT_AVATAR_PATH;
   }
   return `/api/avatar?seed=${encodeURIComponent(cleanSeed)}&style=${encodeURIComponent(cleanStyle)}`;

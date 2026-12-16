@@ -137,7 +137,7 @@ export async function fetchJson(url, timeout = 15_000) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': 'FlickAdda catalogue metadata' },
+        headers: { Accept: 'application/json', 'User-Agent': 'MovieDekho catalogue metadata' },
         signal: AbortSignal.timeout(timeout),
       });
       if (response.status === 429 || response.status === 503) {

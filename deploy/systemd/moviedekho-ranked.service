@@ -1,0 +1,19 @@
+[Unit]
+Description=Build and publish MovieDekho ranked indexes
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/moviedekho/ranked.env
+
+[Service]
+Type=oneshot
+User=moviedekho
+Group=moviedekho
+WorkingDirectory=/srv/moviedekho/current
+EnvironmentFile=/etc/moviedekho/ranked.env
+ExecStart=/usr/bin/bash /srv/moviedekho/current/scripts/publish-ranked.sh
+UMask=0027
+TimeoutStartSec=2h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/moviedekho/ranked

@@ -44,7 +44,7 @@ test('Nexus options add language, autoplay, and a validated history bridge', () 
     {
       audioLanguage: 'EN',
       autoplay: true,
-      history: { parentOrigin: 'https://flickadda.duckdns.org', historyId: 'history-123' },
+      history: { parentOrigin: 'https://moviedekho.me', historyId: 'history-123' },
     }
   );
   const url = new URL(raw);
@@ -52,7 +52,7 @@ test('Nexus options add language, autoplay, and a validated history bridge', () 
   assert.equal(url.searchParams.get('lang'), 'en');
   assert.equal(url.searchParams.get('autoplay'), 'true');
   assert.equal(url.searchParams.get('history'), '1');
-  assert.equal(url.searchParams.get('parent_origin'), 'https://flickadda.duckdns.org');
+  assert.equal(url.searchParams.get('parent_origin'), 'https://moviedekho.me');
   assert.equal(url.searchParams.get('history_id'), 'history-123');
 });
 
@@ -66,7 +66,7 @@ test('Nexus options drop invalid languages, origins, and history ids', () => {
     ));
     assert.equal(url.searchParams.has('lang'), false, String(audioLanguage));
   }
-  for (const parentOrigin of ['https://flickadda.duckdns.org/path', 'https://flickadda.duckdns.org/', 'javascript:alert(1)', '', 'null']) {
+  for (const parentOrigin of ['https://moviedekho.me/path', 'https://moviedekho.me/', 'javascript:alert(1)', '', 'null']) {
     const url = new URL(buildAllowedProviderEmbedUrl(
       DEFAULT_STREAM_PROVIDER,
       { type: 'movie', id: 157336 },
@@ -82,7 +82,7 @@ test('Nexus options drop invalid languages, origins, and history ids', () => {
       DEFAULT_STREAM_PROVIDER,
       { type: 'movie', id: 157336 },
       undefined,
-      { history: { parentOrigin: 'https://flickadda.duckdns.org', historyId } }
+      { history: { parentOrigin: 'https://moviedekho.me', historyId } }
     ));
     assert.equal(url.searchParams.has('history_id'), false, historyId);
   }
@@ -95,7 +95,7 @@ test('autoplay applies to Filix only when requested and never adds Nexus bridge 
   const on = new URL(buildAllowedProviderEmbedUrl(filix, { type: 'movie', id: 20453 }, undefined, {
     autoplay: true,
     audioLanguage: 'en',
-    history: { parentOrigin: 'https://flickadda.duckdns.org', historyId: 'history-1' },
+    history: { parentOrigin: 'https://moviedekho.me', historyId: 'history-1' },
   }));
   assert.equal(on.searchParams.get('autoPlay'), 'true');
   assert.equal(on.searchParams.has('lang'), false);

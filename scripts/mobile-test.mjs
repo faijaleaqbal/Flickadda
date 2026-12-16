@@ -203,7 +203,7 @@ try {
     await check('my-list', async () => {
       await open(page, '/');
       const session = await page.evaluate(async () => (await fetch('/api/auth/guest', {
-        method: 'POST', headers: { 'x-flickadda-login': '1' },
+        method: 'POST', headers: { 'x-moviedekho-login': '1' },
       })).status);
       assert.equal(session, 200);
       await open(page, '/movie/27205-inception');

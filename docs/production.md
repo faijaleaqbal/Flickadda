@@ -1,4 +1,4 @@
-# FlickAdda production readiness
+# MovieDekho production readiness
 
 ## Step 0. Live baseline, December 14, 2026
 
@@ -15,57 +15,57 @@ All ten live GETs returned HTTP 200. Ranked totals came from /api/list and Full 
 
 The timer builds into a private generation, logs the funnel to journald, validates all eight files, and swaps a symlink. The application reads the selected generation from disk. The timer never commits or pushes. A failed rebuild leaves the previous generation selected. Full Library and curated fallback metrics ship with the application release.
 
-After [deploying from main](deploy.md), run sudoedit /etc/flickadda/ranked.env and configure TMDB_API_KEY out of band. The ranked service uses that file independently of the application environment. For cast headshot enrichment, also configure the same TMDB_API_KEY in /etc/flickadda/app.env so the application can make its server-side credits requests.
+After [deploying from main](deploy.md), run sudoedit /etc/moviedekho/ranked.env and configure TMDB_API_KEY out of band. The ranked service uses that file independently of the application environment. For cast headshot enrichment, also configure the same TMDB_API_KEY in /etc/moviedekho/app.env so the application can make its server-side credits requests.
 
 ```sh
-sudo chmod 0600 /etc/flickadda/ranked.env
-sudo install -o flickadda -g flickadda -d -m 0750 /var/lib/flickadda/ranked/generations
-sudo -u flickadda sh -eu -c '
-  root=/var/lib/flickadda/ranked
+sudo chmod 0600 /etc/moviedekho/ranked.env
+sudo install -o moviedekho -g moviedekho -d -m 0750 /var/lib/moviedekho/ranked/generations
+sudo -u moviedekho sh -eu -c '
+  root=/var/lib/moviedekho/ranked
   if [ ! -L "$root/current" ]; then
     seed=$(mktemp -d "$root/generations/seed.XXXXXXXX")
-    cp /srv/flickadda/current/src/data/ranked/*.json "$seed/"
-    node --experimental-strip-types /srv/flickadda/current/scripts/check-ranked-release.mjs "$seed"
+    cp /srv/moviedekho/current/src/data/ranked/*.json "$seed/"
+    node --experimental-strip-types /srv/moviedekho/current/scripts/check-ranked-release.mjs "$seed"
     ln -s "$seed" "$root/current"
   fi
 '
-sudo install -m 0644 /srv/flickadda/current/deploy/systemd/flickadda-ranked.service /etc/systemd/system/
-sudo install -m 0644 /srv/flickadda/current/deploy/systemd/flickadda-ranked.timer /etc/systemd/system/
+sudo install -m 0644 /srv/moviedekho/current/deploy/systemd/moviedekho-ranked.service /etc/systemd/system/
+sudo install -m 0644 /srv/moviedekho/current/deploy/systemd/moviedekho-ranked.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now flickadda-ranked.timer
-sudo systemctl start --no-block flickadda-ranked.service
-sudo systemctl list-timers flickadda-ranked.timer
-sudo journalctl -u flickadda-ranked.service -n 100 --no-pager
+sudo systemctl enable --now moviedekho-ranked.timer
+sudo systemctl start --no-block moviedekho-ranked.service
+sudo systemctl list-timers moviedekho-ranked.timer
+sudo journalctl -u moviedekho-ranked.service -n 100 --no-pager
 ```
 
-Add RANKED_INDEX_DIR=/var/lib/flickadda/ranked/current to /etc/flickadda/app.env after seeding. Restart flickadda.service once and verify curl -fsS https://flickadda.duckdns.org/health. A failed generation leaves its staging directory for inspection.
+Add RANKED_INDEX_DIR=/var/lib/moviedekho/ranked/current to /etc/moviedekho/app.env after seeding. Restart moviedekho.service once and verify curl -fsS https://moviedekho.me/health. A failed generation leaves its staging directory for inspection.
 
 To revert only the ranked generation, validate and select the previous generation under the rebuild lock.
 
 ```sh
-sudo -u flickadda bash -euc '
-  root=/var/lib/flickadda/ranked
+sudo -u moviedekho bash -euc '
+  root=/var/lib/moviedekho/ranked
   exec 9>"$root/rebuild.lock"
   flock -x 9
   previous=$(readlink -f "$root/previous")
-  node --experimental-strip-types /srv/flickadda/current/scripts/check-ranked-release.mjs "$previous"
+  node --experimental-strip-types /srv/moviedekho/current/scripts/check-ranked-release.mjs "$previous"
   ln -s "$previous" "$root/.rollback-$$"
   mv -Tf "$root/.rollback-$$" "$root/current"
 '
-curl -fsS https://flickadda.duckdns.org/health
+curl -fsS https://moviedekho.me/health
 ```
 
-Use journalctl -u flickadda-ranked.service for rebuild logs. Configure journald retention under [Journal] in /etc/systemd/journald.conf.d/90-retention.conf, for example SystemMaxUse=500M and MaxRetentionSec=14day. Keep current, previous, and any externally backed-up generations. Review disk usage weekly and prune older unreferenced generations and failed staging directories under the rebuild lock. Rotate the growing detail cache under the same lock when needed. Keep trending-snapshots.json so Trending can compute deltas.
+Use journalctl -u moviedekho-ranked.service for rebuild logs. Configure journald retention under [Journal] in /etc/systemd/journald.conf.d/90-retention.conf, for example SystemMaxUse=500M and MaxRetentionSec=14day. Keep current, previous, and any externally backed-up generations. Review disk usage weekly and prune older unreferenced generations and failed staging directories under the rebuild lock. Rotate the growing detail cache under the same lock when needed. Keep trending-snapshots.json so Trending can compute deltas.
 
 ## Catalogue backups and monitoring
 
 Run the backup from the active release. Use a directory readable only by the backup account. The archive contains the release commit, tracked catalogue data, current ranked JSON, and a template with environment variable names only. It contains no real environment files or account database.
 
 ```sh
-sudo install -o flickadda -g flickadda -d -m 0700 /var/backups/flickadda
-cd /srv/flickadda/current
-sudo -u flickadda env RANKED_INDEX_DIR=/var/lib/flickadda/ranked/current \
-  bash scripts/backup-catalogue.sh /var/backups/flickadda
+sudo install -o moviedekho -g moviedekho -d -m 0700 /var/backups/moviedekho
+cd /srv/moviedekho/current
+sudo -u moviedekho env RANKED_INDEX_DIR=/var/lib/moviedekho/ranked/current \
+  bash scripts/backup-catalogue.sh /var/backups/moviedekho
 ```
 
 If the timer is not installed, omit RANKED_INDEX_DIR to back up the bundled indexes. Copy the archive and checksum to an owner-controlled private backup location. Back up the account SQLite database separately with the SQLite online backup API or during a stopped-service maintenance window. Never package it with a catalogue archive.
@@ -73,77 +73,81 @@ If the timer is not installed, omit RANKED_INDEX_DIR to back up the bundled inde
 Restore into a fresh staging directory. The checksum file should come from the same trusted backup location.
 
 ```sh
-cd /var/backups/flickadda
-archive=flickadda-catalogue-REPLACE.tar.gz
+cd /var/backups/moviedekho
+archive=moviedekho-catalogue-REPLACE.tar.gz
 sha256sum -c "$archive.sha256"
-restore=$(mktemp -d /var/lib/flickadda/ranked/generations/restore.XXXXXXXX)
+restore=$(mktemp -d /var/lib/moviedekho/ranked/generations/restore.XXXXXXXX)
 tar -xzf "$archive" -C "$restore"
-node --experimental-strip-types /srv/flickadda/current/scripts/check-ranked-release.mjs "$restore/ranked-active"
+node --experimental-strip-types /srv/moviedekho/current/scripts/check-ranked-release.mjs "$restore/ranked-active"
 cat "$restore/COMMIT"
 ```
 
-For catalogue recovery, restore the recorded commit from Git and use the release commands in [deploy.md](deploy.md). For ranked-only recovery, have flickadda own the restore generation. Run the ranked rollback commands above with the validated absolute path ending in /ranked-active in place of the previous pointer. Leave the current generation available until /health is confirmed. Recover real environment values separately from the owner's secret store.
+For catalogue recovery, restore the recorded commit from Git and use the release commands in [deploy.md](deploy.md). For ranked-only recovery, have moviedekho own the restore generation. Run the ranked rollback commands above with the validated absolute path ending in /ranked-active in place of the previous pointer. Leave the current generation available until /health is confirmed. Recover real environment values separately from the owner's secret store.
 
 Configure an external HTTPS GET for /health every five minutes. Alert after two consecutive errors, timeouts, or non-200 responses. If the monitor supports response assertions, check for status ok. Send a test alert and confirm the recovery notification.
 
 Enable the CloudWatch Agent on the EC2 instance with the CloudWatchAgentServerPolicy instance role. Collect disk_used_percent for / and the data mount, and mem_used_percent for the host at 60-second intervals. Create SNS-backed alarms for disk at 80% for 15 minutes and 90% for five minutes, and memory at 85% for 15 minutes and 95% for five minutes. Use the published CWAgent dimensions for the instance and mounts, enable missing-metric alerts, confirm the SNS subscription, and test delivery. Review HTTP status, last successful index generation, disk and memory after the first timer run. [CloudWatch agent metrics](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-collected-by-CloudWatch-agent.html)
 
-## Contact and custom domain
+## Contact and canonical domain
 
-Set CONTACT_EMAIL to a monitored mailbox in /etc/flickadda/app.env and restart flickadda.service. Contact, DMCA, privacy, and terms use mailto. The former contact form and POST handler are retired. Open each page, check the address, then send an owner-run test email and confirm inbox delivery and replies.
+Set CONTACT_EMAIL to a monitored mailbox in /etc/moviedekho/app.env and restart moviedekho.service. Contact, DMCA, privacy, and terms use mailto. The former contact form and POST handler are retired. Open each page, check the address, then send an owner-run test email and confirm inbox delivery and replies. Until a mailbox exists on moviedekho.me, keep the working address the host already uses; switch CONTACT_EMAIL only once the new mailbox exists and has been tested.
 
-Purchase of flickadda.com or flickadda.in is optional and remains with the owner. After purchasing one or both domains, choose one apex as the sole canonical host. The examples use flickadda.com. For flickadda.in, substitute that domain everywhere. Include only domains you control.
+The canonical origin is https://moviedekho.me. siteOrigin() defaults to it, and robots.txt, sitemap.xml, canonical links and Open Graph tags all follow SITE_ORIGIN. DNS for moviedekho.me is managed at the domain's registrar or DNS provider, not in this repository:
 
-1. Associate a durable public IPv4 address, such as an EC2 Elastic IP. At the DNS provider, point each purchased apex A record to that IP. Add www as a CNAME to its apex. Add an AAAA record only when the host has working public IPv6 on ports 80 and 443. Start with a 300-second TTL.
-2. Confirm DNS with dig +short A flickadda.com and dig +short CNAME www.flickadda.com. Allow inbound 80 and 443 to Caddy and keep the Node port private.
-3. Set FLICKADDA_ORIGIN to the canonical HTTPS origin in /etc/flickadda/app.env. Use the same value for the build command in deploy.md and rebuild main to update sitemap, robots and metadata. Add that HTTPS origin to the authorized JavaScript origins of the Google OAuth client if Google sign-in is enabled.
-4. Update /etc/caddy/Caddyfile. Keep the old origin serving during the transition until the new certificate, configuration and app health are verified. Then use a permanent redirect on the old host and aliases. Caddy obtains certificates and redirects HTTP automatically. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+1. Associate a durable public IPv4 address, such as an EC2 Elastic IP. At the DNS provider for moviedekho.me, point the apex A record (@) to that IP and add www as a CNAME to moviedekho.me. Add an AAAA record only when the host has working public IPv6 on ports 80 and 443. Start with a 300-second TTL. Leave the legacy DuckDNS hostname pointing at the same host so the 301 redirect can be served.
+2. Confirm DNS with dig +short A moviedekho.me and dig +short CNAME www.moviedekho.me. Allow inbound 80 and 443 to Caddy and keep the Node port private.
+3. Set MOVIDEKHO_ORIGIN=https://moviedekho.me in /etc/moviedekho/app.env. Use the same value for the build command in deploy.md and rebuild main to update sitemap, robots and metadata. Add https://moviedekho.me (and https://www.moviedekho.me if the alias is used) to the authorized JavaScript origins of the Google OAuth client when Google sign-in is enabled.
+4. Update /etc/caddy/Caddyfile. Keep the new origin serving until its certificate, configuration and app health are verified. Then use a permanent 301 redirect on the legacy host and the www alias. The app itself also returns a 301 from the legacy hostname to the same path and query on https://moviedekho.me (see next.config.ts). Caddy obtains certificates and redirects HTTP automatically. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
 
 ```caddyfile
-flickadda.com {
+moviedekho.me {
     encode zstd gzip
     reverse_proxy 127.0.0.1:3000 {
         header_up X-Real-IP {remote_host}
     }
 }
 
-www.flickadda.com, flickadda.duckdns.org {
-    redir https://flickadda.com{uri} 308
+www.moviedekho.me {
+    redir https://moviedekho.me{uri} 301
+}
+
+flickadda.duckdns.org {
+    redir https://moviedekho.me{uri} 301
 }
 ```
 
 ```sh
 sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
-curl -fsSI http://flickadda.com
-curl -fsS https://flickadda.com/health
+curl -fsSI http://moviedekho.me
+curl -fsS https://moviedekho.me/health
 curl -fsSI 'https://flickadda.duckdns.org/movies?sort=top'
-curl -fsS https://flickadda.com/robots.txt
-curl -fsS https://flickadda.com/sitemap.xml
+curl -fsS https://moviedekho.me/robots.txt
+curl -fsS https://moviedekho.me/sitemap.xml
 ```
 
-Confirm redirects preserve path and query, and that Open Graph, canonical links, and sitemap use the new host. Submit the new sitemap and add the old-to-new redirect in Search Console. Signed-in libraries remain in the AWS database. Browser-local guests and cookies are scoped to the original domain. Tell guests to sign in on the old origin before switching if they need to keep their lists.
+Confirm the legacy host answers 301 with Location https://moviedekho.me + the same path and query, and that Open Graph, canonical links, robots.txt and sitemap.xml use the new host. Submit the new sitemap and the change-of-address in Search Console. Signed-in libraries remain in the AWS account database, but the session cookie is host-only, so signed-in users sign in again once on https://moviedekho.me. Guest watchlists, likes and Continue Watching live in browser localStorage, which is scoped to the origin: guest data saved on the legacy hostname does not appear on the new origin. A guest who wants to keep a list can sign in on the legacy origin before the redirect is cut over so the library is merged into a server-side account, then sign in on the new origin. A one-time manual copy of the moviedekho:* localStorage keys from the old origin's devtools console to the new origin is the only other migration path; no automatic export/import is built in.
 
 ## Deployment verification
 
 After deploying the merged main commit, compare the public /health commit and counts to the checkout and baseline table. Check the serving process, then run ordinary GETs for the public pages. The local integration tests generate 429 responses without sending traffic to the live site.
 
 ```sh
-git -C /srv/flickadda/current rev-parse HEAD
-sudo systemctl status flickadda.service --no-pager
-curl -fsS https://flickadda.duckdns.org/health
+git -C /srv/moviedekho/current rev-parse HEAD
+sudo systemctl status moviedekho.service --no-pager
+curl -fsS https://moviedekho.me/health
 for type in movie tv; do
   for sort in popular trending top-rated latest; do
-    curl -fsS "https://flickadda.duckdns.org/api/list?type=$type&sort=$sort" |
+    curl -fsS "https://moviedekho.me/api/list?type=$type&sort=$sort" |
       node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const j=JSON.parse(s);console.log(j.type,j.sort,j.total)})'
   done
 done
-curl -fsS 'https://flickadda.duckdns.org/api/search?q=Inception'
-curl -fsS 'https://flickadda.duckdns.org/api/list?type=tv&sort=latest&release=upcoming'
-curl -fsSI https://flickadda.duckdns.org/anime
-curl -fsSI https://flickadda.duckdns.org/kids
-curl -fsSI https://flickadda.duckdns.org/
-curl -fsS https://flickadda.duckdns.org/sitemap.xml
+curl -fsS 'https://moviedekho.me/api/search?q=Inception'
+curl -fsS 'https://moviedekho.me/api/list?type=tv&sort=latest&release=upcoming'
+curl -fsSI https://moviedekho.me/anime
+curl -fsSI https://moviedekho.me/kids
+curl -fsSI https://moviedekho.me/
+curl -fsS https://moviedekho.me/sitemap.xml
 ```
 
 In a browser at 360px and 390px, check the home rails, Movies and Shows, sort pills, the Hindi chip, search, a title detail, and guest My List. Confirm add, reload, and remove on My List, a single active sort or tab, no page-wide overflow, an Upcoming badge without votes, and Clayface at 7.7 / 991. Test signed-in My List persistence and Google sign-in with a separate owner-controlled test account. Use the same test mailbox to verify the contact link and replies. The local test suite covers password sign-in and logout, expiry, failed guest-library save recovery, and a guest-to-signed-in merge using a temporary database. No production account was used.
@@ -176,7 +180,7 @@ The password handler adds a 15 per-minute email budget and a 15 per trusted IP b
 
 Live pre-deploy HTTP returned 308 to HTTPS. Live HTTPS returned CSP with frame-ancestors none, nosniff, no-referrer, and X-Frame-Options SAMEORIGIN. The local application sends DENY and strict-origin-when-cross-origin. Review the Caddy response-header overrides and set X-Frame-Options to DENY or leave the app's value intact. Keep the stricter no-referrer policy if it is intentional. Verify the final response with curl -fsSI and do not load-test the live service.
 
-The all-ref Git history scan used Gitleaks 8.30.1 with full redaction and a TMDB-specific rule. It found zero matching literals, and npm audit reported zero high or critical advisories. A scan cannot establish that a key never appeared in external logs, messages, or unfetched history. Treat the previously exposed TMDB key as revoked. The owner must confirm revocation and rotation and update TMDB_API_KEY in /etc/flickadda/ranked.env. Keep secrets out of Git and the backup archive.
+The all-ref Git history scan used Gitleaks 8.30.1 with full redaction and a TMDB-specific rule. It found zero matching literals, and npm audit reported zero high or critical advisories. A scan cannot establish that a key never appeared in external logs, messages, or unfetched history. Treat the previously exposed TMDB key as revoked. The owner must confirm revocation and rotation and update TMDB_API_KEY in /etc/moviedekho/ranked.env. Keep secrets out of Git and the backup archive.
 
 ## Mobile and transfer evidence
 
@@ -223,18 +227,18 @@ The prior checkout was feat/production-readiness at ec2d5ab. Started fix/final-p
 
 CONTACT_EMAIL is the existing server-side setting. Production startup logs an error identifying the setting and the service environment file when the value is missing or invalid. A local standalone run verified the warning without a configured value. A second run supplied a reserved test fixture and verified a mailto in Contact, DMCA, Privacy, and Terms. No email was sent.
 
-Merge the final gaps PR, then run the [main-only deploy sequence](deploy.md#deploy). Before its service restart, set CONTACT_EMAIL to the monitored inbox in /etc/flickadda/app.env. If the release is already running, restart after saving the file.
+Merge the final gaps PR, then run the [main-only deploy sequence](deploy.md#deploy). Before its service restart, set CONTACT_EMAIL to the monitored inbox in /etc/moviedekho/app.env. If the release is already running, restart after saving the file.
 
 ```sh
-sudoedit /etc/flickadda/app.env
-sudo systemctl restart flickadda.service
-curl -fsS https://flickadda.duckdns.org/health
+sudoedit /etc/moviedekho/app.env
+sudo systemctl restart moviedekho.service
+curl -fsS https://moviedekho.me/health
 for path in contact dmca privacy terms; do
-  curl -fsS "https://flickadda.duckdns.org/$path" | grep -q 'href="mailto:' && printf '%s mailto OK\n' "$path"
+  curl -fsS "https://moviedekho.me/$path" | grep -q 'href="mailto:' && printf '%s mailto OK\n' "$path"
 done
 ```
 
-Compare the live /health commit with git -C /srv/flickadda/current rev-parse HEAD. Test inbox delivery and replies separately using the owner's mailbox.
+Compare the live /health commit with git -C /srv/moviedekho/current rev-parse HEAD. Test inbox delivery and replies separately using the owner's mailbox.
 
 ### Ranked poster evidence
 
@@ -276,7 +280,7 @@ Shows Full Library chips returned **153 Hindi**, **11 Tamil**, and **5 Telugu** 
 | Step | Status | Evidence | Owner action |
 |---|---|---|---|
 | 0. Release state | Live baseline verified | The initial main commit and /health both identify c39b972. All ten totals matched. | Deploy the merged main commit for this pass. |
-| 1. Contact and DMCA | Local verification passed | Missing CONTACT_EMAIL produced the startup error. All four pages rendered a fixture mailto when configured. | Set CONTACT_EMAIL in /etc/flickadda/app.env, restart, and test inbox delivery. |
+| 1. Contact and DMCA | Local verification passed | Missing CONTACT_EMAIL produced the startup error. All four pages rendered a fixture mailto when configured. | Set CONTACT_EMAIL in /etc/moviedekho/app.env, restart, and test inbox delivery. |
 | 2. Shows artwork | Local verification passed | Root cause reproduced live. Final eight top-100 checks are zero and all eight top 20s decoded their real artwork. | Repeat a normal browser scroll through Shows on the new release. |
 | 3. Poster first paint | Local verification passed | Eager high-priority responsive preload, 2:3 geometry, stable sizes after delayed decode, and lazy loading below the priority group. | Recheck first paint and scrolling on the deployed site. |
 | 4. Mobile | 14 checks passed | Screenshots and results.json cover both widths and all seven views above. | Run a mobile smoke check after deployment. |

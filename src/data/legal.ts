@@ -5,7 +5,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'credits',
     eyebrow: 'ATTRIBUTION & SOURCES',
     title: 'CREDITS',
-    lead: 'FlickAdda is an editorial cinema and series catalogue built around open metadata standards and profile watchlists.',
+    lead: 'MovieDekho is an editorial cinema and series catalogue built around open metadata standards and profile watchlists.',
     updatedAt: 'December 2026',
     sections: [
       {
@@ -32,7 +32,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
       {
         heading: 'Third-Party Playback',
         paragraphs: [
-          'FlickAdda hosts no video or audio files. Embedded playback on watch pages is delivered exclusively by external third-party player providers.',
+          'MovieDekho hosts no video or audio files. Embedded playback on watch pages is delivered exclusively by external third-party player providers.',
         ],
       },
     ],
@@ -41,20 +41,20 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'privacy',
     eyebrow: 'ACCOUNT PRIVACY',
     title: 'PRIVACY',
-    lead: 'FlickAdda uses Google sign-in to keep your profiles, watchlists and viewing history together across devices.',
+    lead: 'MovieDekho uses Google sign-in to keep your profiles, watchlists and viewing history together across devices.',
     updatedAt: 'December 2026',
     sections: [
       {
         heading: 'Account and Session Storage',
         paragraphs: [
           'We store an identifier derived from your Google account, your profiles, saved titles and the movies or episodes you open. A session cookie keeps you signed in and this tab remembers your profile selection.',
-          'A lightweight functional cookie (flickadda_locale) stores your display language so pages render consistently.',
+          'A lightweight functional cookie (moviedekho_locale) stores your display language so pages render consistently.',
         ],
       },
       {
         heading: 'Third-Party Embeds',
         paragraphs: [
-          'After you open a player on a watch page, the selected third-party provider loads inside an iframe and operates under its own privacy and cookie practices. External players do not report watch progress to FlickAdda.',
+          'After you open a player on a watch page, the selected third-party provider loads inside an iframe and operates under its own privacy and cookie practices. External players do not report watch progress to MovieDekho.',
         ],
       },
       {
@@ -75,20 +75,20 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'terms',
     eyebrow: 'SITE GUIDELINES',
     title: 'TERMS OF USE',
-    lead: 'FlickAdda provides a discovery index and metadata browser for films and television series. By browsing this site, you agree to the scope and limitations described below.',
+    lead: 'MovieDekho provides a discovery index and metadata browser for films and television series. By browsing this site, you agree to the scope and limitations described below.',
     updatedAt: 'December 2026',
     sections: [
       {
         heading: 'Informational Catalogue Only',
         paragraphs: [
-          'All ratings, release dates, runtimes, and age certifications displayed across FlickAdda are sourced from public catalogue metadata and are provided for informational purposes only.',
+          'All ratings, release dates, runtimes, and age certifications displayed across MovieDekho are sourced from public catalogue metadata and are provided for informational purposes only.',
           'Age certifications shown here are taken from public catalogue metadata; a listed rating is not a guarantee of suitability for any particular viewer.',
         ],
       },
       {
         heading: 'External Player Providers',
         paragraphs: [
-          'FlickAdda does not host, upload, transcode, or distribute media streams. Availability, regional licensing, and advertisements within third-party embeds are outside our control.',
+          'MovieDekho does not host, upload, transcode, or distribute media streams. Availability, regional licensing, and advertisements within third-party embeds are outside our control.',
         ],
       },
       {
@@ -103,14 +103,14 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
     slug: 'dmca',
     eyebrow: 'COPYRIGHT & TAKEDOWNS',
     title: 'DMCA',
-    lead: 'FlickAdda respects intellectual property rights and operates strictly as a metadata catalogue that indexes publicly available information without hosting media files.',
+    lead: 'MovieDekho respects intellectual property rights and operates strictly as a metadata catalogue that indexes publicly available information without hosting media files.',
     updatedAt: 'December 2026',
     sections: [
       {
         heading: 'No Hosted Media Content',
         paragraphs: [
-          'No video, audio, or downloadable media files are stored on FlickAdda servers. All stream providers selectable on watch pages point to independent third-party embeds.',
-          'Because FlickAdda does not control third-party hosts, content removal requests for streamed video files must be directed to the originating third-party hosting provider.',
+          'No video, audio, or downloadable media files are stored on MovieDekho servers. All stream providers selectable on watch pages point to independent third-party embeds.',
+          'Because MovieDekho does not control third-party hosts, content removal requests for streamed video files must be directed to the originating third-party hosting provider.',
         ],
       },
       {
@@ -122,7 +122,7 @@ export const LEGAL_PAGES: Record<LegalPageContent['slug'], LegalPageContent> = {
       {
         heading: 'Submitting a Notice',
         paragraphs: [
-          'If you believe a catalogue record or third-party embed reference on this site infringes your copyright, please include the exact FlickAdda URL, the copyrighted work description, and your contact details when submitting a formal notice.',
+          'If you believe a catalogue record or third-party embed reference on this site infringes your copyright, please include the exact MovieDekho URL, the copyrighted work description, and your contact details when submitting a formal notice.',
         ],
       },
     ],

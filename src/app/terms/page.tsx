@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const page = LEGAL_PAGES.terms;
 
-export const metadata = publicMetadata('/terms', 'Terms of Use | FlickAdda', page.lead);
+export const metadata = publicMetadata('/terms', 'Terms of Use | MovieDekho', page.lead);
 
 export default function TermsPage() {
   return (

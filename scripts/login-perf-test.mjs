@@ -15,7 +15,7 @@ import { chromium } from 'playwright';
  *  - Google Identity script/iframe is not requested until the visitor asks
  */
 
-const BASE = (process.env.FLICKADDA_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
+const BASE = (process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
 const OUT = process.env.LOGIN_EVIDENCE_DIR || join('reports', 'login', new Date().toISOString().replace(/[:.]/g, '-'));
 await mkdir(OUT, { recursive: true });
 

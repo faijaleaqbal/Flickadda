@@ -11,7 +11,7 @@ import test from 'node:test';
  * No real address is ever committed or used.
  */
 
-const FIXTURE = 'flickadda-contact-fixture@example.test';
+const FIXTURE = 'moviedekho-contact-fixture@example.test';
 const PAGES = ['/contact', '/dmca', '/privacy', '/terms'];
 
 function freePort() {

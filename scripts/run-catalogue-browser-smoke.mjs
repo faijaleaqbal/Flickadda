@@ -6,16 +6,16 @@ import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { createSession } from '../src/lib/account.server.ts';
 
-const port = process.env.FLICKADDA_SMOKE_PORT || '3118';
+const port = process.env.MOVIDEKHO_SMOKE_PORT || '3118';
 const origin = `http://127.0.0.1:${port}`;
 const env = {
   ...process.env,
-  FLICKADDA_URL: origin,
-  FLICKADDA_ALLOW_GUEST: '1',
-  FLICKADDA_ORIGIN: origin,
-  FLICKADDA_DATA_DIR: await mkdtemp(path.join(tmpdir(), 'flickadda-catalogue-smoke-')),
+  MOVIDEKHO_URL: origin,
+  MOVIDEKHO_ALLOW_GUEST: '1',
+  MOVIDEKHO_ORIGIN: origin,
+  MOVIDEKHO_DATA_DIR: await mkdtemp(path.join(tmpdir(), 'moviedekho-catalogue-smoke-')),
 };
-process.env.FLICKADDA_DATA_DIR = env.FLICKADDA_DATA_DIR;
+process.env.MOVIDEKHO_DATA_DIR = env.MOVIDEKHO_DATA_DIR;
 const accountSession = createSession('catalogue-smoke');
 const launch = (args) => spawn(process.execPath, args, { env, stdio: 'inherit' });
 const server = launch([
@@ -36,7 +36,7 @@ try {
   }
   if (!ready || server.exitCode !== null) throw new Error('Local catalogue fixture server did not start');
   const smoke = spawn(process.execPath, ['scripts/player-browser-smoke.mjs'], {
-    env: { ...env, FLICKADDA_SMOKE_ACCOUNT_SESSION: accountSession }, stdio: 'inherit',
+    env: { ...env, MOVIDEKHO_SMOKE_ACCOUNT_SESSION: accountSession }, stdio: 'inherit',
   });
   const [code] = await once(smoke, 'exit');
   process.exitCode = code ?? 1;

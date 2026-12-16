@@ -29,7 +29,7 @@ export default function ErrorPage({
         </span>
         <h1 className="empty-state-title">This page could not load</h1>
         <p className="empty-state-text">
-          FlickAdda could not reach its catalogue just now. Trying again usually resolves it.
+          MovieDekho could not reach its catalogue just now. Trying again usually resolves it.
         </p>
         <div className="search-idle-links">
           <button type="button" className="sort-pill" onClick={() => retry()}>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 
-const BASE = (process.env.FLICKADDA_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
+const BASE = (process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3117').replace(/\/$/, '');
 const CONCURRENCY = Number(process.env.QA_CONCURRENCY || 8);
 const ITERATIONS = Number(process.env.QA_ITERATIONS || 24);
 
@@ -40,7 +40,7 @@ async function checkSecurityAndAuth() {
   // 2. Guest POST CSRF/header checks
   const badOriginGuest = await fetchRaw('/api/auth/guest', {
     method: 'POST',
-    headers: { Origin: 'https://evil.example', 'x-flickadda-login': '1' },
+    headers: { Origin: 'https://evil.example', 'x-moviedekho-login': '1' },
   });
   const missingHeaderGuest = await fetchRaw('/api/auth/guest', {
     method: 'POST',
@@ -55,19 +55,19 @@ async function checkSecurityAndAuth() {
   // 3. Valid guest session creation
   const validGuest = await fetchRaw('/api/auth/guest', {
     method: 'POST',
-    headers: { Origin: BASE, 'x-flickadda-login': '1' },
+    headers: { Origin: BASE, 'x-moviedekho-login': '1' },
   });
   const setCookies = typeof validGuest.headers.getSetCookie === 'function'
     ? validGuest.headers.getSetCookie()
     : [validGuest.headers.get('set-cookie')].filter(Boolean);
   const sessionCookie = setCookies
     .map((c) => c.split(';')[0])
-    .find((c) => c.startsWith('flickadda_session='));
+    .find((c) => c.startsWith('moviedekho_session='));
 
   assert.equal(validGuest.status, 200, `Guest login failed with ${validGuest.status}`);
-  assert.ok(sessionCookie, 'Missing flickadda_session Set-Cookie');
+  assert.ok(sessionCookie, 'Missing moviedekho_session Set-Cookie');
 
-  const sessionAttrs = setCookies.find((c) => c.startsWith('flickadda_session=')) || '';
+  const sessionAttrs = setCookies.find((c) => c.startsWith('moviedekho_session=')) || '';
   results.guestSessionCookie = {
     status: validGuest.status,
     httpOnly: /httponly/i.test(sessionAttrs),
@@ -189,7 +189,7 @@ async function main() {
   const guestStart = performance.now();
   const guestRes = await fetchRaw('/api/auth/guest', {
     method: 'POST',
-    headers: { Origin: BASE, 'x-flickadda-login': '1' },
+    headers: { Origin: BASE, 'x-moviedekho-login': '1' },
   });
   const guestMs = Number((performance.now() - guestStart).toFixed(2));
 

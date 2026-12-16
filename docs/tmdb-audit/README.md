@@ -1,4 +1,4 @@
-# FlickAdda TMDB identity audit
+# MovieDekho TMDB identity audit
 
 Audited on 11 December 2026 IST against `origin/main` at `6303ab6a9c5a60c15a078756373f16b6a2955c76`. The branch fixes 83 distinct typed mappings. The correction count includes the 1990 Chibi Maruko-chan, whose metadata is confirmed and whose VidSrc info endpoint returned unavailable.
 

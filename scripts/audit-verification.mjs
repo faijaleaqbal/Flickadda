@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const BASE = (process.env.FLICKADDA_URL || 'http://127.0.0.1:3100').replace(/\/$/, '');
+const BASE = (process.env.MOVIDEKHO_URL || 'http://127.0.0.1:3100').replace(/\/$/, '');
 const OUT = path.join(process.cwd(), '.verify');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -158,21 +158,21 @@ try {
   assert.equal(idOnly.status(), 308);
   assert.equal(new URL(idOnly.headers().location, BASE).pathname, '/movie/27205-inception');
   await goto(page, '/movie/27205-inception');
-  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://flickadda.duckdns.org/movie/27205-inception');
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://moviedekho.me/movie/27205-inception');
   assert.ok(await page.locator('meta[name="description"]').getAttribute('content'));
   assert.ok(await page.locator('meta[property="og:title"]').getAttribute('content'));
   assert.ok(await page.locator('meta[property="og:url"]').getAttribute('content'));
   passed('Slug redirects, canonical URL, description and Open Graph tags');
 
   const robots = await (await context.request.get(`${BASE}/robots.txt`)).text();
-  assert.ok(robots.includes('Sitemap: https://flickadda.duckdns.org/sitemap.xml'));
+  assert.ok(robots.includes('Sitemap: https://moviedekho.me/sitemap.xml'));
   const sitemap = await (await context.request.get(`${BASE}/sitemap.xml`)).text();
   for (const entry of ['/movie/27205-inception', '/tv/1396-breaking-bad', '/contact']) {
-    assert.ok(sitemap.includes(`https://flickadda.duckdns.org${entry}<`), `Sitemap missing ${entry}`);
+    assert.ok(sitemap.includes(`https://moviedekho.me${entry}<`), `Sitemap missing ${entry}`);
   }
   for (const retired of ['/anime', '/kids']) {
     assert.ok(
-      !sitemap.includes(`https://flickadda.duckdns.org${retired}<`),
+      !sitemap.includes(`https://moviedekho.me${retired}<`),
       `Sitemap still lists retired route ${retired}`
     );
   }

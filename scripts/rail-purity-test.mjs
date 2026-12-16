@@ -251,7 +251,7 @@ test('homeRails enforces strict per-rail movie/tv type purity and ignores cross-
 });
 
 test('ranked index loader and homeRankedRails reject cross-type cards on cold and warm loads', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'flickadda-rail-purity-'));
+  const dir = await mkdtemp(join(tmpdir(), 'moviedekho-rail-purity-'));
   const previousDir = process.env.RANKED_INDEX_DIR;
   process.env.RANKED_INDEX_DIR = dir;
   t.after(async () => {

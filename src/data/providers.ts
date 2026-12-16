@@ -54,7 +54,7 @@ export interface BlockedStreamRule {
 
 /**
  * Central, typed blocklist for confirmed wrong-video external streams where
- * FlickAdda's catalogue TMDB ID is already correct. Match strictly by
+ * MovieDekho's catalogue TMDB ID is already correct. Match strictly by
  * media type + numeric TMDB ID (+ optional TV season/episode), never by title string.
  */
 export const BLOCKED_PROVIDER_STREAMS: readonly BlockedStreamRule[] = [

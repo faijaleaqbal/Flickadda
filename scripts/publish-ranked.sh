@@ -2,7 +2,7 @@
 set -euo pipefail
 
 : "${TMDB_API_KEY:?TMDB_API_KEY is required}"
-state=${FLICKADDA_RANKED_STATE:-/var/lib/flickadda/ranked}
+state=${MOVIDEKHO_RANKED_STATE:-/var/lib/moviedekho/ranked}
 mkdir -p "$state/generations" "$state/cache"
 exec 9>"$state/rebuild.lock"
 flock -n 9 || { echo "A ranked rebuild is already running" >&2; exit 1; }

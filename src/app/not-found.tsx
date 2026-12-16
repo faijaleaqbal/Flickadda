@@ -5,7 +5,7 @@ import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 
 export const metadata: Metadata = {
   title: 'Page Not Found',
-  description: 'The page you requested could not be found in the FlickAdda catalogue.',
+  description: 'The page you requested could not be found in the MovieDekho catalogue.',
   robots: { index: false, follow: true },
 };
 

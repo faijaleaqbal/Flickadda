@@ -1,7 +1,7 @@
 import type { MediaItem, MediaType } from '../types/nextmax';
 
 /**
- * FlickAdda lists exactly two kinds of record: movies and web series (shows).
+ * MovieDekho lists exactly two kinds of record: movies and web series (shows).
  * There is no anime or kids category — an animated Japanese title is still a
  * movie or a show, and a family title is still a movie or a show.
  */

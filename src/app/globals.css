@@ -129,13 +129,13 @@ main {
   }
 }
 
-@keyframes flickadda-loading-turn {
+@keyframes moviedekho-loading-turn {
   to {
     transform: rotate(360deg);
   }
 }
 
-@keyframes flickadda-loading-pulse {
+@keyframes moviedekho-loading-pulse {
   0%,
   100% {
     opacity: 0.45;
@@ -258,6 +258,23 @@ main {
 .brand-mark img {
   width: 40px;
   height: 40px;
+}
+
+.brand-wordmark {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.brand-wordmark-accent {
+  color: var(--accent-soft);
+}
+
+.header-wordmark {
+  font-size: 21px;
 }
 
 .nav-links {
@@ -1625,6 +1642,20 @@ main {
   color: var(--ink-soft);
 }
 
+.footer-brand .footer-wordmark {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 23px;
+}
+
+.footer-brand .footer-tagline {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent-soft);
+}
+
 .footer-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2824,7 +2855,7 @@ main {
   border: 0;
 }
 
-/* FlickAdda's own Play control: starts Nexus with autoplay so the embed's ad click handler is bypassed. */
+/* MovieDekho's own Play control: starts Nexus with autoplay so the embed's ad click handler is bypassed. */
 .player-play-overlay {
   position: absolute;
   inset: 0;
@@ -3033,21 +3064,49 @@ main {
 
 @media (max-width: 640px) {
   .header-inner {
-    padding: 8px 16px;
+    padding: 8px 12px;
     min-height: auto;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* The mark + wordmark share the row with the auth buttons on phones, so the
+     wordmark scales with the viewport and the two buttons switch to compact
+     sentence case instead of being clipped off the right edge. */
+  .site-header .brand {
     gap: 6px;
+    min-width: 0;
   }
 
-  .brand-mark {
-    width: 36px;
-    height: 36px;
+  .site-header .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
   }
 
-  .brand-mark img {
-    width: 32px;
-    height: 32px;
+  .site-header .brand-mark img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .site-header .header-wordmark {
+    font-size: clamp(14px, 4vw, 18px);
+    white-space: nowrap;
+  }
+
+  .site-header .header-auth-actions {
+    gap: 6px;
+    margin-left: auto;
+    min-width: 0;
+  }
+
+  .site-header .header-auth-btn {
+    padding: 7px clamp(9px, 2.6vw, 13px);
+    min-height: 38px;
+    font-size: clamp(11px, 3vw, 13px);
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
 
   .nav-links {
@@ -3184,6 +3243,44 @@ main {
 
   .legal-layout {
     padding: 116px var(--gutter) 48px;
+  }
+}
+
+/* Very narrow phones (320–350px): tighten header spacing so the wordmark and
+   both auth buttons still fit on one row. */
+@media (max-width: 350px) {
+  .site-header .header-inner {
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 5px;
+  }
+
+  .site-header .brand {
+    gap: 4px;
+  }
+
+  .site-header .brand-mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .site-header .brand-mark img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .site-header .header-wordmark {
+    font-size: 12.5px;
+  }
+
+  .site-header .header-auth-actions {
+    gap: 4px;
+  }
+
+  .site-header .header-auth-btn {
+    padding: 6px 8px;
+    min-height: 36px;
+    font-size: 10.5px;
   }
 }
 

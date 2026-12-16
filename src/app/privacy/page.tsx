@@ -12,8 +12,8 @@ const PRIVACY_SECTIONS = [
   {
     heading: 'Account and Session Storage',
     paragraphs: [
-      'When you sign in with email and password or Google, we store an identifier derived from your account, your profiles, saved watchlists, and the movies or episodes you open. An HTTP-only session cookie (flickadda_session) keeps you signed in.',
-      'A lightweight functional cookie (flickadda_locale) stores your display language so pages render consistently.',
+      'When you sign in with email and password or Google, we store an identifier derived from your account, your profiles, saved watchlists, and the movies or episodes you open. An HTTP-only session cookie (moviedekho_session) keeps you signed in.',
+      'A lightweight functional cookie (moviedekho_locale) stores your display language so pages render consistently.',
     ],
   },
   {
@@ -26,7 +26,7 @@ const PRIVACY_SECTIONS = [
   ...page.sections.filter((section) => section.heading !== 'Account and Session Storage'),
 ];
 
-export const metadata = publicMetadata('/privacy', 'Privacy | FlickAdda', page.lead);
+export const metadata = publicMetadata('/privacy', 'Privacy | MovieDekho', page.lead);
 
 export default function PrivacyPage() {
   return (
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
             <p className="eyebrow">{page.eyebrow}</p>
             <h1>{page.title}</h1>
             <p className="page-intro">
-              FlickAdda keeps your profiles, watchlists, and viewing history synced when signed in, and stores guest libraries locally in your browser for up to 30 days.
+              MovieDekho keeps your profiles, watchlists, and viewing history synced when signed in, and stores guest libraries locally in your browser for up to 30 days.
             </p>
           </div>
 

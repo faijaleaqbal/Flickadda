@@ -4,7 +4,7 @@
  *
  * Nexus posts `nxsha:history` messages to the parent with real playback state
  * (ready / play / pause / progress / seeked / ended / unsupported) and accepts
- * `nxsha:subscribe` and `nxsha:seek` commands. FlickAdda uses that to detect
+ * `nxsha:subscribe` and `nxsha:seek` commands. MovieDekho uses that to detect
  * whether an embedded Nexus player actually started, to keep the viewer's
  * timestamp across an audio-language switch, and to resume backups/reloads.
  */

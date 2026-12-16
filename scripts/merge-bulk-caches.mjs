@@ -138,7 +138,7 @@ const csv = [
 ].join('\n') + '\n';
 
 const summary = [
-  'FlickAdda bulk provider-catalogue validation',
+  'MovieDekho bulk provider-catalogue validation',
   `Generated: ${report.generatedAt}`,
   `Scope:      ${report.scope}`,
   '',

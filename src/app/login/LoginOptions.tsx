@@ -44,7 +44,7 @@ interface LoginOptionsProps {
 function sanitizeNextPath(raw: string | undefined): string {
   if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
   if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
-  const base = 'https://flickadda.invalid';
+  const base = 'https://moviedekho.invalid';
   try {
     const target = new URL(raw, base);
     if (target.origin !== base || /^\/{2,}/.test(target.pathname)) return '/';
@@ -86,7 +86,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-FlickAdda-Login': '1',
+          'X-MovieDekho-Login': '1',
         },
         body: JSON.stringify({ mode, email, password }),
       });
@@ -116,7 +116,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
     try {
       const response = await fetch('/api/auth/guest', {
         method: 'POST',
-        headers: { 'X-FlickAdda-Login': '1' },
+        headers: { 'X-MovieDekho-Login': '1' },
       });
       if (response.ok) {
         location.assign(safeNext);
@@ -131,9 +131,9 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
   }
 
   return (
-    <section className={styles.card} data-mode={mode} aria-label="FlickAdda account">
+    <section className={styles.card} data-mode={mode} aria-label="MovieDekho account">
       <div className={styles.rail} role="group" aria-label="Account options">
-        <Image alt="FlickAdda" src="/assets/brand/flickadda-mark.svg" width={44} height={44} />
+        <Image alt="MovieDekho" src="/assets/brand/moviedekho-mark.svg" width={44} height={44} />
         <button type="button" aria-pressed={!registering} disabled={!!busy} onClick={() => switchMode('login')}>
           <UserRoundCheck />Sign In
         </button>
@@ -147,7 +147,7 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
           {(['login', 'register'] as const).map((view) => (
             <div key={view} className={styles.caption} inert={view !== mode}>
               <h1>{view === 'login' ? 'Welcome back' : 'Join us today'}</h1>
-              <p>{view === 'login' ? 'Sign in to FlickAdda' : 'Create your FlickAdda account'}</p>
+              <p>{view === 'login' ? 'Sign in to MovieDekho' : 'Create your MovieDekho account'}</p>
               <Link href="/terms" prefetch={false}>Terms &amp; Conditions <ArrowRight size={13} /></Link>
             </div>
           ))}
