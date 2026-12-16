@@ -13,7 +13,19 @@ import {
   resolveAllowedProvider,
   type BlockedStreamRule,
   type StreamProviderId,
+  type StreamTarget,
 } from '@/data/providers';
+import {
+  AUDIO_LANGUAGE_OPTIONS,
+  NEXUS_EMBED_ORIGIN,
+  audioOptionLabel,
+  createNexusHistoryId,
+  formatPlayerTime,
+  parseNexusHistoryMessage,
+  type AudioLanguageCode,
+  type AudioLanguageOptionId,
+  type NexusPlayback,
+} from '@/lib/nexusBridge';
 import { formatReleaseDate, isUpcomingItem } from '@/lib/titleAvailability';
 import { titlePath, watchPath } from '@/lib/slug';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
@@ -34,7 +46,40 @@ interface WatchPlayerClientProps {
   blockedRules?: readonly BlockedStreamRule[];
 }
 
-type PlayerStatus = 'loading' | 'opened' | 'slow' | 'error';
+type PlayerPhase = 'loading' | 'starting' | 'opened' | 'playing' | 'paused' | 'ended';
+
+type PlayerFailureReason = 'no-ready' | 'unsupported' | 'timeout' | 'no-load';
+
+interface PlaybackSnapshot {
+  currentTime: number;
+  duration: number;
+  paused: boolean;
+  ended: boolean;
+}
+
+interface AudioSwitchState {
+  from: AudioLanguageOptionId;
+  to: AudioLanguageOptionId;
+  at: number;
+  /** True while a previously playing video is being reloaded at its timestamp. */
+  playing: boolean;
+}
+
+interface AutoFallbackState {
+  from: StreamProviderId;
+  to: StreamProviderId;
+}
+
+interface FailureState {
+  failedProviderId: StreamProviderId;
+  reason: PlayerFailureReason;
+  afterFallback: boolean;
+}
+
+interface PlayerNotice {
+  tone: 'warning' | 'success';
+  text: string;
+}
 
 const ALLOWED_PROVIDER_HOSTS = new Set<string>(STREAM_PROVIDERS.map((p) => p.host));
 
@@ -55,28 +100,204 @@ function isAllowedProviderUrl(raw: string): boolean {
  * the clearly labelled "Open … in a new tab" links below.
  */
 const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
+/**
+ * `autoplay` lets a user-clicked reload, audio switch, or backup keep playing
+ * without a second click. It is unrelated to the popup permissions above.
+ */
+const IFRAME_ALLOW = 'autoplay; encrypted-media; fullscreen';
 
-function EmbedPlayer({ url, title, onTryAnother, onReload }: {
+/** Nexus sends `ready` within a few seconds; missing it means the embed itself did not load. */
+const NEXUS_READY_TIMEOUT_MS = 20_000;
+/** Nexus takes roughly 20–35 s to pick a source and start playing after Play is pressed. */
+const NEXUS_STARTUP_TIMEOUT_MS = 45_000;
+/** Filix is a plain page load; a missing load event means the backup embed did not open. */
+const PLAYER_LOAD_TIMEOUT_MS = 15_000;
+
+type ProviderConfig = (typeof STREAM_PROVIDERS)[number];
+
+interface PlayerStageProps {
+  provider: ProviderConfig;
   url: string;
   title: string;
+  historyId: string | null;
+  autoPlay: boolean;
+  initialSeekSeconds: number;
+  contextHint: string | null;
+  onPlayback: (playback: PlaybackSnapshot) => void;
+  onFailed: (reason: PlayerFailureReason, canAutoResume: boolean) => void;
+  onStartPlayback: () => void;
   onTryAnother: () => void;
   onReload: () => void;
-}) {
-  const [status, setStatus] = useState<PlayerStatus>('loading');
-  const loaded = useRef(false);
+}
+
+/**
+ * Renders one provider iframe for a single "generation". Nexus embeds report
+ * real state through their parent history bridge, so status here reflects
+ * playback instead of only the iframe `load` event.
+ */
+function PlayerStage({
+  provider,
+  url,
+  title,
+  historyId,
+  autoPlay,
+  initialSeekSeconds,
+  contextHint,
+  onPlayback,
+  onFailed,
+  onStartPlayback,
+  onTryAnother,
+  onReload,
+}: PlayerStageProps) {
   const safeUrl = isAllowedProviderUrl(url) ? url : '';
+  const isNexus = provider.id === 'nexus';
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const engageRef = useRef<() => void>(() => {});
+  const filixDoneRef = useRef(false);
+  const callbacksRef = useRef({ onPlayback, onFailed });
+  const [phase, setPhase] = useState<PlayerPhase>('loading');
+  const [nexusReady, setNexusReady] = useState(false);
+  const [startedOnce, setStartedOnce] = useState(false);
+  const [playbackView, setPlaybackView] = useState<PlaybackSnapshot | null>(null);
 
   useEffect(() => {
-    if (!safeUrl) return;
+    callbacksRef.current = { onPlayback, onFailed };
+  }, [onPlayback, onFailed]);
+
+  useEffect(() => {
+    if (!safeUrl || !isNexus || !historyId) return;
     let active = true;
+    let failed = false;
+    let ready = false;
+    let started = false;
+    let engaged = false;
+    const autoplayStarted = autoPlay;
+    let pendingSeek =
+      Number.isFinite(initialSeekSeconds) && initialSeekSeconds > 0.5 ? initialSeekSeconds : null;
+    let lastPlaybackTime = 0;
+    let readyTimer = 0;
+    let startupTimer = 0;
+
+    function clearStartupTimer() {
+      if (startupTimer) {
+        window.clearTimeout(startupTimer);
+        startupTimer = 0;
+      }
+    }
+
+    function fail(reason: PlayerFailureReason) {
+      if (!active || failed) return;
+      failed = true;
+      clearStartupTimer();
+      window.clearTimeout(readyTimer);
+      callbacksRef.current.onFailed(reason, engaged || autoplayStarted);
+    }
+
+    function armStartupTimer() {
+      if (!active || failed || started || startupTimer || !(engaged || autoplayStarted)) return;
+      setPhase('starting');
+      startupTimer = window.setTimeout(() => {
+        startupTimer = 0;
+        fail('timeout');
+      }, NEXUS_STARTUP_TIMEOUT_MS);
+    }
+
+    function engage() {
+      if (!active) return;
+      engaged = true;
+      if (ready) armStartupTimer();
+    }
+
+    function handleBlur() {
+      if (active && document.activeElement === iframeRef.current) engage();
+    }
+
+    function requestSeek(sessionId: string) {
+      if (pendingSeek === null) return;
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'nxsha:seek', version: 1, historyId, sessionId, currentTime: pendingSeek },
+        NEXUS_EMBED_ORIGIN
+      );
+    }
+
+    function handleMessage(event: MessageEvent) {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (!active || failed) return;
+      const message = parseNexusHistoryMessage(event.data, event.origin, historyId ?? '');
+      if (!message) return;
+
+      if (message.event === 'unsupported') {
+        // Nexus handed playback to an external embed it cannot report or seek.
+        fail('unsupported');
+        return;
+      }
+
+      if (message.event === 'ready') {
+        const wasStarted = started;
+        ready = true;
+        started = false;
+        window.clearTimeout(readyTimer);
+        readyTimer = 0;
+        setNexusReady(true);
+        if (wasStarted) {
+          // Nexus replaced the video element (new internal source or retry): pick up where the viewer was.
+          clearStartupTimer();
+          setPhase('starting');
+          if (lastPlaybackTime > 1) pendingSeek = lastPlaybackTime;
+        }
+        if (message.capabilities.seek) requestSeek(message.sessionId);
+        armStartupTimer();
+        return;
+      }
+
+      const playback: NexusPlayback | null = message.playback;
+      if (!playback) return;
+      started = true;
+      lastPlaybackTime = playback.currentTime;
+      pendingSeek = null;
+      clearStartupTimer();
+      setStartedOnce(true);
+      const snapshot: PlaybackSnapshot = {
+        currentTime: playback.currentTime,
+        duration: playback.duration,
+        paused: playback.paused,
+        ended: playback.ended,
+      };
+      setPlaybackView(snapshot);
+      setPhase(playback.ended ? 'ended' : playback.paused ? 'paused' : 'playing');
+      callbacksRef.current.onPlayback(snapshot);
+    }
+
+    engageRef.current = engage;
+    if (autoplayStarted) armStartupTimer();
+    readyTimer = window.setTimeout(() => fail('no-ready'), NEXUS_READY_TIMEOUT_MS);
+    window.addEventListener('message', handleMessage);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      active = false;
+      window.clearTimeout(readyTimer);
+      clearStartupTimer();
+      window.removeEventListener('message', handleMessage);
+      window.removeEventListener('blur', handleBlur);
+      if (engageRef.current === engage) engageRef.current = () => {};
+    };
+  }, [safeUrl, isNexus, historyId, autoPlay, initialSeekSeconds]);
+
+  useEffect(() => {
+    if (!safeUrl || isNexus) return;
+    let active = true;
+    filixDoneRef.current = false;
     const timer = window.setTimeout(() => {
-      if (active && !loaded.current) setStatus('slow');
-    }, 12_000);
+      if (!active || filixDoneRef.current) return;
+      filixDoneRef.current = true;
+      callbacksRef.current.onFailed('no-load', false);
+    }, PLAYER_LOAD_TIMEOUT_MS);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [safeUrl]);
+  }, [safeUrl, isNexus]);
 
   if (!safeUrl) {
     return (
@@ -86,44 +307,145 @@ function EmbedPlayer({ url, title, onTryAnother, onReload }: {
     );
   }
 
+  const busy = phase === 'loading' || phase === 'starting';
+  /**
+   * FlickAdda's own Play control starts Nexus with `autoplay=true`. Nexus's embed
+   * injects a pop-under ad script whose click handler can swallow the first click
+   * inside the iframe, so the start action must never be handled by the embed.
+   */
+  const showPlayOverlay = isNexus && !autoPlay && !startedOnce;
+  let statusText: string;
+  if (!isNexus) {
+    statusText =
+      phase === 'opened'
+        ? `${provider.label} opened — press play inside the player if it does not start on its own.`
+        : `Opening ${provider.label}…`;
+  } else if (busy && contextHint && (!nexusReady || phase === 'starting')) {
+    statusText = contextHint;
+  } else if (phase === 'loading') {
+    statusText = nexusReady ? 'Player ready — press Play to start.' : 'Opening Nexus…';
+  } else if (phase === 'starting') {
+    statusText = 'Starting your video… Nexus is finding a working source (this can take about 30 seconds).';
+  } else if (phase === 'playing' && playbackView) {
+    statusText = `Playing on ${provider.label} · ${formatPlayerTime(playbackView.currentTime)} / ${formatPlayerTime(playbackView.duration)}`;
+  } else if (phase === 'paused' && playbackView) {
+    statusText = `Paused at ${formatPlayerTime(playbackView.currentTime)}.`;
+  } else if (phase === 'ended') {
+    statusText = 'Playback finished. Use the player to replay.';
+  } else {
+    statusText = 'Video not starting?';
+  }
+
   return (
     <>
       <div className="player-frame">
         <iframe
+          ref={iframeRef}
           src={safeUrl}
           title={title}
-          allow="encrypted-media; fullscreen"
+          allow={IFRAME_ALLOW}
           allowFullScreen
           sandbox={IFRAME_SANDBOX}
           referrerPolicy="no-referrer"
           onLoad={() => {
-            loaded.current = true;
-            setStatus('opened');
+            if (isNexus || filixDoneRef.current) return;
+            filixDoneRef.current = true;
+            setPhase('opened');
           }}
           onError={() => {
-            loaded.current = true;
-            setStatus('error');
+            if (isNexus || filixDoneRef.current) return;
+            filixDoneRef.current = true;
+            callbacksRef.current.onFailed('no-load', false);
+          }}
+          onFocus={() => {
+            if (isNexus) engageRef.current();
           }}
         />
+        {showPlayOverlay && (
+          <button
+            type="button"
+            className="player-play-overlay"
+            aria-label={`Play on ${provider.label}`}
+            onClick={onStartPlayback}
+          >
+            <span className="player-play-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                <path d="M8 5.5v13l11-6.5z" />
+              </svg>
+              Play
+            </span>
+          </button>
+        )}
       </div>
       <div className="player-controls">
         <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
           Open player in a new tab
         </a>
-        <span className="player-status" role="status">
-          {status === 'loading' ? 'Opening player…'
-            : status === 'slow' ? 'This player is taking longer than expected.'
-              : status === 'error' ? 'Could not open this player.'
-                : 'Video not starting?'}
-        </span>
+        <span className="player-status" role="status">{statusText}</span>
         <button type="button" className="btn btn-ghost" onClick={onTryAnother}>
-            Try another player
+          Try another player
         </button>
         <button type="button" className="btn btn-ghost" onClick={onReload}>
           Reload player
         </button>
       </div>
     </>
+  );
+}
+
+function PlaybackStage({
+  provider,
+  target,
+  rules,
+  audioLanguage,
+  autoPlay,
+  initialSeekSeconds,
+  contextHint,
+  title,
+  onPlayback,
+  onFailed,
+  onStartPlayback,
+  onTryAnother,
+  onReload,
+}: {
+  provider: ProviderConfig;
+  target: StreamTarget;
+  rules: readonly BlockedStreamRule[];
+  audioLanguage: AudioLanguageOptionId;
+  autoPlay: boolean;
+  initialSeekSeconds: number;
+  contextHint: string | null;
+  title: string;
+  onPlayback: (playback: PlaybackSnapshot) => void;
+  onFailed: (reason: PlayerFailureReason, canAutoResume: boolean) => void;
+  onStartPlayback: () => void;
+  onTryAnother: () => void;
+  onReload: () => void;
+}) {
+  // Remounted for every provider/reload/audio generation, so each mount gets its own bridge id.
+  const [nexusHistoryId] = useState(() => (provider.id === 'nexus' ? createNexusHistoryId() : ''));
+  const parentOrigin = typeof window === 'undefined' ? '' : window.location.origin;
+  const url =
+    buildAllowedProviderEmbedUrl(provider, target, rules, {
+      audioLanguage: audioLanguage === 'auto' ? null : audioLanguage,
+      autoplay: autoPlay,
+      history: provider.id === 'nexus' ? { parentOrigin, historyId: nexusHistoryId } : null,
+    }) ?? '';
+  return (
+    <PlayerStage
+      provider={provider}
+      url={url}
+      title={title}
+      historyId={provider.id === 'nexus' ? nexusHistoryId : null}
+      autoPlay={autoPlay}
+      initialSeekSeconds={initialSeekSeconds}
+      contextHint={contextHint}
+      onPlayback={onPlayback}
+      onFailed={onFailed}
+      onStartPlayback={onStartPlayback}
+      onTryAnother={onTryAnother}
+      onReload={onReload}
+    />
   );
 }
 
@@ -210,6 +532,16 @@ function WatchSession({
   const savedProvider = useSyncExternalStore(noopSubscribe, readSavedProviderPreference, () => null);
   const [manualProviderId, setManualProviderId] = useState<StreamProviderId | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [audioLanguage, setAudioLanguage] = useState<AudioLanguageOptionId>('auto');
+  const [unavailableAudio, setUnavailableAudio] = useState<AudioLanguageCode[]>([]);
+  const [audioSwitch, setAudioSwitch] = useState<AudioSwitchState | null>(null);
+  const [autoFallback, setAutoFallback] = useState<AutoFallbackState | null>(null);
+  const [failure, setFailure] = useState<FailureState | null>(null);
+  const [notice, setNotice] = useState<PlayerNotice | null>(null);
+  const [contextHint, setContextHint] = useState<string | null>(null);
+  const [stageAutoplay, setStageAutoplay] = useState(false);
+  const [stageSeek, setStageSeek] = useState(0);
+  const lastPlaybackRef = useRef<PlaybackSnapshot | null>(null);
   const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
   const isUpcoming = isUpcomingItem(detail) || inProduction;
   const seasons = Array.isArray(detail.seasons) ? detail.seasons : [];
@@ -242,15 +574,189 @@ function WatchSession({
     streamTarget,
     blockedRules
   );
+  function resetPlaybackHints() {
+    setAudioSwitch(null);
+    setContextHint(null);
+    setStageAutoplay(false);
+    setStageSeek(0);
+    lastPlaybackRef.current = null;
+  }
+
   // Filix is chosen for this watch session so it stays a backup on other titles.
   function chooseProvider(providerId: StreamProviderId) {
     setManualProviderId(providerId);
     if (providerId !== 'filix') persistProviderPreference(providerId);
+    setFailure(null);
+    setAutoFallback(null);
+    setNotice(null);
+    resetPlaybackHints();
+    setReloadNonce((prev) => prev + 1);
   }
+
   function tryAnotherProvider() {
     if (!selectedProvider) return;
     const next = getNextAllowedProvider(selectedProvider.id, streamTarget, blockedRules);
     if (next) chooseProvider(next.id);
+  }
+
+  function retryPlayback() {
+    const retryProviderId = failure?.failedProviderId ?? selectedProvider?.id ?? 'nexus';
+    setFailure(null);
+    setAutoFallback(null);
+    setNotice(null);
+    resetPlaybackHints();
+    setManualProviderId(retryProviderId);
+    setReloadNonce((prev) => prev + 1);
+  }
+
+  function handleReload() {
+    setFailure(null);
+    setAudioSwitch(null);
+    setNotice(null);
+    setContextHint(null);
+    const playback = selectedProvider?.id === 'nexus' ? lastPlaybackRef.current : null;
+    if (playback && playback.currentTime > 1) {
+      setStageAutoplay(!playback.paused && !playback.ended);
+      setStageSeek(playback.currentTime);
+      setContextHint(`Reloading Nexus at ${formatPlayerTime(playback.currentTime)}…`);
+    } else {
+      setStageAutoplay(false);
+      setStageSeek(0);
+    }
+    setReloadNonce((prev) => prev + 1);
+  }
+
+  function handleAudioSelect(optionId: AudioLanguageOptionId) {
+    // While a playing video is being reloaded at its timestamp, wait for that switch to settle first.
+    if (audioSwitch?.playing) return;
+    if (optionId === audioLanguage) return;
+    if (optionId !== 'auto' && unavailableAudio.includes(optionId)) return;
+    const previous = audioLanguage;
+    const playback = lastPlaybackRef.current;
+    const at = playback ? Math.max(0, playback.currentTime) : 0;
+    const resumePlaying = Boolean(playback && !playback.paused && !playback.ended);
+    const label = audioOptionLabel(optionId);
+    setAudioSwitch({ from: previous, to: optionId, at, playing: resumePlaying });
+    setAudioLanguage(optionId);
+    setStageAutoplay(resumePlaying);
+    setStageSeek(at);
+    setFailure(null);
+    setAutoFallback(null);
+    setNotice(null);
+    setContextHint(
+      resumePlaying
+        ? `Switching audio to ${label} and keeping your place at ${formatPlayerTime(at)}…`
+        : `Selected ${label} audio${at > 1 ? ` at ${formatPlayerTime(at)}` : ''} — press Play to start.`
+    );
+    setReloadNonce((prev) => prev + 1);
+  }
+
+  function handleStartPlayback() {
+    // The viewer pressed FlickAdda's Play control: remount Nexus with autoplay and the pending seek.
+    if (!selectedProvider || selectedProvider.id !== 'nexus' || stageAutoplay) return;
+    setFailure(null);
+    setAutoFallback(null);
+    setNotice(null);
+    setContextHint(null);
+    setStageAutoplay(true);
+    setReloadNonce((prev) => prev + 1);
+  }
+
+  function handlePlayback(playback: PlaybackSnapshot) {
+    lastPlaybackRef.current = playback;
+    if (audioSwitch) {
+      const label = audioOptionLabel(audioSwitch.to);
+      setAudioSwitch(null);
+      setContextHint(null);
+      setNotice({
+        tone: 'success',
+        text: `Audio switched to ${label} · playback at ${formatPlayerTime(playback.currentTime)}.`,
+      });
+    } else if (contextHint) {
+      setContextHint(null);
+    }
+  }
+
+  function handlePlayerFailed(reason: PlayerFailureReason, canAutoResume: boolean) {
+    if (!selectedProvider) return;
+
+    // A language switch that fails rolls back to the previous language at the same timestamp.
+    if (selectedProvider.id === 'nexus' && audioSwitch) {
+      const { from, to, at } = audioSwitch;
+      const failedLabel = audioOptionLabel(to);
+      const restoredLabel = audioOptionLabel(from);
+      if (to !== 'auto') {
+        setUnavailableAudio((prev) => (prev.includes(to) ? prev : [...prev, to]));
+      }
+      setAudioSwitch(null);
+      setAudioLanguage(from);
+      const resumeAt = Math.max(at, lastPlaybackRef.current?.currentTime ?? 0);
+      const resumePlaying = at > 0.5 || canAutoResume;
+      setStageAutoplay(resumePlaying);
+      setStageSeek(resumeAt);
+      setContextHint(
+        resumePlaying && resumeAt > 0.5
+          ? `Restoring ${restoredLabel} audio at ${formatPlayerTime(resumeAt)}…`
+          : `Restoring ${restoredLabel} audio…`
+      );
+      setNotice({
+        tone: 'warning',
+        text:
+          to !== 'auto'
+            ? `${failedLabel} audio didn't start, so ${restoredLabel} audio was restored${resumeAt > 0.5 ? ` at ${formatPlayerTime(resumeAt)}` : ''}. ${failedLabel} is disabled for this title.`
+            : `${failedLabel} audio didn't start, so ${restoredLabel} audio was restored.`,
+      });
+      setReloadNonce((prev) => prev + 1);
+      return;
+    }
+
+    const resume = lastPlaybackRef.current;
+    const hadPlayback = Boolean(resume && resume.currentTime > 0.5);
+    const canFallBackToFilix =
+      selectedProvider.id === 'nexus' && !autoFallback && allowedProviders.some((p) => p.id === 'filix');
+    if (canFallBackToFilix) {
+      setAutoFallback({ from: 'nexus', to: 'filix' });
+      setManualProviderId('filix');
+      setAudioSwitch(null);
+      setStageAutoplay(canAutoResume);
+      // Filix has no seek bridge, so it starts from its own beginning; tell the viewer where they were.
+      setStageSeek(0);
+      setContextHint('Opening Filix (backup)…');
+      setNotice({
+        tone: 'warning',
+        text:
+          reason === 'unsupported'
+            ? 'Nexus handed this title to an external player it cannot control, so FlickAdda switched to Filix (backup).'
+            : reason === 'timeout'
+              ? hadPlayback && resume
+                ? `Nexus stopped playing, so FlickAdda switched to Filix (backup). Your last position was ${formatPlayerTime(resume.currentTime)}.`
+                : 'Nexus did not start playback, so FlickAdda switched to Filix (backup).'
+              : 'Nexus did not load, so FlickAdda switched to Filix (backup).',
+      });
+      setReloadNonce((prev) => prev + 1);
+      return;
+    }
+
+    setFailure({
+      failedProviderId: autoFallback ? autoFallback.from : selectedProvider.id,
+      reason,
+      afterFallback: Boolean(autoFallback && autoFallback.to === selectedProvider.id),
+    });
+    setContextHint(null);
+    setAudioSwitch(null);
+    setNotice(null);
+  }
+
+  function resolveFailureText(): string {
+    if (!failure) return '';
+    if (failure.afterFallback) {
+      return 'Playback did not start on Nexus or Filix (backup). Check your connection, then try again.';
+    }
+    if (failure.failedProviderId === 'nexus') {
+      return 'Nexus could not start this title. Try again, or choose another player above.';
+    }
+    const label = STREAM_PROVIDERS.find((provider) => provider.id === failure.failedProviderId)?.label ?? 'This player';
+    return `${label} did not load. Try again, or choose another player above.`;
   }
 
   const externalEmbedUrl = selectedProvider
@@ -319,20 +825,70 @@ function WatchSession({
                 ))}
               </div>
 
+              {profileReady && selectedProvider.id === 'nexus' && (
+                <div className="audio-controls">
+                  <span className="audio-controls-label">Audio</span>
+                  <div className="audio-options" role="group" aria-label="Audio language">
+                    {AUDIO_LANGUAGE_OPTIONS.map((option) => {
+                      const unavailable = option.code !== null && unavailableAudio.includes(option.code);
+                      const disabled = unavailable || audioSwitch?.playing === true;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className="provider-option audio-option"
+                          aria-pressed={audioLanguage === option.id}
+                          disabled={disabled}
+                          data-unavailable={unavailable ? 'true' : undefined}
+                          title={unavailable ? `${option.label} audio did not start for this title.` : undefined}
+                          onClick={() => handleAudioSelect(option.id)}
+                        >
+                          {unavailable ? `${option.label} (unavailable)` : option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {profileReady && notice && (
+                <p className="player-notice" data-tone={notice.tone} role="status">
+                  {notice.text}
+                </p>
+              )}
+
               {profileReady && selectedProvider.id === 'vidsrc' ? (
                 <a href={externalEmbedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Open VidSrc in a new tab
                 </a>
-              ) : profileReady ? (
-                <EmbedPlayer
-                  key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${reloadNonce}`}
-                  url={externalEmbedUrl}
-                  title={`${detail.title} · ${selectedProvider.label}`}
-                  onTryAnother={tryAnotherProvider}
-                  onReload={() => setReloadNonce((prev) => prev + 1)}
-                />
-              ) : (
+              ) : !profileReady ? (
                 <div className="player-frame player-placeholder" aria-label="Loading profile" aria-busy="true" />
+              ) : failure ? (
+                <div className="watch-unavailable player-failure" role="alert">
+                  <p>{resolveFailureText()}</p>
+                  <div className="player-controls">
+                    <button type="button" className="btn btn-ghost" onClick={retryPlayback}>
+                      Try again
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <PlaybackStage
+                  key={`${selectedProvider.id}:${detail.type}:${detail.id}:${season}:${episode}:${reloadNonce}:${audioLanguage}`}
+                  provider={selectedProvider}
+                  target={streamTarget}
+                  rules={blockedRules}
+                  audioLanguage={audioLanguage}
+                  autoPlay={stageAutoplay}
+                  initialSeekSeconds={stageSeek}
+                  contextHint={contextHint}
+                  title={`${detail.title} · ${selectedProvider.label}`}
+                  onPlayback={handlePlayback}
+                  onFailed={handlePlayerFailed}
+                  onStartPlayback={handleStartPlayback}
+                  onTryAnother={tryAnotherProvider}
+                  onReload={handleReload}
+                />
               )}
               {selectedProvider.id === 'vidsrc' && detail.streamQuality ? (
                 <p className="watch-disclosure quality-note">
@@ -342,7 +898,9 @@ function WatchSession({
               <p className="watch-disclosure">
                 {selectedProvider.id === 'vidsrc'
                   ? 'VidSrc opens in its own tab for playback.'
-                  : 'Use the player’s Source or audio menu when available. FlickAdda cannot remember the chosen language across titles.'}
+                  : selectedProvider.id === 'nexus'
+                    ? 'Play starts Nexus on its default source. Audio buttons apply to this title only and reload Nexus at your timestamp. If Nexus cannot start or its selected source stops playing, FlickAdda switches to Filix (backup).'
+                    : 'Use the player’s controls for playback and audio. FlickAdda cannot remember the chosen language across titles.'}
               </p>
               {selectedProvider.id === 'filix' && (
                 <p className="watch-disclosure">Filix is a backup player. If it stays on “Connecting” or “Buffering”, use Try another player.</p>

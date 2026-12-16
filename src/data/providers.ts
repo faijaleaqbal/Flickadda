@@ -1,5 +1,9 @@
 import type { MediaType, StreamProvider } from '@/types/nextmax';
 
+/** Kept in sync with `src/lib/nexusBridge.ts`; scripts import this module without the TS loader. */
+const NEXUS_EMBED_ORIGIN = 'https://nxsha.space';
+const NEXUS_HISTORY_ID_PATTERN = /^[\w:.-]{1,128}$/;
+
 /** Selectable stream providers in default-preference order. */
 export const STREAM_PROVIDERS = [
   {
@@ -139,19 +143,76 @@ export function buildProviderEmbedUrl(
     .replace('{episode}', String(episode));
 }
 
+export interface ProviderEmbedOptions {
+  /** Nexus only: preferred audio-track language code (for example "en" or "hi"). */
+  audioLanguage?: string | null;
+  /** Nexus/Filix: let the embed start playing without a second click (used to resume after audio switches/reloads/fallbacks). */
+  autoplay?: boolean;
+  /** Nexus only: enables the embed's parent history/seek bridge for this iframe. */
+  history?: { parentOrigin: string; historyId: string } | null;
+}
+
+const AUDIO_LANGUAGE_PATTERN = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i;
+
+function safeParentOrigin(value: string): string | null {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.origin === value ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function applyNexusEmbedOptions(url: URL, options: ProviderEmbedOptions): void {
+  // Keep Nexus' own Download button and app-install prompts out of the embed.
+  url.searchParams.set('disable_dl_button', 'true');
+  url.searchParams.set('disable_app_ad', 'true');
+
+  if (options.autoplay === true) url.searchParams.set('autoplay', 'true');
+
+  const audioLanguage = typeof options.audioLanguage === 'string' ? options.audioLanguage.trim().toLowerCase() : '';
+  if (audioLanguage && AUDIO_LANGUAGE_PATTERN.test(audioLanguage)) {
+    url.searchParams.set('lang', audioLanguage);
+  }
+
+  const history = options.history;
+  if (history && NEXUS_HISTORY_ID_PATTERN.test(history.historyId)) {
+    const parentOrigin = safeParentOrigin(history.parentOrigin);
+    if (parentOrigin) {
+      url.searchParams.set('history', '1');
+      url.searchParams.set('parent_origin', parentOrigin);
+      url.searchParams.set('history_id', history.historyId);
+    }
+  }
+}
+
 export function buildAllowedProviderEmbedUrl(
   provider: (typeof STREAM_PROVIDERS)[number],
   target: StreamTarget,
-  rules: readonly BlockedStreamRule[] = BLOCKED_PROVIDER_STREAMS
+  rules: readonly BlockedStreamRule[] = BLOCKED_PROVIDER_STREAMS,
+  options: ProviderEmbedOptions = {}
 ): string | null {
   if (isProviderStreamBlocked({ ...target, provider: provider.id }, rules)) {
     return null;
   }
-  return buildProviderEmbedUrl(
+  const raw = buildProviderEmbedUrl(
     provider,
     target.type,
     target.id,
     target.season ?? 1,
     target.episode ?? 1
   );
+  if (provider.id === 'filix' && options.autoplay === true) {
+    const url = new URL(raw);
+    if (url.origin !== 'https://nhdapi.com') return raw;
+    url.searchParams.set('autoPlay', 'true');
+    return url.toString();
+  }
+  if (provider.id !== 'nexus') return raw;
+
+  const url = new URL(raw);
+  if (url.origin !== NEXUS_EMBED_ORIGIN) return raw;
+  applyNexusEmbedOptions(url, options);
+  return url.toString();
 }
