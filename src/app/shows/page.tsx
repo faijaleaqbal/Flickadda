@@ -2,6 +2,15 @@ import { CategoryPage, categoryMetadata, type CategoryProps } from '@/components
 
 export const generateMetadata = (props: CategoryProps) => categoryMetadata('shows', props);
 
+function withDefaultLibrarySort(props: CategoryProps): CategoryProps {
+  return {
+    ...props,
+    searchParams: props.searchParams.then((params) =>
+      params.sort ? params : { ...params, sort: 'library' }
+    ),
+  };
+}
+
 export default function Page(props: CategoryProps) {
-  return <CategoryPage category="shows" {...props} />;
+  return <CategoryPage category="shows" {...withDefaultLibrarySort(props)} />;
 }
