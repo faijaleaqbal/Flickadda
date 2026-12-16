@@ -74,6 +74,13 @@ interface AudioSwitchState {
   at: number;
   /** True while a previously playing video is being reloaded at its timestamp. */
   playing: boolean;
+  /**
+   * First playback timestamp reported after the switch. A switch only counts as
+   * successful once the timeline moves *past* this frame: Nexus keeps posting
+   * the same frozen timestamp while it is stuck looking for a track it does not
+   * have, which is indistinguishable from playback by position alone.
+   */
+  firstFrame: number | null;
 }
 
 interface AutoFallbackState {
@@ -1006,7 +1013,7 @@ function WatchSession({
       durationSeconds:
         matchingSavedProgress?.durationSeconds ?? playback?.duration ?? effectiveDurationSeconds,
     };
-    const next: AudioSwitchState = { from: previous, to: optionId, at, playing: resumePlaying };
+    const next: AudioSwitchState = { from: previous, to: optionId, at, playing: resumePlaying, firstFrame: null };
     audioSwitchRef.current = next;
     setAudioSwitch(next);
     setAudioLanguage(optionId);
@@ -1060,17 +1067,19 @@ function WatchSession({
     const pendingSwitch = audioSwitchRef.current;
     if (pendingSwitch) {
       /**
-       * A switch is only successful once sound from the new language is really
-       * playing where the viewer was. Nexus keeps posting a stale frame while it
-       * is stuck looking for a track it does not have, and the previous code
-       * accepted that first frame as success — which is how a frozen 0:54 got
-       * written over a 5:14 resume point.
+       * A switch is only successful once the new language's timeline advances.
+       * Nexus reports a frozen timestamp while it cannot find the requested
+       * track, and the previous code accepted the first frame as success —
+       * which is how a stuck 0:54 replaced a real 5:14 resume point.
        */
-      const settled =
-        pendingSwitch.at > 5
-          ? playback.currentTime >= pendingSwitch.at - 2
-          : playback.currentTime >= 1;
-      if (!settled) return;
+      if (pendingSwitch.firstFrame === null) {
+        pendingSwitch.firstFrame = playback.currentTime;
+      }
+      const advanced = playback.currentTime - pendingSwitch.firstFrame >= 1.2;
+      // A viewer who paused mid-switch is settled at the position, not stuck.
+      const pausedInPlace =
+        playback.paused && Math.abs(playback.currentTime - pendingSwitch.at) <= 5;
+      if (!advanced && !pausedInPlace) return;
       const label = audioOptionLabel(pendingSwitch.to);
       audioSwitchRef.current = null;
       preSwitchProgressRef.current = null;
