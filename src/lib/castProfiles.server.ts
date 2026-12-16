@@ -5,6 +5,7 @@ const TMDB_API = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE = 'https://image.tmdb.org/t/p/w185';
 const TMDB_TIMEOUT_MS = 3000;
 const CREDITS_TTL_MS = 24 * 3600_000;
+const CREDITS_NEGATIVE_TTL_MS = 60_000;
 
 const creditsCache = new BoundedTtlCache<Map<string, string>>({
   maxSize: 800,
@@ -58,7 +59,12 @@ async function fetchCredits(type: MediaType, id: number): Promise<Map<string, st
 
 async function profilesFor(type: MediaType, id: number): Promise<Map<string, string> | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
-  return creditsCache.getOrLoad(`${type}:${id}`, () => fetchCredits(type, id));
+  return creditsCache.getOrLoad(
+    `${type}:${id}`,
+    () => fetchCredits(type, id),
+    CREDITS_TTL_MS,
+    CREDITS_NEGATIVE_TTL_MS
+  );
 }
 
 /** Starts the TMDB credits request while the provider/Cinemeta calls are in flight. */
