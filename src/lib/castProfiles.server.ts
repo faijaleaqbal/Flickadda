@@ -1,3 +1,4 @@
+import https from 'node:https';
 import { BoundedTtlCache } from './serverCache';
 import type { CastMember, MediaType, TitleDetail } from '@/types/nextmax';
 
@@ -104,17 +105,43 @@ async function fetchTmdbCredits(type: MediaType, id: number): Promise<CreditsPay
   }
 }
 
+function fetchJsonIpv4<T>(url: string): Promise<T | null> {
+  return new Promise((resolve) => {
+    const req = https.get(
+      url,
+      {
+        family: 4,
+        timeout: API_TIMEOUT_MS,
+        headers: { Accept: 'application/json' },
+      },
+      (res) => {
+        if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
+          res.resume();
+          resolve(null);
+          return;
+        }
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as T);
+          } catch {
+            resolve(null);
+          }
+        });
+        res.on('error', () => resolve(null));
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(null);
+    });
+    req.on('error', () => resolve(null));
+  });
+}
+
 async function fetchTvMazeCastByShowId(showId: number): Promise<CreditsPayload | null> {
-  const castRes = await fetch(
-    `${TVMAZE_API}/shows/${showId}/cast`,
-    {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
-      cache: 'no-store',
-    }
-  );
-  if (!castRes.ok) return null;
-  const rows = (await castRes.json()) as TvMazeCastRow[];
+  const rows = await fetchJsonIpv4<TvMazeCastRow[]>(`${TVMAZE_API}/shows/${showId}/cast`);
   if (!Array.isArray(rows)) return null;
 
   const profiles = new Map<string, string>();
@@ -159,20 +186,12 @@ async function fetchTvMazeCredits(
 ): Promise<CreditsPayload | null> {
   try {
     if (imdbId && /^tt\d{5,12}$/.test(imdbId)) {
-      const lookupRes = await fetch(
-        `${TVMAZE_API}/lookup/shows?imdb=${encodeURIComponent(imdbId)}`,
-        {
-          headers: { Accept: 'application/json' },
-          signal: AbortSignal.timeout(API_TIMEOUT_MS),
-          cache: 'no-store',
-        }
+      const show = await fetchJsonIpv4<{ id?: unknown }>(
+        `${TVMAZE_API}/lookup/shows?imdb=${encodeURIComponent(imdbId)}`
       );
-      if (lookupRes.ok) {
-        const show = (await lookupRes.json()) as { id?: unknown };
-        if (typeof show?.id === 'number' && Number.isSafeInteger(show.id)) {
-          const result = await fetchTvMazeCastByShowId(show.id);
-          if (result) return result;
-        }
+      if (typeof show?.id === 'number' && Number.isSafeInteger(show.id)) {
+        const result = await fetchTvMazeCastByShowId(show.id);
+        if (result) return result;
       }
     }
 
@@ -180,18 +199,9 @@ async function fetchTvMazeCredits(
     const normTitle = cleanTitle ? normalizePersonName(cleanTitle) : '';
     if (!cleanTitle || !normTitle) return null;
 
-    const searchRes = await fetch(
-      `${TVMAZE_API}/search/shows?q=${encodeURIComponent(cleanTitle)}`,
-      {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(API_TIMEOUT_MS),
-        cache: 'no-store',
-      }
-    );
-    if (!searchRes.ok) return null;
-    const results = (await searchRes.json()) as Array<{
+    const results = await fetchJsonIpv4<Array<{
       show?: { id?: unknown; name?: unknown; premiered?: unknown };
-    }>;
+    }>>(`${TVMAZE_API}/search/shows?q=${encodeURIComponent(cleanTitle)}`);
     if (!Array.isArray(results)) return null;
 
     const match = results.find((entry) => {
