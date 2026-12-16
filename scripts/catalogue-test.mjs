@@ -225,13 +225,13 @@ test('Top Rated uses weighted votes, excludes upcoming titles and has stable tie
 test('upcoming titles show no score while released titles keep real scores', () => {
   const upcoming = getMediaItem('movie', 1003596);
   assert.ok(upcoming);
-  assert.equal(isUpcomingItem(upcoming), true);
-  assert.equal(getDisplayRating(upcoming), null);
+  assert.equal(isUpcomingItem(upcoming, '2026-12-15'), true);
+  assert.equal(getDisplayRating(upcoming, '2026-12-15'), null);
 
   const released = getMediaItem('movie', 278);
   assert.ok(released);
-  assert.equal(isUpcomingItem(released), false);
-  assert.equal(getDisplayRating(released), released.rating);
+  assert.equal(isUpcomingItem(released, '2026-12-17'), false);
+  assert.equal(getDisplayRating(released, '2026-12-17'), released.rating);
 });
 
 test('a trailing year in the search box is a year filter, not part of the title', () => {
