@@ -313,7 +313,7 @@ function WatchSession({
     ? seasons.find((item) => item.seasonNumber === season) ?? seasons[0]
     : undefined;
   const currentEpisode = currentSeason?.episodes.find((item) => item.episodeNumber === episode);
-  const sourceRuntimeMinutes = detail.type === 'movie' ? detail.runtime : episodeRuntimeMinutes;
+  const sourceRuntimeMinutes = detail.type === 'movie' ? detail.runtime : episodeRuntimeMinutes ?? currentEpisode?.runtime;
   const runtimeMinutes = sourceRuntimeMinutes || detail.runtime;
   const progressKey = buildProgressKey(detail.type, detail.id, season, episode);
   const savedProgress = profileReady
