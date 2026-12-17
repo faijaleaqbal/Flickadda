@@ -88,18 +88,14 @@ ENV HOSTNAME="0.0.0.0"
 # Uncomment the following line in case you want to disable telemetry during the run time.
 # ENV NEXT_TELEMETRY_DISABLED=1
 
-# Copy production assets
-COPY --from=builder --chown=node:node /app/public ./public
-
 # Set the correct permission for prerender cache
 RUN mkdir -p .account-data && chown node:node .account-data
 RUN mkdir .next
 RUN chown node:node .next
 
-# Automatically leverage output traces to reduce image size
+# Copy the traced standalone output, including assets packaged by npm postbuild
 # https://nextjs.org/docs/advanced-features/output-file-tracing
 COPY --from=builder --chown=node:node /app/.next/standalone ./
-COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
 # If you want to persist the fetch cache generated during the build so that
 # cached responses are available immediately on startup, uncomment this line:

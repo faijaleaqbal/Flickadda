@@ -1,7 +1,8 @@
-import { existsSync, lstatSync, readdirSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, readdirSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
-const directory = join(realpathSync('.'), '.next', 'standalone');
+const root = realpathSync('.');
+const directory = join(root, '.next', 'standalone');
 if (realpathSync(directory) !== directory) throw new Error('Unsafe standalone output path');
 
 const privateDirectories = new Set(['.account-data', 'temp', 'reports', '.git']);
@@ -21,4 +22,8 @@ for (const name of readdirSync(directory).filter(isPrivate)) {
   if (existsSync(target)) throw new Error('Could not scrub private standalone output: ' + name);
 }
 
-console.log('Standalone output contains no dotenv files or private data directories.');
+// Next.js emits these separately. The standalone server resolves both from its own directory.
+cpSync(join(root, '.next', 'static'), join(directory, '.next', 'static'), { recursive: true });
+cpSync(join(root, 'public'), join(directory, 'public'), { recursive: true });
+
+console.log('Standalone output includes static and public assets and has no private build files.');
