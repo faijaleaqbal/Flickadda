@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { WatchLookupUnavailable, WatchPlayerClient } from '@/components/sites/nextmax/WatchPlayerClient';
 import { sameCatalogueIdentity } from '@/lib/catalogueIdentity';
 import { legacyCatalogueId } from '@/lib/legacyCatalogue';
-import { resolveWatchTitle } from '@/lib/movieCatalogue.server';
+import { resolveWatchEpisodeRuntime, resolveWatchTitle } from '@/lib/movieCatalogue.server';
 import { watchPath } from '@/lib/slug';
 import type { MediaType } from '@/types/nextmax';
 
@@ -77,6 +77,7 @@ export default async function WatchPage({
 
   let season = 1;
   let episode = 1;
+  let episodeRuntimeMinutes: number | null = null;
 
   if (detail.type === 'tv' && detail.seasons.length > 0) {
     const matchedSeason = resolvedSearch.season === undefined
@@ -90,6 +91,7 @@ export default async function WatchPage({
       : matchedSeason.episodes.find((item) => String(item.episodeNumber) === resolvedSearch.episode);
     if (!matchedEpisode) notFound();
     episode = matchedEpisode.episodeNumber;
+    episodeRuntimeMinutes = matchedEpisode.runtime;
   }
 
   if (detail.type === 'tv' && !detail.seasons.length) {
@@ -103,6 +105,10 @@ export default async function WatchPage({
 
   if (detail.id !== parsed.id) {
     permanentRedirect(watchPath(detail, detail.type === 'tv' ? { season, episode } : undefined));
+  }
+
+  if (detail.type === 'tv' && available && !episodeRuntimeMinutes) {
+    episodeRuntimeMinutes = await resolveWatchEpisodeRuntime(detail.id, season, episode);
   }
 
   return (
@@ -121,6 +127,7 @@ export default async function WatchPage({
       available={available}
       season={season}
       episode={episode}
+      episodeRuntimeMinutes={episodeRuntimeMinutes}
       initialProvider={typeof resolvedSearch.provider === 'string' ? resolvedSearch.provider : undefined}
     />
   );

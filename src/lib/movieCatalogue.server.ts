@@ -263,6 +263,21 @@ const availableWatchTitles = new BoundedTtlCache<TitleDetail>({
   maxSize: 500,
   defaultTtlMs: 2 * 60_000,
 });
+const watchEpisodeRuntimes = new BoundedTtlCache<number>({
+  maxSize: 500,
+  defaultTtlMs: MOVIE_REFRESH_INTERVAL,
+});
+
+export async function resolveWatchEpisodeRuntime(id: number, season: number, episode: number) {
+  const apiKey = process.env.TMDB_API_KEY?.trim();
+  if (!apiKey) return null;
+  return watchEpisodeRuntimes.getOrLoad(`${id}:${season}:${episode}`, async () => {
+    const url = new URL(`https://api.themoviedb.org/3/tv/${id}/season/${season}/episode/${episode}`);
+    url.searchParams.set('api_key', apiKey);
+    const item = await requestJson(url.toString(), 2500, true);
+    return item?.season_number === season && item?.episode_number === episode ? parseRuntimeMinutes(item.runtime) : null;
+  }, MOVIE_REFRESH_INTERVAL, NEGATIVE_TTL_MS);
+}
 
 // Keep an independent, short cache for stream identity checks. Catalogue
 // metadata can tolerate longer staleness than the decision to embed a stream.

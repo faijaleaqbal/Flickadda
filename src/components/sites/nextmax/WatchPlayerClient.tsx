@@ -52,6 +52,7 @@ interface WatchPlayerClientProps {
   available: boolean;
   season: number;
   episode: number;
+  episodeRuntimeMinutes?: number | null;
   initialProvider?: string;
   blockedRules?: readonly BlockedStreamRule[];
 }
@@ -255,6 +256,7 @@ export function WatchPlayerClient({
   available,
   season,
   episode,
+  episodeRuntimeMinutes,
   initialProvider,
   blockedRules = BLOCKED_PROVIDER_STREAMS,
 }: WatchPlayerClientProps) {
@@ -266,6 +268,7 @@ export function WatchPlayerClient({
       available={available}
       season={season}
       episode={episode}
+      episodeRuntimeMinutes={episodeRuntimeMinutes}
       initialProvider={initialProvider}
       blockedRules={blockedRules}
       profileReady={hydrated}
@@ -278,6 +281,7 @@ function WatchSession({
   available,
   season,
   episode,
+  episodeRuntimeMinutes,
   initialProvider,
   blockedRules = BLOCKED_PROVIDER_STREAMS,
   profileReady,
@@ -309,8 +313,8 @@ function WatchSession({
     ? seasons.find((item) => item.seasonNumber === season) ?? seasons[0]
     : undefined;
   const currentEpisode = currentSeason?.episodes.find((item) => item.episodeNumber === episode);
-  const runtimeMinutes = currentEpisode?.runtime || detail.runtime;
-  const sourceRuntimeMinutes = detail.type === 'movie' ? detail.runtime : currentEpisode?.runtime;
+  const sourceRuntimeMinutes = detail.type === 'movie' ? detail.runtime : episodeRuntimeMinutes;
+  const runtimeMinutes = sourceRuntimeMinutes || detail.runtime;
   const progressKey = buildProgressKey(detail.type, detail.id, season, episode);
   const savedProgress = profileReady
     ? getProgressForTitle(detail.type, detail.id, detail.type === 'tv' ? season : undefined, detail.type === 'tv' ? episode : undefined)
@@ -420,7 +424,8 @@ function WatchSession({
       setLaunch(null);
       setFailed(true);
       setNotice(`Stopped Nexus because the source runs ${formatPlayerTime(mismatchedDuration)}. ` +
-        `The listed runtime is ${sourceRuntimeMinutes} min. This may be the wrong video. Try another player.`);
+        `Expected about ${sourceRuntimeMinutes} min for this ${detail.type === 'tv' ? 'episode' : 'movie'}. ` +
+        'This may be the wrong video. Try another player.');
       return;
     }
     if (switchingAudio.current && launch.rollback !== undefined) {
