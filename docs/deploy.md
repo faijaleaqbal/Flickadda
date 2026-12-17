@@ -54,8 +54,6 @@ git worktree add --detach "$release" "$commit"
 cd "$release"
 npm ci --include=dev
 MOVIDEKHO_ORIGIN=https://flickadda.duckdns.org npm run build
-cp -a public .next/standalone/
-cp -a .next/static .next/standalone/.next/
 if [ -L /srv/moviedekho/current ]; then readlink -f /srv/moviedekho/current > /srv/moviedekho/previous-release; fi
 ln -s "$release" "/srv/moviedekho/.next-$commit"
 mv -Tf "/srv/moviedekho/.next-$commit" /srv/moviedekho/current
@@ -65,7 +63,7 @@ curl -fsS --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/h
 curl -fsS https://flickadda.duckdns.org/health
 ```
 
-Both endpoints must return HTTP 200 with status ok and the commit printed by git rev-parse HEAD. Check that all eight index counts meet the production minimums. Run the baseline checks in [production.md](production.md). If a check fails, review sudo journalctl -u moviedekho.service -n 100 --no-pager and roll back.
+Both endpoints must return HTTP 200 with status ok and the commit printed by git rev-parse HEAD. Check that all eight index counts meet the production minimums. The npm postbuild step copies the generated static assets and the public directory into the standalone release. On the public homepage, check that a linked stylesheet and a poster return HTTP 200 with the expected content types. Run the baseline checks in [production.md](production.md). If a check fails, review sudo journalctl -u moviedekho.service -n 100 --no-pager and roll back.
 
 ## Roll back
 
@@ -80,8 +78,9 @@ git -C /srv/moviedekho/repo worktree add --detach "$release" "$commit"
 cd "$release"
 npm ci --include=dev
 MOVIDEKHO_ORIGIN=https://flickadda.duckdns.org npm run build
-cp -a public .next/standalone/
-cp -a .next/static .next/standalone/.next/
+# Older releases may predate asset packaging in npm postbuild.
+[ -d .next/standalone/public ] || cp -a public .next/standalone/
+[ -d .next/standalone/.next/static ] || cp -a .next/static .next/standalone/.next/
 ln -s "$release" "/srv/moviedekho/.rollback-$commit"
 mv -Tf "/srv/moviedekho/.rollback-$commit" /srv/moviedekho/current
 sudo systemctl restart moviedekho.service
