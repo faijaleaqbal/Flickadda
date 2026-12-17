@@ -185,3 +185,12 @@ export function formatPlayerTime(totalSeconds: number): string {
   }
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
+
+export function isNexusRuntimeMismatch(durationSeconds: number, runtimeMinutes?: number | null): boolean {
+  if (!runtimeMinutes || !Number.isFinite(runtimeMinutes) || runtimeMinutes <= 0) return false;
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return false;
+
+  const expectedSeconds = runtimeMinutes * 60;
+  // Allow ordinary differences in cuts, credits, and rounded catalogue runtimes.
+  return Math.abs(durationSeconds - expectedSeconds) > Math.max(5 * 60, expectedSeconds * 0.2);
+}

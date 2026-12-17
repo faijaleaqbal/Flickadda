@@ -7,18 +7,18 @@ const NEXUS_HISTORY_ID_PATTERN = /^[\w:.-]{1,128}$/;
 /** Selectable stream providers in default-preference order. */
 export const STREAM_PROVIDERS = [
   {
-    id: 'filix',
-    label: 'Filix',
-    host: 'nhdapi.com',
-    movieUrlTemplate: 'https://nhdapi.com/movie/{id}?autoplay=0',
-    tvUrlTemplate: 'https://nhdapi.com/tv/{id}/{season}/{episode}?autoplay=0',
-  },
-  {
     id: 'nexus',
     label: 'Nexus',
     host: 'nxsha.space',
     movieUrlTemplate: 'https://nxsha.space/embed/movie/{id}?autoplay=false',
     tvUrlTemplate: 'https://nxsha.space/embed/tv/{id}/{season}/{episode}?autoplay=false',
+  },
+  {
+    id: 'filix',
+    label: 'Filix',
+    host: 'nhdapi.com',
+    movieUrlTemplate: 'https://nhdapi.com/movie/{id}?autoplay=0',
+    tvUrlTemplate: 'https://nhdapi.com/tv/{id}/{season}/{episode}?autoplay=0',
   },
   {
     id: 'vidsrc',

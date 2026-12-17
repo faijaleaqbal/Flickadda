@@ -23,13 +23,13 @@ const paths = [
   ['vidsrc.sh', '/embed/movie/969681', '/embed/tv/2734/2/3', { autoplay: '0' }, { autoplay: '0' }],
 ];
 
-test('Filix is the default and replaces a stored preference for Videasy', () => {
-  assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['filix', 'nexus', 'vidsrc']);
-  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'filix');
-  assert.equal(resolveAllowedProvider('videasy', { type: 'movie', id: 157336 })?.id, 'filix');
+test('Nexus is the default and replaces a stored preference for Videasy', () => {
+  assert.deepEqual(STREAM_PROVIDERS.map(({ id }) => id), ['nexus', 'filix', 'vidsrc']);
+  assert.equal(DEFAULT_STREAM_PROVIDER.id, 'nexus');
+  assert.equal(resolveAllowedProvider('videasy', { type: 'movie', id: 157336 })?.id, 'nexus');
   const url = new URL(buildAllowedProviderEmbedUrl(DEFAULT_STREAM_PROVIDER, { type: 'movie', id: 157336 }));
   assert.equal(url.searchParams.has('lang'), false);
-  assert.equal(url.searchParams.get('autoplay'), '0');
+  assert.equal(url.searchParams.get('autoplay'), 'false');
 });
 
 test('catalogue uses the verified trailer and artwork on Avengers: Doomsday', () => {
@@ -82,7 +82,7 @@ test('wrong-stream blocklist blocks only movie:438631 on Filix and supports opti
   assert.equal(resolveAllowedProvider('filix', tvSameId)?.id, 'filix');
   assert.deepEqual(
     getAllowedProvidersForTitle(tvSameId).map((p) => p.id),
-    ['filix', 'nexus', 'vidsrc']
+    ['nexus', 'filix', 'vidsrc']
   );
 
   // Optional TV season/episode matching

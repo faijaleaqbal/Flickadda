@@ -12,6 +12,7 @@ import {
   createNexusHistoryId,
   formatPlayerTime,
   isAudioLanguageOptionId,
+  isNexusRuntimeMismatch,
   parseNexusHistoryMessage,
   resolveDefaultAudioLanguage,
   resolveInitialAudioPreference,
@@ -20,6 +21,18 @@ import {
 const nexus = STREAM_PROVIDERS.find((provider) => provider.id === 'nexus');
 const filix = STREAM_PROVIDERS.find((provider) => provider.id === 'filix');
 const vidsrc = STREAM_PROVIDERS.find((provider) => provider.id === 'vidsrc');
+
+test('runtime guard rejects a 40:36 Severance source against 57 minutes', () => {
+  assert.equal(isNexusRuntimeMismatch(40 * 60 + 36, 57), true);
+  assert.equal(isNexusRuntimeMismatch(74 * 60, 57), true);
+  assert.equal(isNexusRuntimeMismatch(37 * 60 + 21, 39), false);
+  assert.equal(isNexusRuntimeMismatch(47 * 60 + 32, 49), false);
+  assert.equal(isNexusRuntimeMismatch(10272, 171), false);
+  assert.equal(isNexusRuntimeMismatch(11390, 190), false);
+  assert.equal(isNexusRuntimeMismatch(10871, 181), false);
+  assert.equal(isNexusRuntimeMismatch(2436, null), false);
+  assert.equal(isNexusRuntimeMismatch(Infinity, 57), false);
+});
 
 test('default Nexus URL keeps autoplay off and no language while hiding download/app prompts', () => {
   const raw = buildAllowedProviderEmbedUrl(nexus, { type: 'movie', id: 157336 });

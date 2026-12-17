@@ -25,6 +25,7 @@ import {
   audioOptionLabel,
   createNexusHistoryId,
   formatPlayerTime,
+  isNexusRuntimeMismatch,
   parseNexusHistoryMessage,
   resolveDefaultAudioLanguage,
   resolveInitialAudioPreference,
@@ -82,6 +83,8 @@ function PlaybackStage({
   rules,
   launch,
   title,
+  expectedRuntimeMinutes,
+  onSourceReady,
   onPlayback,
   onPause,
   onFailed,
@@ -91,12 +94,14 @@ function PlaybackStage({
   rules: readonly BlockedStreamRule[];
   launch: Launch;
   title: string;
+  expectedRuntimeMinutes?: number | null;
+  onSourceReady: () => void;
   onPlayback: (playback: PlaybackSnapshot) => void;
   onPause: () => void;
-  onFailed: () => void;
+  onFailed: (mismatchedDuration?: number) => void;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const callbacks = useRef({ onPlayback, onPause, onFailed });
+  const callbacks = useRef({ onSourceReady, onPlayback, onPause, onFailed });
   const [historyId] = useState(createNexusHistoryId);
   const [status, setStatus] = useState('Starting video…');
   const [frameLoaded, setFrameLoaded] = useState(false);
@@ -109,8 +114,8 @@ function PlaybackStage({
   });
 
   useEffect(() => {
-    callbacks.current = { onPlayback, onPause, onFailed };
-  }, [onPlayback, onPause, onFailed]);
+    callbacks.current = { onSourceReady, onPlayback, onPause, onFailed };
+  }, [onSourceReady, onPlayback, onPause, onFailed]);
 
   useEffect(() => {
     if (!url || (!isNexus && frameLoaded)) return;
@@ -119,15 +124,19 @@ function PlaybackStage({
     let previousTime: number | null = null;
     let positionConfirmed = launch.position === null;
     let wasPlaying = false;
+    let sourceReady = false;
     let failed = false;
-    let timer = window.setTimeout(fail, FIRST_FRAME_TIMEOUT_MS);
+    const timer = window.setTimeout(() => {
+      if (isNexus) setStatus('Waiting for Nexus to report playback. Use the controls in Nexus to start the video.');
+      else fail();
+    }, FIRST_FRAME_TIMEOUT_MS);
     if (!isNexus) return () => window.clearTimeout(timer);
 
-    function fail() {
+    function fail(mismatchedDuration?: number) {
       if (failed) return;
       failed = true;
       window.clearTimeout(timer);
-      callbacks.current.onFailed();
+      callbacks.current.onFailed(mismatchedDuration);
     }
 
     function receive(event: MessageEvent) {
@@ -140,15 +149,15 @@ function PlaybackStage({
       }
       if (message.event === 'ready' && message.sessionId !== session) {
         session = message.sessionId;
-        sequence = message.sequence;
+        sequence = message.sequence - 1;
         previousTime = null;
+        if (!sourceReady) setStatus('Connected to Nexus · loading stream…');
         if (!wasPlaying && launch.position !== null && message.capabilities.seek) {
           iframeRef.current?.contentWindow?.postMessage(
             { type: 'nxsha:seek', version: 1, historyId, sessionId: session, currentTime: launch.position },
             NEXUS_EMBED_ORIGIN,
           );
         }
-        return;
       }
       if (message.sessionId !== session || message.sequence <= sequence) return;
       sequence = message.sequence;
@@ -156,14 +165,20 @@ function PlaybackStage({
       if (!playback) return;
       const { currentTime, duration, paused, ended } = playback;
 
-      if (!positionConfirmed) {
-        if (Math.abs(currentTime - (launch.position ?? 0)) > 3) return;
-        positionConfirmed = true;
+      if (isNexusRuntimeMismatch(duration, expectedRuntimeMinutes)) {
+        fail(duration);
+        return;
       }
+      if (!sourceReady) {
+        sourceReady = true;
+        window.clearTimeout(timer);
+        callbacks.current.onSourceReady();
+        setStatus(paused ? 'Stream ready · click the video to play.' : 'Stream ready on Nexus.');
+      }
+      positionConfirmed ||= Math.abs(currentTime - (launch.position ?? 0)) <= 3;
       if (paused || ended) {
         previousTime = null;
         if (wasPlaying) {
-          window.clearTimeout(timer);
           callbacks.current.onPause();
           setStatus(ended ? 'Playback finished.' : 'Paused at ' + formatPlayerTime(currentTime) + '.');
         }
@@ -174,9 +189,8 @@ function PlaybackStage({
       if (!advanced) return;
 
       wasPlaying = true;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(fail, FIRST_FRAME_TIMEOUT_MS);
-      setStatus('Playing on Nexus · ' + formatPlayerTime(currentTime));
+      setStatus('Playing on Nexus · ' + formatPlayerTime(currentTime) + ' / ' + formatPlayerTime(duration));
+      if (!positionConfirmed) return;
       callbacks.current.onPlayback({ currentTime, duration });
     }
 
@@ -185,7 +199,7 @@ function PlaybackStage({
       window.clearTimeout(timer);
       window.removeEventListener('message', receive);
     };
-  }, [frameLoaded, historyId, isNexus, launch.position, url]);
+  }, [expectedRuntimeMinutes, frameLoaded, historyId, isNexus, launch.position, url]);
 
   if (!url) return null;
 
@@ -273,7 +287,10 @@ function WatchSession({
   const allowedProviders = getAllowedProvidersForTitle(streamTarget, blockedRules);
   const [manualProviderId, setManualProviderId] = useState<StreamProviderId | null>(null);
   const selectedProvider = resolveAllowedProvider(manualProviderId ?? initialProvider, streamTarget, blockedRules);
-  const [audio, setAudio] = useState<AudioLanguageOptionId>('auto');
+  const [audioOverride, setAudio] = useState<AudioLanguageOptionId | null>(null);
+  const audio = audioOverride ?? (profileReady
+    ? resolveInitialAudioPreference(detail.originalLanguage, getSavedAudioLanguage())
+    : 'auto');
   const [launch, setLaunch] = useState<Launch | null>(null);
   const [generation, setGeneration] = useState(0);
   const [notice, setNotice] = useState('');
@@ -293,6 +310,7 @@ function WatchSession({
     : undefined;
   const currentEpisode = currentSeason?.episodes.find((item) => item.episodeNumber === episode);
   const runtimeMinutes = currentEpisode?.runtime || detail.runtime;
+  const sourceRuntimeMinutes = detail.type === 'movie' ? detail.runtime : currentEpisode?.runtime;
   const progressKey = buildProgressKey(detail.type, detail.id, season, episode);
   const savedProgress = profileReady
     ? getProgressForTitle(detail.type, detail.id, detail.type === 'tv' ? season : undefined, detail.type === 'tv' ? episode : undefined)
@@ -305,13 +323,6 @@ function WatchSession({
   useEffect(() => {
     rememberWatchTitleMeta(detail.type, detail.id, { title: detail.title, posterPath: detail.posterPath ?? null });
   }, [detail.id, detail.type, detail.title, detail.posterPath]);
-
-  // Runs after hydration and before any Play click, so the first render stays
-  // 'Auto' on both server and client. A saved preference never overrides a
-  // Hindi original's own track.
-  useEffect(() => {
-    setAudio(resolveInitialAudioPreference(detail.originalLanguage, getSavedAudioLanguage()));
-  }, [detail.originalLanguage]);
 
   useEffect(() => {
     if (!profileReady || isUpcoming || !available || isGuestAccount) return;
@@ -333,18 +344,20 @@ function WatchSession({
     lastSavedPosition.current = playback.currentTime;
   }
 
-  function handlePlayback(playback: PlaybackSnapshot) {
-    latestPlayback.current = playback;
+  function handleSourceReady() {
     if (switchingAudio.current) {
       switchingAudio.current = false;
       setLaunch((current) => current ? { ...current, rollback: undefined } : current);
-      setNotice('Playback resumed at ' + formatPlayerTime(playback.currentTime) + '. Check the active track in Nexus.');
     }
+  }
+
+  function handlePlayback(playback: PlaybackSnapshot) {
+    latestPlayback.current = playback;
     saveProgress(playback);
   }
 
   function playbackPosition() {
-    return latestPlayback.current?.currentTime ?? retryAt ?? (resumeAt > 0 ? resumeAt : restart ? 0 : null);
+    return latestPlayback.current?.currentTime ?? launch?.position ?? retryAt ?? (resumeAt > 0 ? resumeAt : restart ? 0 : null);
   }
 
   function startPlayer(providerId: StreamProviderId, position: number | null, requestedAudio: AudioLanguageOptionId, rollback?: AudioLanguageOptionId) {
@@ -399,14 +412,23 @@ function WatchSession({
     setNotice('Saved position cleared.');
   }
 
-  function handlePlayerFailed() {
+  function handlePlayerFailed(mismatchedDuration?: number) {
     if (!selectedProvider || !launch) return;
+    if (mismatchedDuration !== undefined && sourceRuntimeMinutes) {
+      switchingAudio.current = false;
+      setRetryAt(latestPlayback.current?.currentTime ?? launch.position);
+      setLaunch(null);
+      setFailed(true);
+      setNotice(`Stopped Nexus because the source runs ${formatPlayerTime(mismatchedDuration)}. ` +
+        `The listed runtime is ${sourceRuntimeMinutes} min. This may be the wrong video. Try another player.`);
+      return;
+    }
     if (switchingAudio.current && launch.rollback !== undefined) {
       switchingAudio.current = false;
       setAudio(launch.rollback);
       setRetryAt(launch.position);
       setLaunch(null);
-      setNotice(audioOptionLabel(launch.audio) + ' audio request did not start. Your saved position is unchanged.');
+      setNotice('Nexus could not load this source. Play again to retry from your saved position.');
       return;
     }
 
@@ -426,7 +448,7 @@ function WatchSession({
   }
 
   function handleAudioSelect(option: AudioLanguageOptionId) {
-    if (option === audio || switchingAudio.current) return;
+    if (option === (launch?.audio ?? audioOverride)) return;
     const position = playbackPosition();
     saveAudioLanguage(option);
     setNotice('');
@@ -505,11 +527,11 @@ function WatchSession({
                       key={option.id}
                       type="button"
                       className="provider-option audio-option"
-                      aria-pressed={audio === option.id}
-                      disabled={launch?.rollback !== undefined}
+                      aria-pressed={option.id === 'auto' && (launch?.audio ?? audio) === 'auto'}
+                      aria-describedby="nexus-audio-help"
                       onClick={() => handleAudioSelect(option.id)}
                     >
-                      {option.code === null ? option.label : option.label + ' (request)'}
+                      {option.code === null ? option.label : option.label + ' (if available)'}
                     </button>
                   )) : (
                     <span className="player-status">
@@ -518,6 +540,13 @@ function WatchSession({
                     </span>
                   )}
                 </div>
+                {selectedProvider.id === 'nexus' && (
+                  <p id="nexus-audio-help" className="player-status" role="status">
+                    {launch && launch.audio !== 'auto'
+                      ? `${audioOptionLabel(launch.audio)} was requested. If it’s unavailable, Nexus may play another track. Check the active audio in Nexus.`
+                      : `${audio === 'auto' ? '' : `Preference for this playback: ${audioOptionLabel(audio)} if available. `}Nexus shows available tracks in its player after Play.`}
+                  </p>
+                )}
               </div>
 
               <div className="player-controls">
@@ -556,6 +585,8 @@ function WatchSession({
                   rules={blockedRules}
                   launch={launch}
                   title={detail.title + ' · ' + selectedProvider.label}
+                  expectedRuntimeMinutes={sourceRuntimeMinutes}
+                  onSourceReady={handleSourceReady}
                   onPlayback={handlePlayback}
                   onPause={() => saveProgress(latestPlayback.current, true)}
                   onFailed={handlePlayerFailed}
