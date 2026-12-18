@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import type { RecommendationItem, TitleDetail } from '@/types/nextmax';
 import {
   formatReleaseDate,
-  getReleaseLabel,
-  isUpcomingItem,
+  formatRuntimeLabel,
+  resolveTitleStatus,
 } from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { hasRealEpisodeMetadata } from '@/lib/metadataSanitize';
@@ -18,21 +18,13 @@ import { AvailabilityBadge } from './AvailabilityBadge';
 import { FavoriteIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
-import { cardRatingLabel, formatRatingLabel } from './ratingLabel';
+import { cardRatingLabel, formatRatingLabel, NOT_YET_RATED_LABEL } from './ratingLabel';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { TrailerButton } from './TrailerButton';
 
 interface TitleDetailClientProps {
   detail: TitleDetail;
-}
-
-function formatRuntime(minutes: number | null | undefined): string | null {
-  if (!minutes || minutes <= 0) return null;
-  const hrs = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (hrs === 0) return `${mins}m`;
-  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
 }
 
 function formatDateLabel(dateStr: string | undefined): string {
@@ -53,26 +45,29 @@ function resolveCastHeadshot(member: CastEntry): string | null {
 function RecommendationRail({ items }: { items: RecommendationItem[] }) {
   return (
     <div className="rec-rail">
-      {items.map((rec, index) => (
-        <Link
-          key={`${rec.type}-${rec.id}`}
-          href={titlePath(rec.type, rec.id, rec.title)}
-          className="rec-card"
-        >
-          <MediaImage
-            {...rankedPosterSources(rec.posterPath)}
-            sizes="118px"
-            loading={index < 6 ? 'eager' : 'lazy'}
-            alt={rec.title}
-            label={rec.title}
-            width={118}
-            height={177}
-          />
-          <span>{rec.title}</span>
-          <AvailabilityBadge item={rec} />
-          <small>{cardRatingLabel(rec)}</small>
-        </Link>
-      ))}
+      {items.map((rec, index) => {
+        const recRating = cardRatingLabel(rec);
+        return (
+          <Link
+            key={`${rec.type}-${rec.id}`}
+            href={titlePath(rec.type, rec.id, rec.title)}
+            className="rec-card"
+          >
+            <MediaImage
+              {...rankedPosterSources(rec.posterPath)}
+              sizes="118px"
+              loading={index < 6 ? 'eager' : 'lazy'}
+              alt={rec.title}
+              label={rec.title}
+              width={118}
+              height={177}
+            />
+            <span>{rec.title}</span>
+            <AvailabilityBadge item={rec} />
+            {recRating && <small>{recRating}</small>}
+          </Link>
+        );
+      })}
     </div>
   );
 }
@@ -108,14 +103,12 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
   const heroBg = detail.backdropPath || detail.posterPath;
   const detailPoster = rankedPosterSources(detail.posterPath);
-  const upcoming = isUpcomingItem(detail);
-  const inProduction = /^in production$/i.test(detail.status?.trim() ?? '');
-  const unreleased = upcoming || inProduction;
-  const runtimeLabel = unreleased ? null : formatRuntime(detail.runtime);
+  const { isUpcoming: unreleased, status: releaseStatus } = resolveTitleStatus(detail);
+  const upcoming = unreleased;
+  const runtimeLabel = formatRuntimeLabel(detail);
   const ratingLabel = unreleased ? null : formatRatingLabel(detail);
-  const hasOverview = Boolean(detail.overview || ratingLabel);
-  const rawReleaseStatus = inProduction ? 'In Production' : getReleaseLabel(detail);
-  const releaseStatus = detail.type === 'tv' && rawReleaseStatus === 'Released' ? '' : rawReleaseStatus;
+  const effectiveRatingLabel = unreleased ? null : (ratingLabel ?? NOT_YET_RATED_LABEL);
+  const hasOverview = Boolean(detail.overview || effectiveRatingLabel);
   const countryCode = countryForItem(detail);
   const primaryList = watchlists[0];
   const savedToPrimary = primaryList?.items.some((item) => item.id === detail.id && item.type === detail.type) ?? false;
@@ -129,7 +122,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
   const hasRealEpisodes =
     detail.type === 'tv' &&
-    !inProduction &&
+    !unreleased &&
     detail.seasons.some((s) => hasRealEpisodeMetadata(s.episodes));
   const episodeCount = hasRealEpisodes
     ? detail.seasons.reduce((sum, season) => sum + season.episodes.length, 0)
@@ -174,10 +167,10 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
     countryCode ? { term: 'Country', value: countryLabel(countryCode) } : null,
     releaseStatus ? { term: 'Status', value: releaseStatus } : null,
     releaseDate ? { term: 'Release date', value: releaseDate } : null,
-    runtimeLabel ? { term: 'Runtime', value: runtimeLabel } : null,
+    { term: 'Runtime', value: runtimeLabel },
     !unreleased && detail.certification ? { term: 'Age rating', value: detail.certification } : null,
     detail.genres.length > 0 ? { term: 'Genres', value: detail.genres.join(', ') } : null,
-    ratingLabel ? { term: 'Score', value: ratingLabel } : null,
+    effectiveRatingLabel ? { term: 'Score', value: effectiveRatingLabel } : null,
     detail.type === 'tv' && seasonCount > 0
       ? { term: 'Seasons', value: String(seasonCount) }
       : null,
@@ -236,13 +229,13 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               </h1>
 
               <div className="home-hero-meta">
-                {ratingLabel && <span>{ratingLabel}</span>}
+                {effectiveRatingLabel && <span>{effectiveRatingLabel}</span>}
                 <AvailabilityBadge item={detail} />
                 {!unreleased && detail.certification && (
                   <b className="home-hero-cert">{detail.certification}</b>
                 )}
                 {upcoming && releaseDate ? <span>{releaseDate}</span> : detail.year > 0 && <span>{detail.year}</span>}
-                {runtimeLabel && <span>{runtimeLabel}</span>}
+                <span>{runtimeLabel}</span>
                 <span>{mediaKindLabel}</span>
                 {detail.originalLanguage && (
                   <span>{languageLabel(detail.originalLanguage)}</span>
@@ -259,7 +252,7 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
 
             <div className="title-dialog-actions">
               {unreleased ? (
-                <span className="dialog-pill">{inProduction ? 'In Production' : 'Upcoming'}</span>
+                <span className="dialog-pill">{releaseStatus || 'Upcoming'}</span>
               ) : (
                 <Link href={watchHref} className="hero-play">
                   <PlayArrowIcon size={20} />
@@ -415,9 +408,9 @@ export function TitleDetailClient({ detail }: TitleDetailClientProps) {
               <section id="overview" className="title-detail-section">
                 <h2>Overview</h2>
                 {detail.overview && <p className="detail-overview">{detail.overview}</p>}
-                {ratingLabel && (
+                {effectiveRatingLabel && (
                   <div className="rating-box">
-                    <strong>{ratingLabel}</strong>
+                    <strong>{effectiveRatingLabel}</strong>
                     <small>Catalogue rating</small>
                   </div>
                 )}

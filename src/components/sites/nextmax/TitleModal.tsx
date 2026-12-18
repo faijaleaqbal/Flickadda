@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import {
   formatReleaseDate,
-  getReleaseLabel,
-  isUpcomingItem,
+  formatRuntimeLabel,
+  resolveTitleStatus,
 } from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { titlePath, watchPath } from '@/lib/slug';
@@ -14,7 +14,7 @@ import { TitleCardLink } from './TitleCardLink';
 import { CloseIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
 import { useProfile } from './ProfileProvider';
-import { formatRatingLabel } from './ratingLabel';
+import { formatRatingLabel, NOT_YET_RATED_LABEL } from './ratingLabel';
 import { TrailerButton } from './TrailerButton';
 
 export interface TitleModalTarget {
@@ -29,14 +29,6 @@ interface TitleModalProps {
 }
 
 type ModalTab = 'overview' | 'cast' | 'more' | 'details';
-
-function formatRuntime(minutes: number | null | undefined): string | null {
-  if (!minutes || minutes <= 0) return null;
-  const hrs = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (hrs === 0) return `${mins}m`;
-  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
-}
 
 function formatDateLabel(dateStr: string | undefined): string {
   if (!dateStr) return '';
@@ -165,9 +157,7 @@ function TitleModalDialog({
     recommendations: detail?.recommendations ?? [],
   };
 
-  const upcoming = isUpcomingItem(current);
-  const inProduction = /^in production$/i.test(current.status?.trim() ?? '');
-  const unreleased = upcoming || inProduction;
+  const { isUpcoming: unreleased, status: releaseStatus, badgeLabel } = resolveTitleStatus(current);
   const checkingAvailability =
     !detail &&
     !fetchDone &&
@@ -175,16 +165,16 @@ function TitleModalDialog({
     !current.releaseDate &&
     !current.status &&
     (current.year === 0 || current.year >= new Date().getFullYear());
-  const runtimeLabel = unreleased ? null : formatRuntime(current.runtime);
+  const runtimeLabel = formatRuntimeLabel(current);
   const certification = unreleased ? '' : current.certification;
   const ratingLabel = unreleased ? null : formatRatingLabel(current);
-  const releaseStatus = inProduction ? 'In Production' : getReleaseLabel(current);
+  const effectiveRatingLabel = unreleased ? null : (ratingLabel ?? NOT_YET_RATED_LABEL);
   const releaseDate = formatDateLabel(current.releaseDate);
   const tabs: Array<{ id: ModalTab; label: string }> = [];
-  if (current.overview || ratingLabel || releaseDate || releaseStatus) tabs.push({ id: 'overview', label: 'Overview' });
+  if (current.overview || effectiveRatingLabel || releaseDate || releaseStatus) tabs.push({ id: 'overview', label: 'Overview' });
   if (current.cast.length > 0) tabs.push({ id: 'cast', label: 'Cast' });
   if (current.recommendations.length > 0) tabs.push({ id: 'more', label: 'More like this' });
-  if (releaseStatus || releaseDate || runtimeLabel || certification || current.genres.length > 0 || ratingLabel) {
+  if (releaseStatus || releaseDate || runtimeLabel || certification || current.genres.length > 0 || effectiveRatingLabel) {
     tabs.push({ id: 'details', label: 'Details' });
   }
   const visibleTab = tabs.some(({ id }) => id === activeTab) ? activeTab : tabs[0]?.id;
@@ -271,13 +261,13 @@ function TitleModalDialog({
             </h1>
 
             <div className="title-dialog-meta">
-              {ratingLabel && <span>{ratingLabel}</span>}
-              {unreleased && <span>{inProduction ? 'In Production' : 'Upcoming'}</span>}
+              {effectiveRatingLabel && <span>{effectiveRatingLabel}</span>}
+              {badgeLabel && <span>{badgeLabel}</span>}
               {certification && (
                 <span className="home-hero-cert">{certification}</span>
               )}
               {current.year > 0 && <span>{current.year}</span>}
-              {runtimeLabel && <span>{runtimeLabel}</span>}
+              <span>{runtimeLabel}</span>
               {current.genres.map((genre) => (
                 <span key={genre}>{genre}</span>
               ))}
@@ -291,7 +281,7 @@ function TitleModalDialog({
 
             <div className="title-dialog-actions">
               {unreleased ? (
-                <span className="dialog-pill">{inProduction ? 'In Production' : 'Upcoming'}</span>
+                <span className="dialog-pill">{releaseStatus || 'Upcoming'}</span>
               ) : checkingAvailability ? (
                 <span className="dialog-pill" role="status">Checking availability…</span>
               ) : (
@@ -444,9 +434,9 @@ function TitleModalDialog({
                 </p>
               )}
 
-              {ratingLabel && (
+              {effectiveRatingLabel && (
                 <div className="rating-box">
-                  <strong>{ratingLabel}</strong>
+                  <strong>{effectiveRatingLabel}</strong>
                   <small>Catalogue rating</small>
                 </div>
               )}
@@ -557,12 +547,10 @@ function TitleModalDialog({
                     <dd>{formatDateLabel(current.releaseDate)}</dd>
                   </div>
                 )}
-                {runtimeLabel && (
-                  <div>
-                    <dt>Runtime</dt>
-                    <dd>{runtimeLabel}</dd>
-                  </div>
-                )}
+                <div>
+                  <dt>Runtime</dt>
+                  <dd>{runtimeLabel}</dd>
+                </div>
                 {certification && (
                   <div>
                     <dt>Age Rating</dt>
@@ -575,10 +563,10 @@ function TitleModalDialog({
                     <dd>{current.genres.join(', ')}</dd>
                   </div>
                 )}
-                {ratingLabel && (
+                {effectiveRatingLabel && (
                   <div>
                     <dt>Score</dt>
-                    <dd>{ratingLabel}</dd>
+                    <dd>{effectiveRatingLabel}</dd>
                   </div>
                 )}
               </dl>

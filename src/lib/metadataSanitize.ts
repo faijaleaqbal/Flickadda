@@ -135,16 +135,24 @@ export function isCleanEnglishOverview(text: string | null | undefined): boolean
 
 /**
  * Normalizes TV / Movie status values so TV shows never display
- * "Catalogue listing" or "Released".
+ * "Catalogue listing" or "Released", and validates against release dates when provided.
  */
 export function normalizeMediaStatus(
   rawStatus: string | undefined,
   type: MediaType,
-  isUpcoming: boolean
+  isUpcoming: boolean,
+  releaseDate?: string,
+  today?: string
 ): string {
   const s = (rawStatus ?? '').trim();
-  if (isUpcoming) {
-    if (/^(in production|post production|planned|rumored|upcoming)$/i.test(s)) {
+  const date = (releaseDate ?? '').slice(0, 10);
+  const hasIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const resolvedToday = today ?? new Date().toISOString().slice(0, 10);
+  const effectiveUpcoming = hasIsoDate ? date > resolvedToday : isUpcoming;
+
+  if (effectiveUpcoming) {
+    if (/^(canceled|cancelled)$/i.test(s)) return 'Canceled';
+    if (/^(in production|post production|planned|rumored|upcoming|tba|announced)$/i.test(s)) {
       return type === 'tv' ? 'In Production' : 'Upcoming';
     }
     return type === 'tv' ? 'In Production' : 'Upcoming';
@@ -153,9 +161,19 @@ export function normalizeMediaStatus(
   if (type === 'tv') {
     if (/^(returning series|returning|continuing|running)$/i.test(s)) return 'Returning';
     if (/^ended$/i.test(s)) return 'Ended';
-    if (/^(in production|post production|planned|upcoming)$/i.test(s)) return 'In Production';
+    if (/^(in production|post production|planned|rumored|upcoming|tba|announced)$/i.test(s)) {
+      return hasIsoDate ? '' : 'In Production';
+    }
     if (/^canceled|cancelled$/i.test(s)) return 'Canceled';
     if (/^released$/i.test(s)) return '';
+  } else {
+    if (/^(returning series|returning|continuing|running|ended|released)$/i.test(s)) {
+      return 'Released';
+    }
+    if (/^(in production|post production|planned|rumored|upcoming|tba|announced)$/i.test(s)) {
+      return hasIsoDate ? 'Released' : s;
+    }
+    if (/^canceled|cancelled$/i.test(s)) return 'Canceled';
   }
   return s;
 }
