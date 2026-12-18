@@ -71,10 +71,78 @@ interface Launch {
 const SAVE_INTERVAL_SECONDS = 12;
 const FIRST_FRAME_TIMEOUT_MS = 15_000;
 const MIN_AUTO_RECORD_SECONDS = 5;
+const PRIVACY_THIRD_PARTY_EMBEDS_PATH = '/privacy#third-party-embeds';
 const SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
 // Filix withdraws playback when its own click handler cannot open a tab. Keep its
 // popups sandboxed and keep top-level navigation blocked for every provider.
 const FILIX_SANDBOX = `${SANDBOX} allow-popups`;
+
+export function WatchProviderDisclosure({ provider }: { provider: ProviderConfig }) {
+  const isExternalTab = provider.id === 'vidsrc';
+  return (
+    <div
+      id="watch-provider-disclosure"
+      className="player-notice self-center w-full"
+      role="region"
+      aria-label="Third-party player disclosure"
+    >
+      <p className="m-0">
+        {isExternalTab ? (
+          <>
+            Opening <strong>{provider.label}</strong> ({provider.host}) launches a third-party
+            player outside MovieDekho.{' '}
+          </>
+        ) : (
+          <>
+            Clicking Play loads third-party player <strong>{provider.label}</strong> (
+            {provider.host}).{' '}
+          </>
+        )}
+        {provider.label} operates independently from MovieDekho and may set cookies or show
+        advertisements.{' '}
+        <Link
+          href={PRIVACY_THIRD_PARTY_EMBEDS_PATH}
+          className="underline underline-offset-4 text-[var(--ink)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        >
+          Read our Privacy Policy on third-party embeds
+        </Link>
+        .
+      </p>
+    </div>
+  );
+}
+
+export function WatchPrePlayFacade({
+  provider,
+  failed = false,
+  resumeSeconds = 0,
+  onPlay,
+}: {
+  provider: ProviderConfig;
+  failed?: boolean;
+  resumeSeconds?: number;
+  onPlay: () => void;
+}) {
+  return (
+    <div className="player-frame">
+      <button
+        type="button"
+        className="player-play-overlay"
+        onClick={onPlay}
+        aria-describedby="watch-provider-disclosure"
+      >
+        <span className="flex flex-col items-center gap-2">
+          <span className="player-play-badge">
+            {failed ? 'Try again' : resumeSeconds > 0 ? 'Resume at ' + formatPlayerTime(resumeSeconds) : 'Play'}
+          </span>
+          <span className="text-xs text-[#e2e5f0] bg-[#0b0d14]/85 px-3 py-1 rounded-full border border-white/20">
+            External player: {provider.label} ({provider.host})
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
 
 function PlaybackStage({
   provider,
@@ -259,7 +327,7 @@ export function WatchPlayerClient({
   );
 }
 
-function WatchSession({
+export function WatchSession({
   detail,
   available,
   season,
@@ -310,7 +378,9 @@ function WatchSession({
   // 'Auto' on both server and client. A saved preference never overrides a
   // Hindi original's own track.
   useEffect(() => {
-    setAudio(resolveInitialAudioPreference(detail.originalLanguage, getSavedAudioLanguage()));
+    queueMicrotask(() => {
+      setAudio(resolveInitialAudioPreference(detail.originalLanguage, getSavedAudioLanguage()));
+    });
   }, [detail.originalLanguage]);
 
   useEffect(() => {
@@ -561,13 +631,16 @@ function WatchSession({
                   onFailed={handlePlayerFailed}
                 />
               ) : (
-                <div className="player-frame">
-                  <button type="button" className="player-play-overlay" onClick={handleStartPlayback}>
-                    <span className="player-play-badge">
-                      {failed ? 'Try again' : (retryAt ?? resumeAt) > 0 ? 'Resume at ' + formatPlayerTime(retryAt ?? resumeAt) : 'Play'}
-                    </span>
-                  </button>
-                </div>
+                <WatchPrePlayFacade
+                  provider={selectedProvider}
+                  failed={failed}
+                  resumeSeconds={retryAt ?? resumeAt}
+                  onPlay={handleStartPlayback}
+                />
+              )}
+
+              {(!launch || failed || selectedProvider.id === 'vidsrc') && (
+                <WatchProviderDisclosure provider={selectedProvider} />
               )}
             </>
           )}

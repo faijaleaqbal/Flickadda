@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import type { MediaItem } from '@/types/nextmax';
 import { FavoriteIcon, InfoIcon, PlayArrowIcon } from './icons';
 import { isSafeImageUrl, MediaImage } from './MediaImage';
@@ -66,53 +66,50 @@ function HeroTitle({
   const logoReady = showLogoImg && logoStatus === 'ready';
 
   /*
-   * Keep the text H1 visible immediately on first paint (and as fallback if
+   * Keep the text title visible immediately on first paint (and as fallback if
    * the logo fails or images are blocked). Once the transparent logo loads,
-   * swap visually to the logo while retaining the H1 text for assistive tech.
+   * swap visually to the logo while retaining the title text inside the link
+   * so keyboard focus lands on the visible logo rather than a 1px hidden node.
    */
-  const titleInner = (
-    <>
-      {showLogoImg && safeLogoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          ref={imgRef}
-          src={safeLogoUrl}
-          alt=""
-          aria-hidden="true"
-          width={logoDimensions?.width}
-          height={logoDimensions?.height}
-          style={logoDimensions && !logoReady ? {
-            width: logoDimensions.width,
-            aspectRatio: `${logoDimensions.width} / ${logoDimensions.height}`,
-          } : undefined}
-          className={`home-hero-logo${logoReady ? '' : ' home-hero-logo-loading'}`}
-          loading={eager ? 'eager' : 'lazy'}
-          fetchPriority={eager ? 'auto' : 'low'}
-          decoding="async"
-          onLoad={(event) =>
-            setLogoStatus(event.currentTarget.naturalWidth > 0 ? 'ready' : 'error')
-          }
-          onError={() => setLogoStatus('error')}
-        />
-      )}
+  return (
+    <p
+      className="home-hero-title"
+      data-has-logo={logoReady ? 'true' : 'false'}
+      data-logo-slot={showLogoImg ? 'true' : undefined}
+      aria-hidden={isActive ? undefined : true}
+    >
       <Link
         href={detailHref}
-        className={`home-hero-title-text${logoReady ? ' visually-hidden' : ''}`}
+        className="home-hero-title-link"
         tabIndex={isActive ? 0 : -1}
       >
-        {title}
+        {showLogoImg && safeLogoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            ref={imgRef}
+            src={safeLogoUrl}
+            alt=""
+            aria-hidden="true"
+            width={logoDimensions?.width}
+            height={logoDimensions?.height}
+            style={logoDimensions && !logoReady ? {
+              width: logoDimensions.width,
+              aspectRatio: `${logoDimensions.width} / ${logoDimensions.height}`,
+            } : undefined}
+            className={`home-hero-logo${logoReady ? '' : ' home-hero-logo-loading'}`}
+            loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'auto' : 'low'}
+            decoding="async"
+            onLoad={(event) =>
+              setLogoStatus(event.currentTarget.naturalWidth > 0 ? 'ready' : 'error')
+            }
+            onError={() => setLogoStatus('error')}
+          />
+        )}
+        <span className={`home-hero-title-text${logoReady ? ' visually-hidden' : ''}`}>
+          {title}
+        </span>
       </Link>
-    </>
-  );
-
-  // Exactly one H1 per page: only the active slide owns it.
-  return isActive ? (
-    <h1 className="home-hero-title" data-has-logo={logoReady ? 'true' : 'false'}>
-      {titleInner}
-    </h1>
-  ) : (
-    <p className="home-hero-title" aria-hidden="true">
-      {titleInner}
     </p>
   );
 }
@@ -175,6 +172,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
       className="home-hero"
       aria-roledescription="carousel"
       aria-label="Featured titles"
+      style={{ '--hero-ambient': currentSlide?.item.ambientColor || '#7c3aed' } as CSSProperties}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -207,6 +205,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 className="hero-slide"
                 aria-hidden={isHidden}
                 data-active={isHidden ? 'false' : 'true'}
+                style={{ '--slide-ambient': item.ambientColor || '#7c3aed' } as CSSProperties}
               >
                 {loadArtwork && <MediaImage
                   src={item.backdropPath || item.posterPath}
@@ -233,7 +232,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       srcSet={poster.srcSet}
                       mobileSrc={poster.mobileSrc}
                       sizes="(max-width: 640px) 185px, 210px"
-                      alt={item.title}
+                      alt={item.title ? `${item.title} poster` : 'Featured title poster'}
                       label={item.title}
                       width={320}
                       height={480}

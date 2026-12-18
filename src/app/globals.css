@@ -7,7 +7,7 @@
   --surface-3: #181c2c;
   --ink: #f7f7fb;
   --ink-soft: #b2b7c9;
-  --ink-faint: #949bb2;
+  --ink-faint: #a7adc2;
   --accent: #7c3aed;
   --accent-soft: #a78bfa;
   --ambient-poster-color: #7c3aed;
@@ -91,7 +91,7 @@ svg {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-soft);
   outline-offset: 2px;
 }
 
@@ -1006,7 +1006,13 @@ main {
   height: clamp(460px, 70svh, 660px);
   width: 100%;
   overflow: hidden;
-  background: var(--ground);
+  background:
+    radial-gradient(
+      ellipse 88% 72% at 68% 24%,
+      color-mix(in srgb, var(--hero-ambient, #7c3aed) 30%, transparent),
+      transparent 74%
+    ),
+    linear-gradient(160deg, #121524 0%, var(--ground) 100%);
 }
 
 .home-hero::after {
@@ -1049,6 +1055,13 @@ main {
   justify-content: center;
   padding: 86px var(--gutter) 112px;
   overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse 86% 68% at 68% 24%,
+      color-mix(in srgb, var(--slide-ambient, #7c3aed) 32%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(160deg, #121524 0%, var(--ground) 100%);
 }
 
 .hero-slide::after {
@@ -1126,6 +1139,7 @@ main {
   flex-direction: column;
   align-items: flex-start;
   gap: 16px;
+  text-shadow: 0 1px 8px rgba(6, 7, 12, 0.82);
 }
 
 .home-hero-eyebrow {
@@ -1133,11 +1147,11 @@ main {
   align-items: center;
   gap: 12px;
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--accent-soft);
+  color: #c4b5fd;
 }
 
 .home-hero-eyebrow::before {
@@ -1184,13 +1198,27 @@ main {
   color: #fff;
 }
 
+.home-hero-title[data-logo-slot="true"] {
+  min-height: clamp(76px, 14vh, 136px);
+  display: flex;
+  align-items: center;
+}
+
+.home-hero-title-link {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  color: inherit;
+  border-radius: 8px;
+}
+
 .home-hero-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .home-hero-cert {
@@ -1198,7 +1226,8 @@ main {
   align-items: center;
   padding: 2px 9px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(6, 7, 12, 0.68);
   font-size: 12px;
   font-weight: 700;
   color: #fff;
@@ -1208,7 +1237,7 @@ main {
   margin: 0;
   font-size: 17px;
   line-height: 1.55;
-  color: var(--ink-soft);
+  color: rgba(247, 247, 251, 0.9);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -1308,13 +1337,26 @@ main {
 
 .hero-dot[aria-selected="true"] {
   width: 18px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.hero-dot:focus-visible,
+.hero-play:focus-visible,
+.hero-more-info:focus-visible,
+.home-hero-poster:focus-visible,
+.home-hero-title-link:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 3px;
 }
 
 .hero-counter {
   font-size: 12px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(6, 7, 12, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 3px 10px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1445,6 +1487,24 @@ main {
 .rail-arrow:hover {
   background: rgba(24, 28, 44, 0.96);
   border-color: rgba(255, 255, 255, 0.4);
+}
+
+.rail-arrow:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
+.watch-poster:focus-visible,
+.watch-name-link:focus-visible,
+.watch-shelf-more:focus-visible,
+.poster:focus-visible,
+.poster-mylist-btn:focus-visible,
+.home-discovery-link:focus-visible,
+.sort-pill:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
 }
 
 .rail-arrow-prev {
@@ -1714,11 +1774,11 @@ main {
   grid-column: 1 / -1;
   text-align: right;
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: #cdd2e2;
 }
 
 /* =========================================================
@@ -2215,11 +2275,11 @@ main {
 .eyebrow {
   margin: 0 0 10px;
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--accent-soft);
+  color: #c4b5fd;
 }
 
 .page-head h1 {
@@ -2259,11 +2319,11 @@ main {
   border: 1px solid var(--line-strong);
   background: rgba(255, 255, 255, 0.04);
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: #cdd2e2;
 }
 
 .sort-pill:hover {
@@ -2286,11 +2346,11 @@ main {
   flex-wrap: wrap;
   gap: 18px;
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: #c4c9da;
 }
 
 .grid {
@@ -2340,13 +2400,13 @@ main {
   left: 8px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(6, 7, 12, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(6, 7, 12, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   backdrop-filter: blur(8px);
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #fff;
 }
@@ -3403,6 +3463,12 @@ main {
   z-index: 1;
 }
 
+.media-frame > picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .media-fallback {
   display: flex;
   flex-direction: column;
@@ -3452,7 +3518,7 @@ main {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(247, 247, 251, 0.88);
 }
 
 .cast-card .media-fallback {
@@ -3476,18 +3542,18 @@ main {
   border: 1px solid rgba(255, 255, 255, 0.34);
   background: rgba(255, 255, 255, 0.08);
   font-family: var(--font-display), "Syne", sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #fff;
   white-space: nowrap;
 }
 
 .availability-badge-upcoming {
-  border-color: rgba(167, 139, 250, 0.7);
-  background: rgba(124, 58, 237, 0.35);
-  color: #ede9fe;
+  border-color: rgba(196, 181, 253, 0.78);
+  background: rgba(91, 33, 182, 0.55);
+  color: #f5f3ff;
 }
 
 .availability-badge-card {
@@ -3495,7 +3561,14 @@ main {
   top: 8px;
   right: 8px;
   z-index: 2;
+  background: rgba(6, 7, 12, 0.88);
   backdrop-filter: blur(8px);
+}
+
+.availability-badge-upcoming.availability-badge-card {
+  background: rgba(76, 29, 149, 0.94);
+  border-color: rgba(196, 181, 253, 0.82);
+  color: #f5f3ff;
 }
 
 .poster-media .availability-badge-card {
@@ -3928,10 +4001,10 @@ main {
     gap: 3px;
     padding: 6px 2px;
     border-radius: 10px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.02em;
-    color: var(--ink-soft);
+    color: #cdd2e2;
     min-height: 48px;
     justify-content: center;
   }

@@ -1,6 +1,17 @@
-import { CategoryPage, categoryMetadata, type CategoryProps } from '@/components/sites/nextmax/CategoryPage';
+import type { Metadata } from 'next';
+import { CategoryPage, type CategoryProps } from '@/components/sites/nextmax/CategoryPage';
+import { EMPTY_RANKED_FILTERS, libraryIndex, paginateRankedIndex } from '@/lib/rankedIndexes.server';
+import { catalogueListingMetadata } from '@/lib/seo';
 
-export const generateMetadata = (props: CategoryProps) => categoryMetadata('shows', props);
+export async function generateMetadata({ searchParams }: CategoryProps): Promise<Metadata> {
+  const query = await searchParams;
+  const rawPage = Array.isArray(query.page) ? query.page[0] : query.page;
+  let clampedPage: number | undefined;
+  if (rawPage && /^[1-9]\d{0,4}$/.test(rawPage) && !query.sort) {
+    clampedPage = paginateRankedIndex(libraryIndex('tv'), EMPTY_RANKED_FILTERS, Number(rawPage), 20).page;
+  }
+  return catalogueListingMetadata('shows', query, { clampedPage });
+}
 
 function withDefaultLibrarySort(props: CategoryProps): CategoryProps {
   return {

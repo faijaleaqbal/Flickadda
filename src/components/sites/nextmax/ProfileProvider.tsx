@@ -9,7 +9,18 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { currentAccount, subscribeAccount } from '@/lib/accountClient';
+import {
+  currentAccount,
+  deleteAccount as deleteAccountClient,
+  deleteAccountProfile as deleteAccountProfileClient,
+  exportAccountData as exportAccountDataClient,
+  isGuestAccount as isGuestAccountClient,
+  subscribeAccount,
+  type AccountExportBundle,
+  type AccountMutationResult,
+  type DeleteAccountResponse,
+  type DeleteProfileResponse,
+} from '@/lib/accountClient';
 import {
   DEFAULT_PROFILE,
   GUEST_PROFILE,
@@ -21,6 +32,7 @@ import {
   createWatchlist,
   deleteWatchlist,
   getActiveProfile,
+  getActiveProfileId,
   getAllWatchProgress,
   getCookie,
   getStoredLocale,
@@ -30,6 +42,7 @@ import {
   getLikedKeys,
   isItemInWatchlist,
   isTitleLiked,
+  markProfileSession,
   removeWatchProgress,
   saveStoredProfiles,
   saveWatchProgress,
@@ -81,7 +94,7 @@ let cachedClientSnapshot: StoreSnapshot | null = null;
 const storeListeners = new Set<() => void>();
 let unsubscribeAccountListener: (() => void) | null = null;
 
-import { isGuestAccount as isGuestAccountClient } from '@/lib/accountClient';
+// Auth state helper imported above with accountClient mutations.
 
 export type AuthState = 'signed-out' | 'guest' | 'signed-in';
 
@@ -160,6 +173,9 @@ interface ProfileContextValue {
     avatarStyle?: string;
     avatarSeed?: string;
   }) => UserProfile;
+  deleteProfile: (profileId: string) => Promise<AccountMutationResult<DeleteProfileResponse>>;
+  deleteAccount: (confirmation: string) => Promise<AccountMutationResult<DeleteAccountResponse>>;
+  exportAccountData: () => Promise<AccountMutationResult<AccountExportBundle>>;
   setLocale: (locale: string) => void;
   continueSession: (profileId?: string) => void;
   isLiked: (id: number, type: MediaType) => boolean;
@@ -302,6 +318,65 @@ export function ProfileProvider({
     [authState, snapshot.locale]
   );
 
+  const deleteProfile = useCallback(
+    async (profileId: string): Promise<AccountMutationResult<DeleteProfileResponse>> => {
+      if (authState !== 'signed-in') {
+        return {
+          ok: false,
+          status: 403,
+          code: 'FORBIDDEN',
+          error: 'Sign in with a MovieDekho account to delete profiles.',
+        };
+      }
+      const result = await deleteAccountProfileClient(profileId);
+      if (result.ok) {
+        if (getActiveProfileId() === profileId) {
+          const fallback =
+            result.data.profiles.find((p) => p.id === DEFAULT_PROFILE.id) ??
+            result.data.profiles[0] ??
+            DEFAULT_PROFILE;
+          setActiveProfileId(fallback.id);
+          syncProfileCookies(fallback);
+        }
+        emitStoreChange();
+      }
+      return result;
+    },
+    [authState]
+  );
+
+  const deleteAccount = useCallback(
+    async (confirmation: string): Promise<AccountMutationResult<DeleteAccountResponse>> => {
+      if (authState !== 'signed-in') {
+        return {
+          ok: false,
+          status: 403,
+          code: 'FORBIDDEN',
+          error: 'Guest sessions do not have a permanent account to delete.',
+        };
+      }
+      const result = await deleteAccountClient(confirmation);
+      if (result.ok) {
+        markProfileSession(false);
+        emitStoreChange();
+      }
+      return result;
+    },
+    [authState]
+  );
+
+  const exportAccountData = useCallback(async (): Promise<AccountMutationResult<AccountExportBundle>> => {
+    if (authState === 'signed-out') {
+      return {
+        ok: false,
+        status: 401,
+        code: 'UNAUTHORIZED',
+        error: 'Sign in or open a guest session to export your data.',
+      };
+    }
+    return exportAccountDataClient();
+  }, [authState]);
+
   const setLocale = useCallback((nextLocale: string) => {
     if (authState !== 'signed-in') return;
     setStoredLocale(nextLocale);
@@ -443,6 +518,9 @@ export function ProfileProvider({
       selectProfile,
       updateProfileAvatar,
       addProfile,
+      deleteProfile,
+      deleteAccount,
+      exportAccountData,
       setLocale,
       continueSession,
       isLiked,
@@ -468,6 +546,9 @@ export function ProfileProvider({
       selectProfile,
       updateProfileAvatar,
       addProfile,
+      deleteProfile,
+      deleteAccount,
+      exportAccountData,
       setLocale,
       continueSession,
       isLiked,

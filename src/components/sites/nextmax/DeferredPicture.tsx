@@ -30,6 +30,7 @@ export function DeferredPicture({
   sizes,
 }: DeferredPictureProps) {
   const [failed, setFailed] = useState(false);
+  const resolvedAlt = alt.trim() || 'Title poster';
 
   // Hydration may attach after the browser has already reported a broken image.
   const checkFailure = useCallback((img: HTMLImageElement | null) => {
@@ -41,7 +42,7 @@ export function DeferredPicture({
       <span
         className="media-fallback media-fallback-poster"
         role="img"
-        aria-label={alt}
+        aria-label={resolvedAlt}
         data-fallback="true"
       >
         <svg
@@ -59,6 +60,11 @@ export function DeferredPicture({
           <rect x="3" y="3" width="18" height="18" rx="2" />
           <path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4" />
         </svg>
+        {resolvedAlt !== 'Title poster' && (
+          <span className="media-fallback-label" aria-hidden="true">
+            {resolvedAlt}
+          </span>
+        )}
       </span>
     );
   }
@@ -68,7 +74,7 @@ export function DeferredPicture({
     <img
       ref={checkFailure}
       src={src}
-      alt={alt}
+      alt={resolvedAlt}
       width={width}
       height={height}
       srcSet={srcSet}

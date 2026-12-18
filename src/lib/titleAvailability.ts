@@ -1,7 +1,9 @@
-import type { MediaItem } from '../types/nextmax';
+import type { MediaItem, MediaType } from '../types/nextmax';
 
 export const UPCOMING_STATUS_PATTERN =
-  /^(planned|in production|post production|rumored|upcoming|tba)$/i;
+  /^(planned|in production|post production|rumored|upcoming|tba|announced)$/i;
+
+export const RUNTIME_TBA_LABEL = 'Runtime TBA';
 
 /** Kept for callers that want to explain a low-vote score; display no longer hides it. */
 export const MIN_DISPLAY_VOTES = 10;
@@ -10,16 +12,102 @@ function todayString(today?: string): string {
   return today ?? new Date().toISOString().slice(0, 10);
 }
 
+function parseValidIsoDate(raw: string | undefined): string {
+  const date = raw?.slice(0, 10) ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    return '';
+  }
+  return date;
+}
+
+function normalizeRatingValue(rating: number | null | undefined): number | null {
+  if (rating === null || rating === undefined || !Number.isFinite(rating)) return null;
+  if (rating <= 0 || rating > 10 || Number(rating.toFixed(1)) <= 0) return null;
+  return rating;
+}
+
+function normalizeRuntimeValue(runtime: number | null | undefined): number | null {
+  if (runtime === null || runtime === undefined || !Number.isFinite(runtime) || runtime <= 0) {
+    return null;
+  }
+  return Math.round(runtime);
+}
+
+export interface CanonicalTitleStatus {
+  isUpcoming: boolean;
+  /** Single source of truth for detail/modal/API status strings. */
+  status: string;
+  /** Availability chip label for posters/hero (empty for plain Released/Ended/Returning). */
+  badgeLabel: string;
+}
+
+/**
+ * Single source of truth for title status and availability.
+ * Reconciles raw TMDB/catalogue status against releaseDate so future dates
+ * are never "Released" and past/today dates never stay "Post Production" or "Upcoming".
+ */
+export function resolveTitleStatus(
+  item: Pick<MediaItem, 'releaseDate' | 'status'> & { type?: MediaType },
+  today?: string
+): CanonicalTitleStatus {
+  const raw = (item.status ?? '').trim();
+  const isoDate = parseValidIsoDate(item.releaseDate);
+  const resolvedToday = todayString(today);
+
+  if (/^(canceled|cancelled)$/i.test(raw)) {
+    return { isUpcoming: false, status: 'Canceled', badgeLabel: '' };
+  }
+
+  const upcoming = isoDate ? isoDate > resolvedToday : UPCOMING_STATUS_PATTERN.test(raw);
+
+  if (upcoming) {
+    let status = 'Upcoming';
+    if (/^in production$/i.test(raw)) status = 'In Production';
+    else if (/^post production$/i.test(raw)) status = 'Post Production';
+    else if (/^planned$/i.test(raw)) status = 'Planned';
+    else if (/^rumored$/i.test(raw)) status = 'Rumored';
+    return { isUpcoming: true, status, badgeLabel: status };
+  }
+
+  if (!raw || /^catalogue listing$/i.test(raw)) {
+    return { isUpcoming: false, status: '', badgeLabel: '' };
+  }
+
+  if (UPCOMING_STATUS_PATTERN.test(raw)) {
+    const status = item.type === 'tv' ? '' : 'Released';
+    return { isUpcoming: false, status, badgeLabel: '' };
+  }
+
+  if (/^(returning series|returning|continuing|running)$/i.test(raw)) {
+    const status = item.type === 'movie' ? 'Released' : 'Returning';
+    return { isUpcoming: false, status, badgeLabel: '' };
+  }
+
+  if (/^ended$/i.test(raw)) {
+    const status = item.type === 'movie' ? 'Released' : 'Ended';
+    return { isUpcoming: false, status, badgeLabel: '' };
+  }
+
+  if (/^on hiatus$/i.test(raw)) {
+    return { isUpcoming: false, status: 'On Hiatus', badgeLabel: 'On Hiatus' };
+  }
+
+  if (/^released$/i.test(raw)) {
+    const status = item.type === 'tv' ? '' : 'Released';
+    return { isUpcoming: false, status, badgeLabel: '' };
+  }
+
+  return { isUpcoming: false, status: raw, badgeLabel: '' };
+}
+
 /** A single release/status rule used by cards, detail pages and rankings. */
 export function isUpcomingItem(
-  item: Pick<MediaItem, 'releaseDate' | 'status'>,
+  item: Pick<MediaItem, 'releaseDate' | 'status'> & { type?: MediaType },
   today?: string
 ): boolean {
-  const date = item.releaseDate?.slice(0, 10) ?? '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return date > todayString(today);
-  }
-  return UPCOMING_STATUS_PATTERN.test(item.status ?? '');
+  return resolveTitleStatus(item, today).isUpcoming;
 }
 
 /** Compatibility helper kept for existing callers. */
@@ -30,64 +118,104 @@ export function isUpcomingMovie(
   return item.type === 'movie' && isUpcomingItem(item, today);
 }
 
-/** Released titles keep their real score; upcoming titles never show one. */
+/** Released titles keep their real score; upcoming or 0.0/unrated titles return null. */
 export function getDisplayRating(
-  item: Pick<MediaItem, 'rating' | 'releaseDate' | 'status'>,
+  item: Pick<MediaItem, 'rating' | 'releaseDate' | 'status'> & { type?: MediaType },
   today?: string
 ): number | null {
   if (isUpcomingItem(item, today)) return null;
-  if (item.rating === null || !Number.isFinite(item.rating) || item.rating <= 0) return null;
-  return item.rating;
+  return normalizeRatingValue(item.rating);
 }
 
 /** Released titles keep their certification; upcoming titles omit it everywhere. */
 export function getDisplayCertification(
-  item: Pick<MediaItem, 'certification' | 'releaseDate' | 'status'>,
+  item: Pick<MediaItem, 'certification' | 'releaseDate' | 'status'> & { type?: MediaType },
   today?: string
 ): string {
   return isUpcomingItem(item, today) ? '' : item.certification;
 }
 
-/** Released titles keep their runtime; upcoming titles omit it everywhere. */
+/** Released titles keep their runtime; upcoming or missing/non-positive runtimes return null. */
 export function getDisplayRuntime(
-  item: Pick<MediaItem, 'runtime' | 'releaseDate' | 'status'>,
+  item: Pick<MediaItem, 'runtime' | 'releaseDate' | 'status'> & { type?: MediaType },
   today?: string
 ): number | null {
-  return isUpcomingItem(item, today) ? null : item.runtime;
+  return isUpcomingItem(item, today) ? null : normalizeRuntimeValue(item.runtime);
 }
 
-/** Strips rating, voteCount, certification, and runtime from upcoming/unreleased titles so hero, rails, cards, search, and detail agree. */
+/** Formats runtime minutes or returns "Runtime TBA" when unavailable or unreleased. */
+export function formatRuntimeLabel(
+  item: Pick<MediaItem, 'runtime' | 'releaseDate' | 'status'> & { type?: MediaType },
+  today?: string
+): string {
+  const minutes = getDisplayRuntime(item, today);
+  if (!minutes) return RUNTIME_TBA_LABEL;
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hrs === 0) return `${mins}m`;
+  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+}
+
+/** Normalizes card-level rating/voteCount/status fields consistently with release state. */
+export function withCanonicalCardMetadata<
+  T extends Pick<MediaItem, 'rating' | 'voteCount' | 'releaseDate' | 'status'> & { type?: MediaType }
+>(item: T, today?: string): T {
+  const { isUpcoming, status } = resolveTitleStatus(item, today);
+  const rating = isUpcoming ? null : normalizeRatingValue(item.rating);
+  const voteCount = isUpcoming
+    ? 0
+    : Number.isFinite(item.voteCount) && item.voteCount > 0
+      ? item.voteCount
+      : 0;
+  if (item.status === status && item.rating === rating && item.voteCount === voteCount) {
+    return item;
+  }
+  return {
+    ...item,
+    status,
+    rating,
+    voteCount,
+  };
+}
+
+/** Strips rating, voteCount, certification, and runtime from upcoming/unreleased titles and normalizes status so hero, rails, cards, search, and detail agree. */
 export function withCanonicalDisplayMetadata<T extends MediaItem>(
   item: T,
   today?: string
 ): T {
-  if (!isUpcomingItem(item, today)) return item;
+  const { isUpcoming, status } = resolveTitleStatus(item, today);
+  const rating = isUpcoming ? null : normalizeRatingValue(item.rating);
+  const voteCount = isUpcoming
+    ? 0
+    : Number.isFinite(item.voteCount) && item.voteCount > 0
+      ? item.voteCount
+      : 0;
+  const certification = isUpcoming ? '' : item.certification;
+  const runtime = isUpcoming ? null : normalizeRuntimeValue(item.runtime);
   if (
-    item.rating === null &&
-    item.voteCount === 0 &&
-    item.certification === '' &&
-    item.runtime === null
+    item.status === status &&
+    item.rating === rating &&
+    item.voteCount === voteCount &&
+    item.certification === certification &&
+    item.runtime === runtime
   ) {
     return item;
   }
   return {
     ...item,
-    rating: null,
-    voteCount: 0,
-    certification: '',
-    runtime: null,
+    status,
+    rating,
+    voteCount,
+    certification,
+    runtime,
   };
 }
 
 export function getReleaseLabel(
-  item: Pick<MediaItem, 'releaseDate' | 'status'>,
+  item: Pick<MediaItem, 'releaseDate' | 'status'> & { type?: MediaType },
   today?: string
 ): string {
-  if (isUpcomingItem(item, today)) return 'Upcoming';
-  const status = item.status?.trim() ?? '';
-  if (!status || /^catalogue listing$/i.test(status)) return '';
-  if (UPCOMING_STATUS_PATTERN.test(status)) return 'Released';
-  return status;
+  return resolveTitleStatus(item, today).status;
 }
 
 export function formatReleaseDate(dateStr: string | undefined): string {

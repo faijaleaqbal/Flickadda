@@ -5,12 +5,14 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AVATAR_STYLES, UI_LOCALES, buildAvatarUrl } from '@/data/avatars';
-import type { AvatarStyleCategory } from '@/types/nextmax';
+import type { AvatarStyleCategory, UserProfile } from '@/types/nextmax';
+import { AccountDangerZone } from './AccountDangerZone';
 import {
   AddIcon,
   ArrowForwardIcon,
   CheckIcon,
   ChevronDownIcon,
+  TrashIcon,
 } from './icons';
 import { useProfile } from './ProfileProvider';
 
@@ -32,12 +34,25 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
     selectProfile,
     updateProfileAvatar,
     addProfile,
+    deleteProfile,
     setLocale,
     continueSession,
   } = useProfile();
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
+
+  const [confirmDeleteTarget, setConfirmDeleteTarget] =
+    useState<UserProfile | null>(null);
+  const [deletingProfileId, setDeletingProfileId] = useState<string | null>(
+    null
+  );
+  const [profileDeleteError, setProfileDeleteError] = useState<string | null>(
+    null
+  );
+  const [profileDeleteNotice, setProfileDeleteNotice] = useState<string | null>(
+    null
+  );
 
   const [showGallery, setShowGallery] = useState(false);
   const [galleryFilter, setGalleryFilter] =
@@ -83,6 +98,38 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
     });
     setNewName('');
     setShowCreate(false);
+    setProfileDeleteNotice(null);
+  };
+
+  const handleRequestDeleteProfile = (profile: UserProfile) => {
+    if (isGuestAccount || profile.id === 'default' || deletingProfileId) return;
+    setConfirmDeleteTarget(profile);
+    setProfileDeleteError(null);
+    setProfileDeleteNotice(null);
+  };
+
+  const handleCancelDeleteProfile = () => {
+    if (deletingProfileId) return;
+    setConfirmDeleteTarget(null);
+    setProfileDeleteError(null);
+  };
+
+  const handleConfirmDeleteProfile = async () => {
+    if (!confirmDeleteTarget || deletingProfileId) return;
+    const target = confirmDeleteTarget;
+    setDeletingProfileId(target.id);
+    setProfileDeleteError(null);
+    try {
+      const result = await deleteProfile(target.id);
+      if (!result.ok) {
+        setProfileDeleteError(result.error);
+        return;
+      }
+      setConfirmDeleteTarget(null);
+      setProfileDeleteNotice(`Profile “${target.name}” was deleted.`);
+    } finally {
+      setDeletingProfileId(null);
+    }
   };
 
   const handleContinue = () => {
@@ -132,29 +179,56 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
         <div className="profile-entry-grid">
           {profiles.map((profile) => {
             const isSelected = profile.id === activeProfile.id;
+            const isDefaultProfile = profile.id === 'default';
             return (
-              <button
-                key={profile.id}
-                type="button"
-                className="profile-entry-card"
-                aria-pressed={isSelected}
-                onClick={() => selectProfile(profile.id)}
-              >
-                <span className="profile-entry-avatar">
-                  <Image
-                    src={buildAvatarUrl(profile.avatarSeed, profile.avatarStyle)}
-                    alt={profile.name}
-                    width={92}
-                    height={92}
-                  />
-                  {isSelected && (
-                    <span className="profile-entry-selected" aria-hidden="true">
-                      <CheckIcon size={16} />
-                    </span>
-                  )}
-                </span>
-                <span className="profile-entry-card-name">{profile.name}</span>
-              </button>
+              <div key={profile.id} className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  className="profile-entry-card w-full"
+                  aria-pressed={isSelected}
+                  onClick={() => selectProfile(profile.id)}
+                >
+                  <span className="profile-entry-avatar">
+                    <Image
+                      src={buildAvatarUrl(profile.avatarSeed, profile.avatarStyle)}
+                      alt={profile.name}
+                      width={92}
+                      height={92}
+                    />
+                    {isSelected && (
+                      <span className="profile-entry-selected" aria-hidden="true">
+                        <CheckIcon size={16} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="profile-entry-card-name">{profile.name}</span>
+                </button>
+
+                {!isGuestAccount && (
+                  isDefaultProfile ? (
+                    <button
+                      type="button"
+                      disabled
+                      aria-label="Primary profile cannot be deleted"
+                      title="Primary profile cannot be deleted"
+                      className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-[#b2b7c9] opacity-65 cursor-not-allowed"
+                    >
+                      Primary
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Delete profile ${profile.name}`}
+                      disabled={Boolean(deletingProfileId)}
+                      onClick={() => handleRequestDeleteProfile(profile)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-400/30 bg-red-950/25 px-2.5 py-1.5 text-xs font-semibold text-[#fecaca] hover:bg-red-900/45 disabled:opacity-50 cursor-pointer transition-colors"
+                    >
+                      <TrashIcon size={14} />
+                      <span>Delete</span>
+                    </button>
+                  )
+                )}
+              </div>
             );
           })}
 
@@ -173,6 +247,75 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
             </button>
           )}
         </div>
+
+        {!isGuestAccount && confirmDeleteTarget && (
+          <div
+            role="alertdialog"
+            aria-labelledby="profile-delete-confirm-title"
+            aria-describedby="profile-delete-confirm-desc"
+            className="rounded-2xl border border-red-400/35 bg-red-950/25 p-4 flex flex-col gap-3"
+          >
+            <div className="flex flex-col gap-1">
+              <h2
+                id="profile-delete-confirm-title"
+                className="text-base font-bold text-[#fecaca] m-0"
+              >
+                Delete profile &ldquo;{confirmDeleteTarget.name}&rdquo;?
+              </h2>
+              <p
+                id="profile-delete-confirm-desc"
+                className="text-sm text-[#f7f7fb] m-0"
+              >
+                This permanently deletes the &ldquo;{confirmDeleteTarget.name}&rdquo;
+                profile along with its watchlists, likes, and playback progress.
+                Your primary profile and account will remain intact.
+              </p>
+            </div>
+
+            {profileDeleteError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-400/40 bg-red-500/15 px-3 py-2 text-sm text-[#fecaca]"
+              >
+                {profileDeleteError}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={Boolean(deletingProfileId)}
+                aria-busy={deletingProfileId === confirmDeleteTarget.id}
+                onClick={handleConfirmDeleteProfile}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-red-500/50 bg-[#b91c1c] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.1em] text-white hover:bg-[#991b1b] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              >
+                <TrashIcon size={15} />
+                <span>
+                  {deletingProfileId === confirmDeleteTarget.id
+                    ? 'Deleting…'
+                    : 'Delete profile'}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingProfileId)}
+                onClick={handleCancelDeleteProfile}
+                className="btn btn-ghost text-xs py-2.5 px-5 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {profileDeleteNotice && (
+          <p
+            role="status"
+            className="m-0 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-[#86efac]"
+          >
+            {profileDeleteNotice}
+          </p>
+        )}
 
         {!isGuestAccount && showCreate && profiles.length < 3 && (
           <form className="profile-entry-create" onSubmit={handleCreateSubmit}>
@@ -308,6 +451,8 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
           Profiles keep separate watchlists, ratings and playback progress on this
           account.
         </p>
+
+        <AccountDangerZone />
       </section>
     </div>
   );

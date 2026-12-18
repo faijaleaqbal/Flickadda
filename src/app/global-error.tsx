@@ -1,8 +1,8 @@
 'use client';
 
 import { reportClientFailure } from '@/lib/clientFailure';
-import Link from 'next/link';
 import { useEffect } from 'react';
+import Link from 'next/link';
 
 /**
  * Last-resort boundary for failures that escape the root layout itself. It
@@ -16,9 +16,19 @@ export default function GlobalErrorPage({
   useEffect(() => {
     reportClientFailure('global_error');
   }, []);
+
   return (
     <html lang="en">
-      <head><title>Page unavailable | MovieDekho</title></head>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>MovieDekho could not load | MovieDekho</title>
+        <meta
+          name="description"
+          content="An unexpected error interrupted this MovieDekho page. Try again or return to the homepage."
+        />
+        <meta name="robots" content="noindex, nofollow" />
+      </head>
       <body
         style={{
           margin: 0,

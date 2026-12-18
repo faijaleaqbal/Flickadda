@@ -111,10 +111,11 @@ export function StaticMediaImage({
   decorative = false,
   ratio = 'poster',
 }: StaticMediaImageProps) {
+  const resolvedAlt = decorative ? '' : (alt.trim() || label?.trim() || 'Title artwork');
   if (!isSafeImageUrl(src)) {
     return (
       <StaticFallback
-        alt={alt}
+        alt={resolvedAlt}
         className={className}
         label={label}
         decorative={decorative}
@@ -129,7 +130,7 @@ export function StaticMediaImage({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
-      alt={decorative ? '' : alt}
+      alt={resolvedAlt}
       width={width}
       height={height}
       srcSet={srcSet}
@@ -150,7 +151,7 @@ export function StaticMediaImage({
       {useClientImg ? (
         <DeferredPicture
           src={src}
-          alt={alt}
+          alt={resolvedAlt}
           width={width}
           height={height}
           loading={loading}
