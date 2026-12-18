@@ -1,4 +1,6 @@
 export const SITE_NAME = 'MovieDekho';
+export const SITE_DOMAIN = 'moviedekh.me';
+export const SITE_CONTACT_DOMAIN = 'moviedekh.me';
 export const SITE_TAGLINE = 'film, series, sab yahin.';
 export const SITE_DESCRIPTION = `${SITE_NAME} — ${SITE_TAGLINE} Browse movies and web series, search the catalogue, and pick up Continue Watching where you left off.`;
 export const DEFAULT_SOCIAL_IMAGE = '/assets/brand/moviedekho-og.png';
