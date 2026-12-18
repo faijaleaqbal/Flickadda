@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { NextResponse } from 'next/server';
-import { guestAccessEnabled, isHttpsRequest, isSameOriginPost, rateLimited, setSessionCookies } from '@/lib/account.server';
+import { NextRequest, NextResponse } from 'next/server';
+import { guestAccessEnabled, isSameOriginPost, rateLimited, setSessionCookies } from '@/lib/account.server';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!guestAccessEnabled()) return new Response(null, { status: 403 });
   if (!isSameOriginPost(request) || request.headers.get('x-moviedekho-login') !== '1') {
     return new Response(null, { status: 403 });
@@ -13,6 +13,6 @@ export async function POST(request: Request) {
   }
   const guestSubject = `guest:${randomBytes(16).toString('hex')}`;
   const response = NextResponse.json({ ok: true });
-  setSessionCookies(response, guestSubject, isHttpsRequest(request), true);
+  setSessionCookies(response, guestSubject, request, true);
   return response;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { reportClientFailure } from '@/lib/clientFailure';
 import { useEffect } from 'react';
 import Link from 'next/link';
 
@@ -16,7 +17,8 @@ export default function ErrorPage({
   retry: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    document.title = 'Page unavailable | MovieDekho';
+    reportClientFailure('route_error');
   }, [error]);
 
   return (

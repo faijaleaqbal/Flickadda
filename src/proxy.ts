@@ -1,3 +1,5 @@
+import { contentSecurityPolicy } from '@/lib/securityHeaders';
+import { sanitizeAuthNext } from '@/lib/authNext';
 import { NextRequest, NextResponse } from 'next/server';
 import { getMediaItem } from '@/data/catalog';
 import { slugForTitle, titlePath } from '@/lib/slug';
@@ -102,22 +104,6 @@ function rateLimitResponse(
 
 const isDev = process.env.NODE_ENV === 'development';
 
-const APP_CSP = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://accounts.google.com/gsi/client`,
-  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
-  "img-src 'self' data: blob: https://image.tmdb.org https://images.metahub.space https://static.tvmaze.com https://upload.wikimedia.org https://accounts.google.com",
-  "font-src 'self'",
-  `connect-src 'self' https://accounts.google.com${isDev ? ' ws: wss:' : ''}`,
-  'frame-src https://nxsha.space https://nhdapi.com https://vidsrc.sh https://www.youtube-nocookie.com https://accounts.google.com',
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
-
-const AVATAR_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-
 function isHttpsRequest(request: NextRequest): boolean {
   if (request.nextUrl.protocol === 'https:') return true;
   const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
@@ -131,14 +117,14 @@ function applySecurityHeaders(request: NextRequest, response: NextResponse, path
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   response.headers.set('X-DNS-Prefetch-Control', 'off');
-  response.headers.set('Content-Security-Policy', path === '/api/avatar' ? AVATAR_CSP : APP_CSP);
+  response.headers.set('Content-Security-Policy', contentSecurityPolicy(path, isDev));
 
   if (isHttpsRequest(request)) {
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
   if (
-    (path.startsWith('/api/auth/') || path === '/api/account' || path === '/profiles' || path === '/my-list') &&
+    (path.startsWith('/api/auth/') || matchesPrefix(path, '/api/account') || path === '/profiles' || path === '/my-list') &&
     !response.headers.has('Cache-Control')
   ) {
     response.headers.set('Cache-Control', 'no-store');
@@ -182,11 +168,7 @@ function safeRedirectOrigin(request: NextRequest): string {
 
 const LISTING_SORTS = new Set(['latest', 'library', 'popular', 'trending', 'top']);
 
-function sanitizeNextTarget(raw: string): string {
-  if (!raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
-  if ([...raw].some((ch) => ch.charCodeAt(0) <= 32 || ch.charCodeAt(0) === 127)) return '/';
-  return raw;
-}
+
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -218,9 +200,7 @@ export function proxy(request: NextRequest) {
   }
 
   if (path.startsWith('/api/') && request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS') {
-    const origin = request.headers.get('origin');
-    const fetchSite = request.headers.get('sec-fetch-site');
-    if ((origin || fetchSite === 'cross-site' || fetchSite === 'same-site') && !isSameOriginPost(request)) {
+    if (!isSameOriginPost(request)) {
       return applySecurityHeaders(
         request,
         NextResponse.json({ error: 'Forbidden' }, { status: 403 }),
@@ -368,7 +348,7 @@ export function proxy(request: NextRequest) {
       );
     }
     const login = new URL('/login', safeRedirectOrigin(request));
-    const safeNext = sanitizeNextTarget(path + request.nextUrl.search);
+    const safeNext = sanitizeAuthNext(path + request.nextUrl.search);
     if (safeNext !== '/') {
       login.searchParams.set('next', safeNext);
     }

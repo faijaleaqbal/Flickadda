@@ -1,5 +1,6 @@
 'use client';
 
+import { reportClientFailure } from '@/lib/clientFailure';
 import Link from 'next/link';
 import {
   formatReleaseDate,
@@ -8,7 +9,8 @@ import {
 } from '@/lib/titleAvailability';
 import { LIVE_MOVIE_STATUS } from '@/lib/liveMovies';
 import { titlePath, watchPath } from '@/lib/slug';
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
+import { modalData } from '@/lib/titleModalData';
 import type { MediaItem, MediaType, TitleDetail } from '@/types/nextmax';
 import { TitleCardLink } from './TitleCardLink';
 import { CloseIcon, PlayArrowIcon } from './icons';
@@ -59,12 +61,34 @@ export function TitleModal({
 }: TitleModalProps) {
   if (!target) return null;
   return (
-    <TitleModalDialog
-      key={`${target.type}-${target.id}`}
-      target={target}
-      onClose={onClose}
-    />
+    <ModalBoundary key={`${target.type}-${target.id}`} onClose={onClose}>
+      <TitleModalDialog target={target} onClose={onClose} />
+    </ModalBoundary>
   );
+}
+
+class ModalBoundary extends Component<{ children: ReactNode; onClose: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+
+  componentDidCatch() {
+    reportClientFailure('title_modal_failed');
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="title-modal">
+        <div className="title-dialog" role="dialog" aria-modal="true" aria-label="Title information unavailable">
+          <div className="empty-state" role="alert">
+            <h2>Title information could not load</h2>
+            <button type="button" className="sort-pill" onClick={() => this.setState({ failed: false })}>Retry</button>
+            <button type="button" className="sort-pill" onClick={this.props.onClose}>Close</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 }
 
 function TitleModalDialog({
@@ -89,8 +113,8 @@ function TitleModalDialog({
   const [newListName, setNewListName] = useState('');
   const [logoBroken, setLogoBroken] = useState(false);
   const [logoReady, setLogoReady] = useState(false);
-  const selectedTitle = target.initial?.title;
-  const selectedYear = target.initial?.year;
+  const selectedTitle = typeof target.initial?.title === 'string' ? target.initial.title : undefined;
+  const selectedYear = typeof target.initial?.year === 'number' ? target.initial.year : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -142,28 +166,7 @@ function TitleModalDialog({
     };
   }, [onClose]);
 
-  const current = {
-    id: detail?.id ?? target.id,
-    type: detail?.type ?? target.type,
-    title: detail?.title ?? target.initial?.title ?? 'Loading…',
-    overview: detail?.overview ?? target.initial?.overview ?? '',
-    tagline: detail?.tagline ?? target.initial?.tagline ?? '',
-    year: detail?.year ?? target.initial?.year ?? 0,
-    releaseDate: detail?.releaseDate ?? target.initial?.releaseDate ?? '',
-    sourceUnavailable: detail?.sourceUnavailable || (fetchDone && !detail),
-    rating: detail ? detail.rating : target.initial?.rating ?? null,
-    voteCount: detail ? detail.voteCount : target.initial?.voteCount ?? 0,
-    certification: detail?.certification ?? target.initial?.certification ?? '',
-    runtime: detail ? detail.runtime : target.initial?.runtime ?? null,
-    genres: detail?.genres ?? target.initial?.genres ?? [],
-    status: detail?.status ?? target.initial?.status ?? '',
-    logoPath: detail?.logoPath ?? target.initial?.logoPath ?? null,
-    backdropPath: detail?.backdropPath ?? target.initial?.backdropPath ?? null,
-    posterPath: detail?.posterPath ?? target.initial?.posterPath ?? null,
-    trailerKey: detail ? detail.trailerKey : target.initial?.trailerKey ?? null,
-    cast: detail?.cast ?? [],
-    recommendations: detail?.recommendations ?? [],
-  };
+  const current = modalData(target, detail, fetchDone);
 
   const upcoming = isUpcomingItem(current);
   const inProduction = /^in production$/i.test(current.status?.trim() ?? '');

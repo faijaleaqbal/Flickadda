@@ -1,3 +1,4 @@
+import { sanitizeAuthNext } from '@/lib/authNext';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ProfileGate } from '@/components/sites/nextmax/ProfileGate';
@@ -19,7 +20,7 @@ export default async function ProfilesPage({
 
   return (
     <Suspense fallback={null}>
-      <ProfileGate nextHref={rawNext || '/'} />
+      <ProfileGate nextHref={sanitizeAuthNext(rawNext)} />
     </Suspense>
   );
 }
