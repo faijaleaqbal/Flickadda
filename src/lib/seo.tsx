@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react';
 
-export { publicMetadata, SITE_ORIGIN } from './seoMetadata';
+export {
+  buildWatchMetadata,
+  catalogueListingMetadata,
+  INDEX_ROBOTS,
+  NOINDEX_ROBOTS,
+  privateMetadata,
+  publicMetadata,
+  searchPageMetadata,
+  SITE_ORIGIN,
+} from './seoMetadata';
 
 export function JsonLd({ data }: { data: Record<string, unknown> }): ReactNode {
   const json = JSON.stringify({ '@context': 'https://schema.org', ...data })

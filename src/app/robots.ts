@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { SITE_ORIGIN } from '@/lib/seo';
+import { SITE_ORIGIN } from '@/lib/seoMetadata';
 
 export default function robots(): MetadataRoute.Robots {
   return {

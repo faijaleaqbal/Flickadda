@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 
 /**
@@ -11,8 +12,22 @@ export default function GlobalErrorPage({
 }: {
   retry: () => void;
 }) {
+  useEffect(() => {
+    document.title = 'MovieDekho could not load | MovieDekho';
+  }, []);
+
   return (
     <html lang="en">
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>MovieDekho could not load | MovieDekho</title>
+        <meta
+          name="description"
+          content="An unexpected error interrupted this MovieDekho page. Try again or return to the homepage."
+        />
+        <meta name="robots" content="noindex, nofollow" />
+      </head>
       <body
         style={{
           margin: 0,

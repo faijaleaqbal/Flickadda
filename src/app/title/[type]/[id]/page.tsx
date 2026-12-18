@@ -1,7 +1,14 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import { resolveTitleDetail } from '@/lib/movieCatalogue.server';
+import { privateMetadata } from '@/lib/seo';
 import { titlePath } from '@/lib/slug';
 import type { MediaType } from '@/types/nextmax';
+
+export const metadata = privateMetadata(
+  null,
+  'Title Redirect | MovieDekho',
+  'Redirecting to the canonical MovieDekho title page.'
+);
 
 interface LegacyTitlePageProps {
   params: Promise<{ type: string; id: string }>;

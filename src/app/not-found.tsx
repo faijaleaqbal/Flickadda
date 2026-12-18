@@ -4,7 +4,7 @@ import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 
 export const metadata: Metadata = {
-  title: 'Page Not Found',
+  title: { absolute: 'Page Not Found | MovieDekho' },
   description: 'The page you requested could not be found in the MovieDekho catalogue.',
   robots: { index: false, follow: true },
 };
