@@ -1,5 +1,6 @@
 'use client';
 
+import { reportClientFailure } from '@/lib/clientFailure';
 import { useEffect } from 'react';
 import Link from 'next/link';
 
@@ -13,7 +14,7 @@ export default function GlobalErrorPage({
   retry: () => void;
 }) {
   useEffect(() => {
-    document.title = 'MovieDekho could not load | MovieDekho';
+    reportClientFailure('global_error');
   }, []);
 
   return (

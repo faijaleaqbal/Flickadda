@@ -1,5 +1,6 @@
 'use client';
 
+import { sanitizeAuthNext } from '@/lib/authNext';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -21,20 +22,7 @@ interface ProfileGateProps {
 
 type GalleryFilter = 'All' | AvatarStyleCategory;
 
-function sanitizeNextPath(raw: string | undefined): string {
-  if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
-  if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
-  const base = 'https://moviedekho.invalid';
-  try {
-    const target = new URL(raw, base);
-    if (target.origin !== base || /^\/{2,}/.test(target.pathname) || target.pathname === '/profiles') {
-      return '/';
-    }
-    return target.pathname + target.search + target.hash;
-  } catch {
-    return '/';
-  }
-}
+
 
 export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
   const router = useRouter();
@@ -146,7 +134,9 @@ export function ProfileGate({ nextHref = '/' }: ProfileGateProps) {
 
   const handleContinue = () => {
     continueSession(activeProfile.id);
-    router.push(sanitizeNextPath(nextHref));
+    const href = sanitizeAuthNext(nextHref);
+    if (href.startsWith('/watch/')) window.location.assign(href);
+    else router.push(href);
   };
 
   return (

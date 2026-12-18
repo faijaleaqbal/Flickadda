@@ -1,5 +1,6 @@
 'use client';
 
+import { reportClientFailure } from '@/lib/clientFailure';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import {
   searchHref,
   searchQueryKey,
 } from '@/lib/searchQuery';
+import { SEARCH_CLIENT_TIMEOUT_MS, withTimeout } from '@/lib/searchTimeout';
 import { titlePath } from '@/lib/slug';
 import type { MediaItem } from '@/types/nextmax';
 import { EAGER_GRID_POSTERS, PosterGridCard } from './CatalogueGridClient';
@@ -26,11 +28,6 @@ import { Pagination } from './Pagination';
 import { GridSkeleton } from './Skeletons';
 
 type SearchTab = CatalogueFilter;
-
-export interface InitialSearchPayload {
-  key: string;
-  result: SearchResult;
-}
 
 const SEARCH_TABS: Array<{ value: SearchTab; label: string }> = [
   { value: 'all', label: 'All' },
@@ -66,10 +63,8 @@ function suggestionMeta(item: MediaItem): string {
 }
 
 export function SearchClient({
-  initialSearch = null,
   options,
 }: {
-  initialSearch?: InitialSearchPayload | null;
   options: FilterOptions;
 }) {
   const router = useRouter();
@@ -108,39 +103,42 @@ export function SearchClient({
     ? searchQueryKey(trimmedQuery, activeType, filters, page)
     : '';
 
-  const hasMatchingInitial = Boolean(
-    initialSearch &&
-      queryKey &&
-      initialSearch.key === queryKey
-  );
-
   const [retryCount, setRetryCount] = useState(0);
   const resultStateKey = `${retryCount}:${queryKey}`;
   const [remote, setRemote] = useState<{ stateKey: string; result: SearchResult | null } | null>(null);
 
-  const shouldFetchResults = Boolean(queryKey && !hasMatchingInitial);
+  const shouldFetchResults = Boolean(queryKey);
 
   useEffect(() => {
     if (!shouldFetchResults || !queryKey) return;
     const controller = new AbortController();
-    fetch(`/api/search?${queryKey}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Search request failed');
-        const data: SearchResult = await response.json();
-        if (!Array.isArray(data?.items)) throw new Error('Invalid search response');
-        if (!controller.signal.aborted && data && Array.isArray(data.items)) {
-          setRemote({ stateKey: resultStateKey, result: data });
-        }
+    let active = true;
+    const correlationId = crypto.randomUUID();
+    withTimeout(async () => {
+      const response = await fetch(`/api/search?${queryKey}`, {
+        signal: controller.signal,
+        headers: { 'X-Correlation-ID': correlationId },
+      });
+      if (!response.ok) throw new Error('Search request failed');
+      const data: SearchResult = await response.json();
+      if (!Array.isArray(data?.items)) throw new Error('Invalid search response');
+      return data;
+    }, SEARCH_CLIENT_TIMEOUT_MS, () => controller.abort())
+      .then((data) => {
+        if (active) setRemote({ stateKey: resultStateKey, result: data });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setRemote({ stateKey: resultStateKey, result: null });
+        if (active) {
+          reportClientFailure('search_failed', correlationId);
+          setRemote({ stateKey: resultStateKey, result: null });
+        }
       });
-    return () => controller.abort();
+    return () => { active = false; controller.abort(); };
   }, [shouldFetchResults, queryKey, resultStateKey]);
 
   const remoteMatch = remote?.stateKey === resultStateKey ? remote.result : null;
   const searchFailed = shouldFetchResults && remote?.stateKey === resultStateKey && remote.result === null;
-  const result = remoteMatch ?? (hasMatchingInitial && initialSearch ? initialSearch.result : EMPTY_RESULT);
+  const result = remoteMatch ?? EMPTY_RESULT;
 
   const draftTrimmed = draft.trim();
   const suggestionKey =
@@ -157,7 +155,8 @@ export function SearchClient({
     if (!suggestionKey) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetch(`/api/search?${suggestionKey}`, { signal: controller.signal })
+      withTimeout(() => fetch(`/api/search?${suggestionKey}`, { signal: controller.signal }),
+        SEARCH_CLIENT_TIMEOUT_MS, () => controller.abort())
         .then(async (response) => {
           if (!response.ok) return;
           const data: SearchResult = await response.json();
@@ -219,7 +218,9 @@ export function SearchClient({
     }
   };
 
-  const waitingForResults = Boolean(trimmedQuery) && !hasMatchingInitial && !remoteMatch;
+  const waitingForResults = Boolean(trimmedQuery) && !remoteMatch && !searchFailed;
+
+  useEffect(() => { document.title = 'Search | MovieDekho'; }, []);
 
   return (
     <>
@@ -305,7 +306,7 @@ export function SearchClient({
         })}
       </div>
 
-      {trimmedQuery && !waitingForResults && (
+      {trimmedQuery && !waitingForResults && !searchFailed && (
         <FilterBar
           basePath="/search"
           filters={filters}
@@ -350,7 +351,7 @@ export function SearchClient({
         </div>
       ) : searchFailed ? (
         <EmptyState title="Search could not load" description="Try again to fetch results for this title.">
-          <button type="button" className="sort-pill" onClick={() => setRetryCount((count) => count + 1)}>Try again</button>
+          <button type="button" className="sort-pill" onClick={() => setRetryCount((count) => count + 1)}>Retry</button>
         </EmptyState>
       ) : waitingForResults || !result.items.length ? (
         waitingForResults ? (

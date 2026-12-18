@@ -1,4 +1,5 @@
 'use client';
+import { sanitizeAuthNext } from '@/lib/authNext';
 import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
 
@@ -7,18 +8,7 @@ interface GoogleIdentity {
   renderButton(element: HTMLElement, options: Record<string, string>): void;
 }
 
-function sanitizeNextPath(raw: string | undefined): string {
-  if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
-  if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
-  const base = 'https://moviedekho.invalid';
-  try {
-    const target = new URL(raw, base);
-    if (target.origin !== base || /^\/{2,}/.test(target.pathname)) return '/';
-    return target.pathname + target.search + target.hash;
-  } catch {
-    return '/';
-  }
-}
+
 
 export function GoogleLogin({ clientId, next }: { clientId: string; next: string }) {
   const button = useRef<HTMLDivElement>(null);
@@ -26,7 +16,7 @@ export function GoogleLogin({ clientId, next }: { clientId: string; next: string
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   const [message, setMessage] = useState('');
-  const safeNext = sanitizeNextPath(next);
+  const safeNext = sanitizeAuthNext(next);
 
   useEffect(() => {
     mountedRef.current = true;

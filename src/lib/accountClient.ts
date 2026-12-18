@@ -10,6 +10,8 @@ export function subscribeAccount(listener: () => void) {
 export function currentAccount() { return account; }
 export function isGuestAccount() { return guest; }
 let values: Record<string, string> = {};
+let serverValues: Record<string, string> = {};
+let generation = 0;
 let writes = Promise.resolve();
 let failed = false;
 
@@ -30,9 +32,11 @@ const FALLBACK_DEFAULT_PROFILE: UserProfile = {
 };
 
 export function initializeAccount(id: string, initial: Record<string, string>, isGuest = false) {
+  generation += 1;
   account = id;
   guest = isGuest;
   values = isGuest ? {} : { ...initial };
+  serverValues = { ...values };
   failed = false;
   for (const listener of listeners) listener();
 }
@@ -41,12 +45,13 @@ export function accountRead(key: string) {
   return values[key] ?? null;
 }
 export function selectionKey() { return 'moviedekho:selection:' + account; }
-function enqueue(body: object) {
+function enqueue(body: { key: string; value?: string; profile?: string; item?: string; title?: string }) {
   if (guest) return;
   const owner = account;
+  const version = generation;
   writes = writes.then(async () => {
-    if (failed || !owner || account !== owner || guest) return;
-    const payload = JSON.stringify(body);
+    if (failed || !owner || account !== owner || guest || version !== generation) return;
+    const payload = JSON.stringify(body.value === undefined ? body : { ...body, previous: serverValues[body.key] ?? null });
     const result = await fetch('/api/account', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Account': owner },
@@ -54,7 +59,13 @@ function enqueue(body: object) {
       keepalive: payload.length < 32000,
     });
     if (!result.ok) throw Error();
+    if (version !== generation || body.value === undefined) return;
+    const canonical = result.status === 200 ? (await result.json()).value : body.value;
+    if (version !== generation || typeof canonical !== 'string') return;
+    serverValues[body.key] = canonical;
+    if (values[body.key] === body.value) values[body.key] = canonical;
   }).catch(() => {
+    if (version !== generation) return;
     failed = true;
     window.dispatchEvent(new Event('account-save-failed'));
   });
@@ -64,7 +75,7 @@ export function accountWrite(key: string, value: string) {
   const previous = values[key] ?? null;
   if (previous === value) return;
   values[key] = value;
-  enqueue({ key, value, previous });
+  enqueue({ key, value });
 }
 export function recordOpening(profile: string, item: string, title: string) {
   if (!account || guest) return;

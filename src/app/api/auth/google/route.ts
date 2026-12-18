@@ -1,10 +1,10 @@
 import { OAuth2Client } from 'google-auth-library';
-import { NextResponse } from 'next/server';
-import { isHttpsRequest, isSameOriginPost, rateLimited, setSessionCookies } from '@/lib/account.server';
+import { NextRequest, NextResponse } from 'next/server';
+import { isSameOriginPost, rateLimited, setSessionCookies } from '@/lib/account.server';
 import { readBoundedText } from '@/lib/httpCache';
 
 const google = new OAuth2Client();
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!isSameOriginPost(request) || request.headers.get('x-moviedekho-login') !== '1') {
     return new Response(null, { status: 403 });
   }
@@ -22,6 +22,6 @@ export async function POST(request: Request) {
   } catch { return new Response(null, { status: 401 }); }
   if (!sub) return new Response(null, { status: 401 });
   const response = NextResponse.json({ ok: true });
-  setSessionCookies(response, sub, isHttpsRequest(request));
+  setSessionCookies(response, sub, request);
   return response;
 }

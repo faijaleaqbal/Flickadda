@@ -1,5 +1,6 @@
 'use client';
 
+import { reportClientFailure } from '@/lib/clientFailure';
 import { useEffect } from 'react';
 import Link from 'next/link';
 
@@ -33,6 +34,7 @@ export default function ErrorPage({
       'MovieDekho could not load this page just now. Try again or return to the homepage.'
     );
     setMetaTag('robots', 'noindex, nofollow');
+    reportClientFailure('route_error');
   }, [error]);
 
   return (

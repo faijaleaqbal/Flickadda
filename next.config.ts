@@ -1,3 +1,4 @@
+import { contentSecurityPolicy } from './src/lib/securityHeaders';
 import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
 
@@ -24,22 +25,8 @@ function sitemapModified() {
 
 const isDev = process.env.NODE_ENV === "development";
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://accounts.google.com/gsi/client`,
-  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
-  "img-src 'self' data: blob: https://image.tmdb.org https://images.metahub.space https://static.tvmaze.com https://upload.wikimedia.org https://accounts.google.com",
-  "font-src 'self'",
-  `connect-src 'self' https://accounts.google.com${isDev ? " ws: wss:" : ""}`,
-  "frame-src https://nxsha.space https://nhdapi.com https://vidsrc.sh https://www.youtube-nocookie.com https://accounts.google.com",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
-
 const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
+  { key: "Content-Security-Policy", value: contentSecurityPolicy("/", isDev) },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -95,11 +82,15 @@ const nextConfig: NextConfig = {
         headers: SECURITY_HEADERS,
       },
       {
+        source: "/watch/:path*",
+        headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy("/watch", isDev) }],
+      },
+      {
         source: "/api/avatar",
         headers: [
           {
             key: "Content-Security-Policy",
-            value: "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            value: contentSecurityPolicy("/api/avatar", isDev),
           },
         ],
       },

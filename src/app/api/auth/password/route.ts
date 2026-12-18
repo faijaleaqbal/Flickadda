@@ -1,7 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import {
   authenticatePasswordUser,
-  isHttpsRequest,
+  checkPasswordUpgrade,
+  clearLoginFailures,
+  loginBackoff,
+  recordLoginFailure,
+  PASSWORD_POLICY,
+  passwordUserExists,
   isSameOriginPost,
   normalizeEmail,
   rateLimited,
@@ -11,7 +16,7 @@ import {
 } from '@/lib/account.server';
 import { readBoundedText } from '@/lib/httpCache';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!isSameOriginPost(request) || request.headers.get('x-moviedekho-login') !== '1') {
     return new Response(null, { status: 403 });
   }
@@ -46,15 +51,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Too many attempts. Try again in a minute.' }, { status: 429, headers: { 'Retry-After': '60' } });
   }
 
+  const retryAfter = mode === 'login' && validEmail(normalized) ? loginBackoff(normalized) : 0;
+  if (retryAfter) return locked(retryAfter);
+
   const result = mode === 'register'
     ? await registerPasswordUser(email, password)
     : authenticatePasswordUser(email, password);
 
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    if (mode === 'login' && validEmail(normalized)) {
+      const delay = recordLoginFailure(normalized);
+      if (delay) return locked(delay);
+    }
+    return NextResponse.json({ error: result.error, passwordPolicy: PASSWORD_POLICY }, { status: result.status });
   }
 
-  const response = NextResponse.json({ ok: true });
-  setSessionCookies(response, result.subject, isHttpsRequest(request));
+  clearLoginFailures(normalized);
+  const passwordUpgradeRequired = await checkPasswordUpgrade(result.subject, password);
+  if (!passwordUserExists(normalized)) return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
+  const response = NextResponse.json({ ok: true, passwordUpgradeRequired, passwordPolicy: PASSWORD_POLICY });
+  setSessionCookies(response, result.subject, request);
   return response;
+}
+
+function locked(retryAfter: number) {
+  return NextResponse.json({ error: 'Sign-in temporarily locked after repeated failures. Try again later.', retryAfter }, {
+    status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' },
+  });
 }

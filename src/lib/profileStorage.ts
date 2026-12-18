@@ -221,7 +221,8 @@ export function saveStoredProfiles(profiles: UserProfile[]): UserProfile[] {
 export function getActiveProfileId(): string {
   if (isGuestAccount()) return GUEST_PROFILE_ID;
   const stored = safeReadLocal(ACTIVE_PROFILE_KEY);
-  return stored && stored.trim().length > 0 ? stored : DEFAULT_PROFILE.id;
+  const profiles = getStoredProfiles();
+  return stored && profiles.some(p => p.id === stored) ? stored : profiles[0].id;
 }
 
 export function setActiveProfileId(profileId: string): void {
@@ -263,7 +264,7 @@ export function createNewProfile(input: {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  const id = `${slug || 'profile'}-${Date.now().toString(36)}`;
+  const id = crypto.randomUUID();
   return {
     id,
     name: cleanName,
@@ -330,7 +331,7 @@ export function createWatchlist(name: string, profileId = getActiveProfileId()):
   if (!trimmed) return getWatchlists(profileId);
   const current = getWatchlists(profileId);
   const now = Date.now();
-  const id = `${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'list'}-${now.toString(36)}`;
+  const id = crypto.randomUUID();
   return saveWatchlists(
     [
       ...current,

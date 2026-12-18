@@ -34,7 +34,9 @@ test('password session, guest migration, reload, logout and expiry use an isolat
     body: JSON.stringify({ mode: 'login', email, password: passwordValue }),
   }));
   assert.equal((await login('wrong password')).status, 401);
+  t.mock.method(globalThis, 'fetch', async () => new Response('0'.repeat(35) + ':0'));
   const response = await login(password);
+  t.mock.restoreAll();
   assert.equal(response.status, 200);
   const token = response.cookies.get(SESSION).value;
   assert.equal(response.cookies.get(SESSION).httpOnly, true);
@@ -88,7 +90,7 @@ test('public search, ranked and auth routes return 429 with a retry window', asy
     ['/api/auth/password', 20, 'POST'], ['/api/auth/guest', 25, 'POST'],
   ]) {
     const call = () => proxy(new NextRequest('https://moviedekho.example.test' + route, {
-      method, headers: { 'x-real-ip': '192.0.2.2', Accept: 'application/json' },
+      method, headers: { origin: 'https://moviedekho.example.test', 'x-real-ip': '192.0.2.2', Accept: 'application/json' },
     }));
     for (let n = 0; n < limit; n++) assert.equal(call().status, 200, route);
     const blocked = call();

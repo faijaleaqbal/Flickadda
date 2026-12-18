@@ -1,5 +1,6 @@
 'use client';
 
+import { sanitizeAuthNext } from '@/lib/authNext';
 import { lazy, Suspense, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -41,21 +42,10 @@ interface LoginOptionsProps {
   next: string;
 }
 
-function sanitizeNextPath(raw: string | undefined): string {
-  if (!raw || !raw.startsWith('/') || /^\/{2,}/.test(raw) || raw.includes('\\')) return '/';
-  if ([...raw].some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) return '/';
-  const base = 'https://moviedekho.invalid';
-  try {
-    const target = new URL(raw, base);
-    if (target.origin !== base || /^\/{2,}/.test(target.pathname)) return '/';
-    return target.pathname + target.search + target.hash;
-  } catch {
-    return '/';
-  }
-}
+
 
 export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) {
-  const safeNext = sanitizeNextPath(next);
+  const safeNext = sanitizeAuthNext(next);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -189,11 +179,11 @@ export function LoginOptions({ clientId, next, allowGuest }: LoginOptionsProps) 
             name="password"
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
             required
-            minLength={6}
+            minLength={registering ? 12 : 1}
             maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 6 characters"
+            placeholder={registering ? "At least 12 characters" : "Password"}
             disabled={busy !== null}
           />
           <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>
