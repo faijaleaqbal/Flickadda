@@ -47,7 +47,7 @@ export function PosterGridCard({
           srcSet={poster.srcSet}
           mobileSrc={poster.mobileSrc}
           sizes="(max-width: 640px) 185px, 200px"
-          alt={item.title}
+          alt={item.title ? `${item.title} poster` : 'Title poster'}
           label={item.title}
           width={200}
           height={300}
