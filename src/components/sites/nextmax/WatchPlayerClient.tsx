@@ -378,7 +378,9 @@ export function WatchSession({
   // 'Auto' on both server and client. A saved preference never overrides a
   // Hindi original's own track.
   useEffect(() => {
-    setAudio(resolveInitialAudioPreference(detail.originalLanguage, getSavedAudioLanguage()));
+    queueMicrotask(() => {
+      setAudio(resolveInitialAudioPreference(detail.originalLanguage, getSavedAudioLanguage()));
+    });
   }, [detail.originalLanguage]);
 
   useEffect(() => {
