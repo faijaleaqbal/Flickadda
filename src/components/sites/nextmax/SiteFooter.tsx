@@ -64,6 +64,9 @@ export function SiteFooter() {
                 <li>
                   <Link href="/contact">Contact</Link>
                 </li>
+                <li>
+                  <a href="/.well-known/security.txt">Security</a>
+                </li>
               </ul>
             </div>
           </div>
@@ -76,11 +79,11 @@ export function SiteFooter() {
             back to TVmaze.
           </p>
           <p>
-            MovieDekho hosts no media. Availability, advertising and content rights
+            MovieDekho (moviedekh.me) hosts no media. Availability, advertising and content rights
             vary by provider and region.
           </p>
           <span className="footer-meta-line">
-            © 2026 MOVIEDEKHO · GUEST LIBRARY IN BROWSER (30 DAYS) · ACCOUNT SYNC WHEN SIGNED IN
+            © 2026 MOVIEDEKHO · MOVIEDEKH.ME · GUEST LIBRARY IN BROWSER (30 DAYS) · ACCOUNT SYNC WHEN SIGNED IN
           </span>
         </div>
       </div>

@@ -4,6 +4,8 @@ import { WatchLookupUnavailable, WatchPlayerClient } from '@/components/sites/ne
 import { sameCatalogueIdentity } from '@/lib/catalogueIdentity';
 import { legacyCatalogueId } from '@/lib/legacyCatalogue';
 import { resolveWatchTitle } from '@/lib/movieCatalogue.server';
+import { buildWatchMetadata, privateMetadata } from '@/lib/seo';
+import { SITE_NAME } from '@/lib/siteConfig';
 import { watchPath } from '@/lib/slug';
 import type { MediaType } from '@/types/nextmax';
 
@@ -40,21 +42,48 @@ export async function generateMetadata({
 }: WatchPageProps): Promise<Metadata> {
   const { type, id } = await params;
   const parsed = parseWatchParams(type, id);
-  if (!parsed) return { title: 'Player Not Found' };
+  if (!parsed) {
+    return privateMetadata(
+      null,
+      `Player Not Found | ${SITE_NAME}`,
+      `The requested playback page could not be found on ${SITE_NAME}.`
+    );
+  }
 
-  const expected = watchIdentity(parsed.type, parsed.id, await searchParams);
-  if (expected === null) return { title: 'Player Not Found' };
+  const resolvedSearch = await searchParams;
+  const expected = watchIdentity(parsed.type, parsed.id, resolvedSearch);
+  if (expected === null) {
+    return privateMetadata(
+      null,
+      `Player Not Found | ${SITE_NAME}`,
+      `The requested playback page could not be found on ${SITE_NAME}.`
+    );
+  }
   const result = await resolveWatchTitle(parsed.type, expected?.id ?? parsed.id);
-  if (!result) return { title: 'Player Not Found' };
-  if (!result.detail) return { title: 'Playback temporarily unavailable', robots: { index: false, follow: true } };
+  if (!result) {
+    return privateMetadata(
+      null,
+      `Player Not Found | ${SITE_NAME}`,
+      `The requested playback page could not be found on ${SITE_NAME}.`
+    );
+  }
+  if (!result.detail) {
+    return privateMetadata(
+      `/watch/${parsed.type}/${expected?.id ?? parsed.id}`,
+      `Playback Temporarily Unavailable | ${SITE_NAME}`,
+      `Playback metadata for this title is temporarily unavailable on ${SITE_NAME}.`
+    );
+  }
   const { detail } = result;
-  if (expected && !sameCatalogueIdentity(expected, detail)) return { title: 'Player Not Found' };
+  if (expected && !sameCatalogueIdentity(expected, detail)) {
+    return privateMetadata(
+      null,
+      `Player Not Found | ${SITE_NAME}`,
+      `The requested playback page could not be found on ${SITE_NAME}.`
+    );
+  }
 
-  return {
-    robots: { index: false, follow: true },
-    title: `Watch ${detail.title}`,
-    description: detail.overview,
-  };
+  return buildWatchMetadata(detail, resolvedSearch);
 }
 
 export default async function WatchPage({

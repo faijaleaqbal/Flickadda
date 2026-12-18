@@ -65,13 +65,13 @@ export default async function HomePage() {
   const heroKeys = new Set(slides.map(({ item }) => titleKey(item)));
 
   // The homepage rail and the Latest page read the same precomputed index, so
-  // the six titles shown here are the first six the page lists.
+  // the six titles shown here are the first non-hero six the page lists.
   const latestIndex = await loadRankedIndex('movie', 'latest');
   const latestFromIndex = (latestIndex?.items ?? [])
     .filter((card) => card.type === 'movie' && !(card.language === 'ja' && card.genres.includes('Animation')))
-    .slice(0, 6)
     .map((card) => withCanonicalDisplayMetadata(resolveRankedCard(card), today))
-    .filter((item) => item.type === 'movie');
+    .filter((item) => item.type === 'movie' && !heroKeys.has(titleKey(item)))
+    .slice(0, 6);
   const latestItems: MediaItem[] =
     latestFromIndex.length > 0 ? latestFromIndex : curatedLatest(heroKeys, today);
 
@@ -80,7 +80,7 @@ export default async function HomePage() {
 
   // Ranked indexes back the rails. Before the first index build (or in a
   // deployment without them) the curated shelves remain the honest fallback.
-  const rankedHome = await buildRankedHomeRails();
+  const rankedHome = await buildRankedHomeRails({ reservedKeys, dedupe: true });
   const pureRankedShelves = enforceRailTypePurity(rankedHome.shelves);
   const hasMovieRail = pureRankedShelves.some(
     (section) => expectedShelfMediaType(section.id) === 'movie'

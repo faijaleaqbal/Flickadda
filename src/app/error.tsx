@@ -3,6 +3,16 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 
+function setMetaTag(name: string, content: string) {
+  let tag = document.querySelector(`meta[name="${name}"]`);
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute('name', name);
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute('content', content);
+}
+
 /**
  * Route-segment error boundary. A failed upstream call or render crash now
  * lands on a recoverable "Try again" state instead of the framework's bare
@@ -17,6 +27,12 @@ export default function ErrorPage({
 }) {
   useEffect(() => {
     console.error(error);
+    document.title = 'Something went wrong | MovieDekho';
+    setMetaTag(
+      'description',
+      'MovieDekho could not load this page just now. Try again or return to the homepage.'
+    );
+    setMetaTag('robots', 'noindex, nofollow');
   }, [error]);
 
   return (

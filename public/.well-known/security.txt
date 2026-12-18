@@ -1,0 +1,6 @@
+# Security contact information for MovieDekho (moviedekh.me)
+Contact: mailto:security@moviedekh.me
+Contact: https://moviedekh.me/contact
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en, hi
+Canonical: https://moviedekh.me/.well-known/security.txt

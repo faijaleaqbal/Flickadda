@@ -43,8 +43,42 @@ export function enforceRailTypePurity(shelves: readonly ShelfSection[]): ShelfSe
     .filter((section) => section.items.length > 0);
 }
 
+/**
+ * Deduplicates pre-built shelves across rails (preserving ranked/Top Rated
+ * rails first, then remaining rails in display order) and excluding any
+ * reserved keys (e.g. hero slides and Latest additions).
+ */
+export function dedupeDisplayShelves(
+  shelves: readonly ShelfSection[],
+  reservedKeys?: ReadonlySet<string>
+): ShelfSection[] {
+  const seen = new Set<string>(reservedKeys ?? []);
+  const assigned = new Map<ShelfId, MediaItem[]>();
+
+  const claimOrder = shelves
+    .map((section, index) => ({ section, index }))
+    .sort((a, b) => Number(isRankedShelf(b.section)) - Number(isRankedShelf(a.section)) || a.index - b.index);
+
+  for (const { section } of claimOrder) {
+    const expectedType = expectedShelfMediaType(section.id);
+    const uniqueItems: MediaItem[] = [];
+    for (const item of section.items) {
+      if (item.type !== expectedType) continue;
+      const key = titleKey(item);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      uniqueItems.push(item);
+    }
+    assigned.set(section.id, uniqueItems);
+  }
+
+  return shelves
+    .map((section) => ({ ...section, items: assigned.get(section.id) ?? [] }))
+    .filter((section) => section.items.length > 0);
+}
+
 function isRankedShelf(section: Pick<ShelfSection, 'id' | 'ranked'>): boolean {
-  return Boolean(section.ranked) || section.id === 'top-rated-shows';
+  return Boolean(section.ranked) || section.id === 'top-10' || section.id === 'top-rated-shows';
 }
 
 function backfillPool(shelfId: ShelfId, items: MediaItem[]): MediaItem[] {

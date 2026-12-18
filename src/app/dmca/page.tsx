@@ -2,7 +2,7 @@ import { publicMetadata } from '@/lib/seo';
 import { ContactAddress } from '@/components/sites/nextmax/ContactAddress';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
-import { LEGAL_PAGES } from '@/data/legal';
+import { LEGAL_PAGES, legalSectionId } from '@/data/legal';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +28,7 @@ export default function DmcaPage() {
           </p>
 
           {page.sections.map((section) => (
-            <section key={section.heading} className="legal-section">
+            <section key={section.heading} id={legalSectionId(section.heading)} className="legal-section">
               <h2>{section.heading}</h2>
               {section.paragraphs.map((paragraph, index) => (
                 <p key={index}>{paragraph}</p>
@@ -36,7 +36,7 @@ export default function DmcaPage() {
             </section>
           ))}
 
-          <section className="legal-section">
+          <section id="dmca-contact" className="legal-section">
             <h2>Contact for notices</h2>
             <p><ContactAddress /></p>
           </section>

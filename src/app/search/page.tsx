@@ -1,4 +1,5 @@
-import { publicMetadata } from '@/lib/seo';
+import type { Metadata } from 'next';
+import { searchPageMetadata } from '@/lib/seo';
 import { Suspense } from 'react';
 import { SiteFooter, SiteHeader } from '@/components/sites/nextmax';
 import { SearchClient, type InitialSearchPayload } from '@/components/sites/nextmax/SearchClient';
@@ -12,10 +13,9 @@ import {
   searchQueryKey,
 } from '@/lib/searchQuery';
 
-export const metadata = {
-  ...publicMetadata('/search', 'Search | MovieDekho', 'Search the MovieDekho movie and TV catalogue.'),
-  robots: { index: false, follow: true },
-};
+export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
+  return searchPageMetadata(await searchParams);
+}
 
 type SearchParamValue = string | string[] | undefined;
 interface SearchPageProps {

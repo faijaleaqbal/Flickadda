@@ -1,11 +1,12 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ProfileGate } from '@/components/sites/nextmax/ProfileGate';
+import { privateMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: true },
-  title: 'Profiles',
-};
+export const metadata = privateMetadata(
+  '/profiles',
+  'Profiles | MovieDekho',
+  'Choose or manage your MovieDekho viewing profiles.'
+);
 
 export default async function ProfilesPage({
   searchParams,

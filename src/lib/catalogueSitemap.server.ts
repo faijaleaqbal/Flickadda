@@ -11,7 +11,13 @@ const TYPES = ['movie', 'tv'] as const;
 const PAGES = ['/', '/movies', '/shows', '/calendar', '/contact', '/credits', '/privacy', '/terms', '/dmca'];
 const XML_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
-const xmlEscape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const xmlEscape = (text: string) =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
 
 function xmlResponse(tag: string, entries: string[]) {
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<${tag} xmlns="${XML_NAMESPACE}">\n${entries.join('\n')}\n</${tag}>\n`, {
@@ -20,7 +26,7 @@ function xmlResponse(tag: string, entries: string[]) {
 }
 
 function entry(tag: string, path: string, lastmod?: string) {
-  return `<${tag}><loc>${xmlEscape(new URL(path, SITE_ORIGIN).href)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</${tag}>`;
+  return `<${tag}><loc>${xmlEscape(new URL(path, SITE_ORIGIN).href)}</loc>${lastmod ? `<lastmod>${xmlEscape(lastmod)}</lastmod>` : ''}</${tag}>`;
 }
 
 const cataloguePaths = new Map<(typeof TYPES)[number], string[]>();
@@ -30,13 +36,18 @@ function titlePaths(type: (typeof TYPES)[number]) {
   if (cached) return cached;
 
   const paths: string[] = [];
+  const seen = new Set<string>();
   for (const card of libraryIndex(type).items) {
     const local = getMediaItem(type, card.id);
     const item = local ?? rankedCardToMediaItem(card);
     if (!isCataloguePublished(item) || hasKnownIdentityConflict(item)) continue;
-    const title = local?.title ?? officialDisplayTitle(item);
+    const title = (local?.title ?? officialDisplayTitle(item)).trim();
+    if (!title) continue;
     if (legacyCatalogueId(type, item.id, slugifyTitle(title), { slug: true }) !== item.id) continue;
-    paths.push(titlePath(type, item.id, title));
+    const canonicalPath = titlePath(type, item.id, title);
+    if (seen.has(canonicalPath)) continue;
+    seen.add(canonicalPath);
+    paths.push(canonicalPath);
   }
   cataloguePaths.set(type, paths);
   return paths;

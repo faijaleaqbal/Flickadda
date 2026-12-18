@@ -131,6 +131,7 @@ function MediaImageContent({
   const [failed, setFailed] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
+  const resolvedAlt = decorative ? '' : (alt.trim() || label?.trim() || 'Title artwork');
   const defer = ratio === 'poster' && loading === 'lazy' && lazyStrategy === 'near-viewport';
   useEffect(() => {
     if (!defer || nearViewport || !frame.current) return;
@@ -148,7 +149,7 @@ function MediaImageContent({
   if (failed) {
     return (
       <MediaFallback
-        alt={alt}
+        alt={resolvedAlt}
         className={className}
         label={label}
         decorative={decorative}
@@ -195,7 +196,7 @@ function MediaImageContent({
     <img
       ref={checkFailure}
       src={src}
-      alt={decorative ? '' : alt}
+      alt={resolvedAlt}
       width={imgWidth}
       height={imgHeight}
       srcSet={srcSet}
@@ -247,10 +248,11 @@ function MediaImageContent({
  * The browser can paint the image on top as soon as it is ready, before hydration.
  */
 export function MediaImage(props: MediaImageProps) {
+  const resolvedAlt = props.decorative ? '' : (props.alt.trim() || props.label?.trim() || 'Title artwork');
   if (!isSafeImageUrl(props.src)) {
     return (
       <MediaFallback
-        alt={props.alt}
+        alt={resolvedAlt}
         className={props.className}
         label={props.label}
         decorative={props.decorative}
@@ -259,5 +261,5 @@ export function MediaImage(props: MediaImageProps) {
     );
   }
 
-  return <MediaImageContent key={props.src} {...props} src={props.src} />;
+  return <MediaImageContent key={props.src} {...props} alt={resolvedAlt} src={props.src} />;
 }

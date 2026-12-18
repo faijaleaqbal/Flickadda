@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
+import { privateMetadata } from '@/lib/seo';
 import { MyListClient } from '@/components/sites/nextmax/MyListClient';
 import { SiteFooter, SiteHeader } from '@/components/sites/nextmax';
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: true },
-  title: 'My List',
-  description: 'Your saved titles and resume points on MovieDekho.',
-};
+export const metadata = privateMetadata(
+  '/my-list',
+  'My List | MovieDekho',
+  'Your saved titles and resume points on MovieDekho.'
+);
 
 export default function MyListPage() {
   return (

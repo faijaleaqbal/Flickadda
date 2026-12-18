@@ -42,7 +42,7 @@ import { libraryRecommendations } from './libraryRecommendations.server';
 import { verifiedTrailerKey } from '@/data/trailers';
 import { BoundedTtlCache } from './serverCache';
 import { withTmdbVotes, withTmdbVotesAll } from './tmdbVotes.server';
-import { isUpcomingItem, withCanonicalDisplayMetadata } from './titleAvailability';
+import { isUpcomingItem, withCanonicalCardMetadata, withCanonicalDisplayMetadata } from './titleAvailability';
 
 const origin = 'https://vidsrc.sh';
 const MAX_JSON_BYTES = 2_000_000;
@@ -565,7 +565,7 @@ function applyCinemetaMetadata(
     detail.runtime = parseRuntimeMinutes(meta.runtime);
   }
   if (type === 'tv' && !detail.status && typeof meta.status === 'string') {
-    detail.status = normalizeMediaStatus(meta.status, 'tv', upcoming);
+    detail.status = normalizeMediaStatus(meta.status, 'tv', upcoming, detail.releaseDate);
   }
   if (detail.cast.length === 0 && Array.isArray(meta.cast)) {
     const seenNames = new Set<string>();
@@ -607,7 +607,9 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     const original = normalizeLiveMovieDetail(series, 4057, 'tv');
     const seasons = original?.seasons.filter((season) => season.seasonNumber >= 16) ?? [];
     // TMDB lists Evolution under Criminal Minds season 16 onward. It has no independent series score.
-    return withTmdbCastProfiles({ ...local, seasons, sourceUnavailable: !seasons.length });
+    return withTmdbCastProfiles(
+      withCanonicalDisplayMetadata({ ...local, seasons, sourceUnavailable: !seasons.length })
+    );
   }
   const result = await detailCache.getOrLoad(`${type}:${id}:${includeSynopsis ? '1' : '0'}`, async () => {
     const castProfiles = !local || local.cast.some((member) => !member.profilePath)
@@ -654,7 +656,7 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
         ...curatedRecommendations,
         ...libraryRecommendations(fallback, recommendedKeys, 12 - curatedRecommendations.length),
       ];
-  return withTmdbVotes({
+  const voted = await withTmdbVotes({
     ...fallback,
     // One row per person: curated lists can carry the same actor twice under
     // two spellings ("Kareena Kapoor" / "Kareena Kapoor Khan") or an
@@ -664,11 +666,19 @@ export const resolveTitleDetail = cache(async (type: MediaType, id: number, incl
     trailerKey: verifiedTrailerKey(type, id) ?? fallback.trailerKey,
     genres: catalogue?.genres.length ? catalogue.genres : fallback.genres,
     country: catalogue?.country || fallback.country,
-    recommendations: await withTmdbVotesAll(recommendations),
+    recommendations: (await withTmdbVotesAll(recommendations)).map((rec) =>
+      withCanonicalCardMetadata(rec)
+    ),
     collection: fallback.collection
-      ? { ...fallback.collection, items: await withTmdbVotesAll(fallback.collection.items) }
+      ? {
+          ...fallback.collection,
+          items: (await withTmdbVotesAll(fallback.collection.items)).map((rec) =>
+            withCanonicalCardMetadata(rec)
+          ),
+        }
       : fallback.collection,
   });
+  return withCanonicalDisplayMetadata(voted);
 });
 
 export async function searchProviderTitles(type: MediaType, query: string): Promise<MediaItem[]> {

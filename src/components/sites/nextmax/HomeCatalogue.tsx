@@ -6,7 +6,7 @@ import { PosterGridCard } from '@/components/sites/nextmax/PosterGridCard';
 import { SiteFooter } from '@/components/sites/nextmax/SiteFooter';
 import { SiteHeader } from '@/components/sites/nextmax/SiteHeader';
 import { StaticWatchShelf } from '@/components/sites/nextmax/StaticWatchShelf';
-import { enforceRailTypePurity } from '@/lib/homeRails';
+import { dedupeDisplayShelves, enforceRailTypePurity, titleKey } from '@/lib/homeRails';
 import type { MediaItem, ShelfId, ShelfSection } from '@/types/nextmax';
 
 const SHELF_NOTES: Partial<Record<ShelfId, string>> = {
@@ -30,8 +30,16 @@ export function HomeCatalogue({
   shelfNotes,
 }: HomeCatalogueProps) {
   const notes: Partial<Record<ShelfId, string>> = { ...SHELF_NOTES, ...shelfNotes };
-  const safeLatestItems = latestItems.filter((item) => item.type === 'movie');
-  const safeShelves = enforceRailTypePurity(shelves);
+  const seenKeys = new Set(slides.map(({ item }) => titleKey(item)));
+  const safeLatestItems: MediaItem[] = [];
+  for (const item of latestItems) {
+    if (item.type !== 'movie') continue;
+    const key = titleKey(item);
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    safeLatestItems.push(item);
+  }
+  const safeShelves = dedupeDisplayShelves(enforceRailTypePurity(shelves), seenKeys);
   return (
     <>
       <SiteHeader />
@@ -41,7 +49,7 @@ export function HomeCatalogue({
 
         <section className="home-discovery" aria-labelledby="find-title">
           <p className="eyebrow">MOVIEDEKHO</p>
-          <h2 id="find-title">Explore movies and web series</h2>
+          <h1 id="find-title">Explore movies and web series on MovieDekho</h1>
           <HomeSearchBox />
           <div className="home-discovery-links">
             <Link prefetch={false} href="/movies" className="home-discovery-link">

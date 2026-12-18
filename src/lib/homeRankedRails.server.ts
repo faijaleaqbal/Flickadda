@@ -1,6 +1,6 @@
 import type { MediaItem, MediaType, ShelfId, ShelfSection } from '@/types/nextmax';
 import type { RankedSort } from '@/types/ranked';
-import { enforceRailTypePurity, expectedShelfMediaType } from './homeRails';
+import { enforceRailTypePurity, expectedShelfMediaType, titleKey } from './homeRails';
 import { isLowQualityShow } from './showGenres';
 import { loadRankedIndex, resolveRankedCard, topRatedIndex } from './rankedIndexes.server';
 import { withCanonicalDisplayMetadata } from './titleAvailability';
@@ -72,19 +72,38 @@ export interface RankedHomeRails {
   notes: Partial<Record<ShelfId, string>>;
 }
 
-export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
+export interface BuildRankedHomeRailsOptions {
+  reservedKeys?: ReadonlySet<string>;
+  dedupe?: boolean;
+}
+
+export async function buildRankedHomeRails(
+  options: BuildRankedHomeRailsOptions = {}
+): Promise<RankedHomeRails> {
   // Top Rated rails read the same derived-from-library index the listing pages
   // use, so a rail and its "see all" page always show the same catalogue.
   const indexes = await Promise.all(
     RAILS.map((rail) => (rail.sort === 'top-rated' ? Promise.resolve(topRatedIndex(rail.type)) : loadRankedIndex(rail.type, rail.sort)))
   );
-  const shelves: ShelfSection[] = [];
+  const shouldDedupe = Boolean(options.dedupe || options.reservedKeys);
+  const seen = new Set<string>(options.reservedKeys ?? []);
+  const builtByRail = new Map<ShelfId, ShelfSection>();
   const notes: Partial<Record<ShelfId, string>> = {};
 
-  RAILS.forEach((rail, railIndex) => {
+  // When deduplicating across homepage rails, claim Top Rated rails first so
+  // canonical weighted rankings remain intact, then fill Trending and Popular
+  // with distinct titles from their full ranked pools.
+  const claimOrder = RAILS.map((rail, railIndex) => ({ rail, railIndex })).sort((a, b) => {
+    if (!shouldDedupe) return a.railIndex - b.railIndex;
+    const aPriority = a.rail.sort === 'top-rated' ? 1 : 0;
+    const bPriority = b.rail.sort === 'top-rated' ? 1 : 0;
+    return bPriority - aPriority || a.railIndex - b.railIndex;
+  });
+
+  for (const { rail, railIndex } of claimOrder) {
     const index = indexes[railIndex];
     const expectedType = expectedShelfMediaType(rail.id);
-    if (!index || index.type !== expectedType || rail.type !== expectedType) return;
+    if (!index || index.type !== expectedType || rail.type !== expectedType) continue;
 
     const items: MediaItem[] = [];
     for (const card of index.items) {
@@ -94,11 +113,16 @@ export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
       const item = withCanonicalDisplayMetadata(resolveRankedCard(card));
       if (item.type !== expectedType) continue;
       if (isLowQualityShow(item) || (item.originalLanguage === 'ja' && item.genres.includes('Animation'))) continue;
+      if (shouldDedupe) {
+        const key = titleKey(item);
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
       items.push(item);
     }
-    if (items.length === 0) return;
+    if (items.length === 0) continue;
 
-    shelves.push({
+    builtByRail.set(rail.id, {
       id: rail.id,
       title: rail.title,
       moreLabel: rail.moreLabel,
@@ -121,7 +145,11 @@ export async function buildRankedHomeRails(): Promise<RankedHomeRails> {
     } else {
       notes[rail.id] = 'Ranked by popularity and vote count.';
     }
-  });
+  }
+
+  const shelves = RAILS.map((rail) => builtByRail.get(rail.id)).filter(
+    (section): section is ShelfSection => Boolean(section)
+  );
 
   return { shelves: enforceRailTypePurity(shelves), notes };
 }
